@@ -1,0 +1,12 @@
+<xf:title>{{ phrase('mcn_craftlink_resync_all') }}</xf:title>
+
+<xf:form action="{{ link('craftlink-groups/resync') }}" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:inforow rowtype="confirm">
+				{{ phrase('mcn_craftlink_resync_question', {'count': $linkCount}) }}
+			</xf:inforow>
+		</div>
+		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_resync_all') }}" icon="refresh" />
+	</div>
+</xf:form>

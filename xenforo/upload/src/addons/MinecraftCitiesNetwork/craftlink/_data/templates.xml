@@ -1,5 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <templates>
+  <template type="admin" title="mcn_craftlink_group_delete" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('confirm_action') }}</xf:title>
+
+<xf:form action="{{ link('craftlink-groups/delete', null, {'type': $type, 'name': $name}) }}" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:inforow rowtype="confirm">
+				{{ phrase('mcn_craftlink_delete_mapping_question', {'name': $name}) }}
+			</xf:inforow>
+		</div>
+		<xf:submitrow rowtype="simple" icon="delete" />
+	</div>
+</xf:form>]]></template>
+  <template type="admin" title="mcn_craftlink_group_edit" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ $name ? phrase('mcn_craftlink_edit_mapping') : phrase('mcn_craftlink_add_mapping') }}</xf:title>
+
+<xf:form action="{{ link('craftlink-groups/save') }}" ajax="true" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:radiorow name="source_type" value="{$type}" label="{{ phrase('mcn_craftlink_source_type') }}">
+				<xf:option value="group">{{ phrase('mcn_craftlink_source_group') }}</xf:option>
+				<xf:option value="track">{{ phrase('mcn_craftlink_source_track') }}</xf:option>
+			</xf:radiorow>
+			<xf:textboxrow name="source_name" value="{$name}" maxlength="64"
+				label="{{ phrase('mcn_craftlink_source_name') }}"
+				explain="{{ phrase('mcn_craftlink_source_name_explain') }}" />
+			<xf:checkboxrow name="user_group_ids" value="{$selected}" listclass="listColumns"
+				label="{{ phrase('mcn_craftlink_forum_groups') }}"
+				explain="{{ phrase('mcn_craftlink_forum_groups_explain') }}">
+				<xf:foreach loop="$userGroups" key="$userGroupId" value="$title">
+					<xf:option value="{$userGroupId}">{$title}</xf:option>
+				</xf:foreach>
+			</xf:checkboxrow>
+		</div>
+		<xf:hiddenval name="original_type">{$type}</xf:hiddenval>
+		<xf:hiddenval name="original_name">{$name}</xf:hiddenval>
+		<xf:submitrow icon="save" sticky="true" />
+	</div>
+</xf:form>]]></template>
+  <template type="admin" title="mcn_craftlink_groups" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_group_sync') }}</xf:title>
+
+<xf:pageaction>
+	<xf:button href="{{ link('craftlink-groups/add') }}" icon="add">{{ phrase('mcn_craftlink_add_mapping') }}</xf:button>
+	<xf:button href="{{ link('craftlink-groups/resync') }}" icon="refresh">{{ phrase('mcn_craftlink_resync_all') }}</xf:button>
+</xf:pageaction>
+
+<xf:if is="$mappings is not empty">
+	<div class="block">
+		<div class="block-container">
+			<div class="block-body">
+				<xf:datalist>
+					<xf:foreach loop="$mappings" value="$mapping">
+						<xf:datarow href="{{ link('craftlink-groups/edit', null, {'type': $mapping.type, 'name': $mapping.name}) }}"
+							delete="{{ link('craftlink-groups/delete', null, {'type': $mapping.type, 'name': $mapping.name}) }}">
+							<xf:cell class="dataList-cell--main" href="{{ link('craftlink-groups/edit', null, {'type': $mapping.type, 'name': $mapping.name}) }}">
+								<div class="dataList-mainRow">{$mapping.name}</div>
+								<div class="dataList-subRow">{{ phrase_dynamic('mcn_craftlink_source_' . $mapping.type) }}</div>
+							</xf:cell>
+							<xf:cell>
+								<ul class="listInline listInline--comma">
+									<xf:foreach loop="$mapping.groups" value="$group">
+										<li><xf:if is="$group.title">{$group.title}<xf:else /><span class="u-muted">{{ phrase('mcn_craftlink_group_missing') }} (#{$group.id})</span></xf:if></li>
+									</xf:foreach>
+								</ul>
+							</xf:cell>
+						</xf:datarow>
+					</xf:foreach>
+				</xf:datalist>
+			</div>
+		</div>
+	</div>
+<xf:else />
+	<div class="blockMessage">{{ phrase('mcn_craftlink_no_mappings') }}</div>
+</xf:if>]]></template>
   <template type="admin" title="mcn_craftlink_import" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_import_title') }}</xf:title>
 
 <xf:if is="!$hasOldData">
@@ -28,6 +100,18 @@
 		</div>
 	</xf:form>
 </xf:if>]]></template>
+  <template type="admin" title="mcn_craftlink_resync" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_resync_all') }}</xf:title>
+
+<xf:form action="{{ link('craftlink-groups/resync') }}" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:inforow rowtype="confirm">
+				{{ phrase('mcn_craftlink_resync_question', {'count': $linkCount}) }}
+			</xf:inforow>
+		</div>
+		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_resync_all') }}" icon="refresh" />
+	</div>
+</xf:form>]]></template>
   <template type="public" title="mcn_craftlink_account" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
 
 <xf:wrap template="account_wrapper" />

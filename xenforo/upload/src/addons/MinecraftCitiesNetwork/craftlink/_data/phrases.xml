@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <phrases>
+  <phrase title="admin_navigation.mcnCraftlinkGroups" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink group sync]]></phrase>
   <phrase title="admin_navigation.mcnCraftlinkImport" version_id="10070" version_string="0.1.0"><![CDATA[Import from MineSync]]></phrase>
   <phrase title="api_scope.craftlink_server" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink game server]]></phrase>
   <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink: remove expired link codes and old failed jobs]]></phrase>
+  <phrase title="mcn_craftlink_add_mapping" version_id="10070" version_string="0.1.0"><![CDATA[Add mapping]]></phrase>
   <phrase title="mcn_craftlink_admin_link_explain" version_id="10070" version_string="0.1.0"><![CDATA[Fill both to link this member, or clear both to unlink.]]></phrase>
   <phrase title="mcn_craftlink_already_linked" version_id="10070" version_string="0.1.0"><![CDATA[This Minecraft account is already linked to {forum_username}.]]></phrase>
   <phrase title="mcn_craftlink_already_linked_other" version_id="10070" version_string="0.1.0"><![CDATA[That Minecraft account is already linked to another forum account.]]></phrase>
   <phrase title="mcn_craftlink_already_linked_you" version_id="10070" version_string="0.1.0"><![CDATA[Your forum account is already linked to a Minecraft account.]]></phrase>
   <phrase title="mcn_craftlink_code_invalid" version_id="10070" version_string="0.1.0"><![CDATA[This link has expired or was already used. Type /link in game for a new one.]]></phrase>
+  <phrase title="mcn_craftlink_delete_mapping_question" version_id="10070" version_string="0.1.0"><![CDATA[Delete the mapping for <b>{name}</b>? Linked members lose the forum groups it gave them.]]></phrase>
+  <phrase title="mcn_craftlink_edit_mapping" version_id="10070" version_string="0.1.0"><![CDATA[Edit mapping]]></phrase>
+  <phrase title="mcn_craftlink_forum_groups" version_id="10070" version_string="0.1.0"><![CDATA[Forum groups]]></phrase>
+  <phrase title="mcn_craftlink_forum_groups_explain" version_id="10070" version_string="0.1.0"><![CDATA[Linked members who hold the LuckPerms group, or are on the track, get these as secondary groups. Members who don't, lose them.]]></phrase>
+  <phrase title="mcn_craftlink_group_missing" version_id="10070" version_string="0.1.0"><![CDATA[Deleted forum group]]></phrase>
+  <phrase title="mcn_craftlink_group_sync" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink group sync]]></phrase>
   <phrase title="mcn_craftlink_import_counts" version_id="10070" version_string="0.1.0"><![CDATA[{imported} imported, {already} already linked]]></phrase>
   <phrase title="mcn_craftlink_import_explain" version_id="10070" version_string="0.1.0"><![CDATA[Copies linked accounts from the MineSync add-on. Its data is only read, never changed. Don't uninstall MineSync until every CraftLink import has run.]]></phrase>
   <phrase title="mcn_craftlink_import_last_run" version_id="10070" version_string="0.1.0"><![CDATA[Last run]]></phrase>
@@ -27,12 +35,23 @@
   <phrase title="mcn_craftlink_link_title" version_id="10070" version_string="0.1.0"><![CDATA[Link your Minecraft account]]></phrase>
   <phrase title="mcn_craftlink_linked_message" version_id="10070" version_string="0.1.0"><![CDATA[Your Minecraft account is linked.]]></phrase>
   <phrase title="mcn_craftlink_linked_on" version_id="10070" version_string="0.1.0"><![CDATA[Linked {date}]]></phrase>
+  <phrase title="mcn_craftlink_mapping_needs_group" version_id="10070" version_string="0.1.0"><![CDATA[Choose at least one forum group.]]></phrase>
+  <phrase title="mcn_craftlink_mapping_needs_name" version_id="10070" version_string="0.1.0"><![CDATA[Enter the LuckPerms group or track name.]]></phrase>
   <phrase title="mcn_craftlink_minecraft_account" version_id="10070" version_string="0.1.0"><![CDATA[Minecraft account]]></phrase>
   <phrase title="mcn_craftlink_minecraft_name" version_id="10070" version_string="0.1.0"><![CDATA[Minecraft name]]></phrase>
   <phrase title="mcn_craftlink_minecraft_uuid" version_id="10070" version_string="0.1.0"><![CDATA[Minecraft UUID]]></phrase>
+  <phrase title="mcn_craftlink_no_mappings" version_id="10070" version_string="0.1.0"><![CDATA[No mappings yet. Add one to give forum groups to players who hold a LuckPerms group or are on a LuckPerms track.]]></phrase>
   <phrase title="mcn_craftlink_not_linked" version_id="10070" version_string="0.1.0"><![CDATA[Not linked. Type /link in game to link your account.]]></phrase>
   <phrase title="mcn_craftlink_not_linked_api" version_id="10070" version_string="0.1.0"><![CDATA[This Minecraft account is not linked to a forum account.]]></phrase>
+  <phrase title="mcn_craftlink_recomputing_groups" version_id="10070" version_string="0.1.0"><![CDATA[Updating CraftLink forum groups]]></phrase>
+  <phrase title="mcn_craftlink_resync_all" version_id="10070" version_string="0.1.0"><![CDATA[Resync all linked players]]></phrase>
+  <phrase title="mcn_craftlink_resync_question" version_id="10070" version_string="0.1.0"><![CDATA[Ask the game servers to report the groups of all {count} linked players again? Use this after changing LuckPerms groups in a way players' own changes don't cover, such as a group's parents.]]></phrase>
   <phrase title="mcn_craftlink_run_import" version_id="10070" version_string="0.1.0"><![CDATA[Run import]]></phrase>
+  <phrase title="mcn_craftlink_source_group" version_id="10070" version_string="0.1.0"><![CDATA[LuckPerms group]]></phrase>
+  <phrase title="mcn_craftlink_source_name" version_id="10070" version_string="0.1.0"><![CDATA[LuckPerms name]]></phrase>
+  <phrase title="mcn_craftlink_source_name_explain" version_id="10070" version_string="0.1.0"><![CDATA[The group or track name as LuckPerms shows it, such as vip.]]></phrase>
+  <phrase title="mcn_craftlink_source_track" version_id="10070" version_string="0.1.0"><![CDATA[LuckPerms track]]></phrase>
+  <phrase title="mcn_craftlink_source_type" version_id="10070" version_string="0.1.0"><![CDATA[Map a]]></phrase>
   <phrase title="mcn_craftlink_unlink" version_id="10070" version_string="0.1.0"><![CDATA[Unlink]]></phrase>
   <phrase title="mcn_craftlink_unlink_question" version_id="10070" version_string="0.1.0"><![CDATA[Unlink Minecraft account <b>{name}</b> from your forum account?]]></phrase>
   <phrase title="option.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[Members can unlink their Minecraft account]]></phrase>

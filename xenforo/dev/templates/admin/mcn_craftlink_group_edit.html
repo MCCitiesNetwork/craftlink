@@ -1,0 +1,25 @@
+<xf:title>{{ $name ? phrase('mcn_craftlink_edit_mapping') : phrase('mcn_craftlink_add_mapping') }}</xf:title>
+
+<xf:form action="{{ link('craftlink-groups/save') }}" ajax="true" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:radiorow name="source_type" value="{$type}" label="{{ phrase('mcn_craftlink_source_type') }}">
+				<xf:option value="group">{{ phrase('mcn_craftlink_source_group') }}</xf:option>
+				<xf:option value="track">{{ phrase('mcn_craftlink_source_track') }}</xf:option>
+			</xf:radiorow>
+			<xf:textboxrow name="source_name" value="{$name}" maxlength="64"
+				label="{{ phrase('mcn_craftlink_source_name') }}"
+				explain="{{ phrase('mcn_craftlink_source_name_explain') }}" />
+			<xf:checkboxrow name="user_group_ids" value="{$selected}" listclass="listColumns"
+				label="{{ phrase('mcn_craftlink_forum_groups') }}"
+				explain="{{ phrase('mcn_craftlink_forum_groups_explain') }}">
+				<xf:foreach loop="$userGroups" key="$userGroupId" value="$title">
+					<xf:option value="{$userGroupId}">{$title}</xf:option>
+				</xf:foreach>
+			</xf:checkboxrow>
+		</div>
+		<xf:hiddenval name="original_type">{$type}</xf:hiddenval>
+		<xf:hiddenval name="original_name">{$name}</xf:hiddenval>
+		<xf:submitrow icon="save" sticky="true" />
+	</div>
+</xf:form>

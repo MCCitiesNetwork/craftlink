@@ -45,13 +45,18 @@ class GroupSync extends AbstractService
 		$db->commit();
 	}
 
-	/** Re-applies a user's stored report, or removes every mapped group when there is none. */
-	public function syncStored(User $user): void
+	/**
+	 * Re-applies a user's stored report, or removes every mapped group when there is none.
+	 *
+	 * @param int[] $released forum groups a deleted or edited mapping used that no mapping uses now; removed too
+	 */
+	public function syncStored(User $user, array $released = []): void
 	{
 		$row = $this->db()->fetchRow('SELECT minecraft_groups, minecraft_tracks FROM ' . self::REPORTED_TABLE . ' WHERE user_id = ?', $user->user_id);
 		$this->syncUser($user,
 			$row ? (json_decode($row['minecraft_groups'], true) ?: []) : [],
-			$row ? (json_decode($row['minecraft_tracks'], true) ?: []) : []
+			$row ? (json_decode($row['minecraft_tracks'], true) ?: []) : [],
+			$released
 		);
 	}
 
@@ -65,9 +70,9 @@ class GroupSync extends AbstractService
 		}
 	}
 
-	public function syncUser(User $user, array $groups, array $tracks): void
+	public function syncUser(User $user, array $groups, array $tracks, array $released = []): void
 	{
-		$managed = $this->managedGroupIds();
+		$managed = array_merge($this->managedGroupIds(), array_map('intval', $released));
 		$target = $this->targetGroupIds($this->normalise($groups), $this->normalise($tracks));
 		$target = array_diff($target, [$user->user_group_id]);
 

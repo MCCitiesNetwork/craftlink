@@ -57,7 +57,7 @@ Join, change and post-link reports are batched. The plugin collects changed play
 
 ### Admin pages
 
-- **Setup > CraftLink group sync** (`craftlink-groups/`) lists mappings, one row per LuckPerms group or track with its forum groups. Admins add, edit and delete mappings. Editing replaces all of that source's forum groups.
+- **Groups & permissions > CraftLink group sync** (`craftlink-groups/`, `userGroup` admin permission) lists mappings, one row per LuckPerms group or track with its forum groups. Admins add, edit and delete mappings. Editing replaces all of that source's forum groups.
 - On the same page, a **Resync all linked players** button queues a `resync` job for every link. It's for after a restructure in LuckPerms that no node change reports, such as changing a group's parents.
 - **Import from MineSync** also copies the old add-on's group mappings (`ncms_group` + `ncms_group_xf_group`) and track mappings (`ncms_track` + `ncms_track_xf_group`). They're added to CraftLink's mappings and duplicates are skipped. The report counts the mappings added.
 
@@ -96,6 +96,7 @@ Join, change and post-link reports are batched. The plugin collects changed play
 | The forum is unreachable during a flush | Changed players stay marked and are retried on the next flush. The poller's backoff already covers the outage. |
 | `craftlink_not_linked` | Done. The player is unmarked. |
 | A mapping names a deleted forum group | Ignored when applying. The ACP list shows it as missing. |
+| A mapping is deleted or loses a forum group | The background job also removes that forum group from linked members, because no mapping manages it any more. |
 
 ## Testing
 
