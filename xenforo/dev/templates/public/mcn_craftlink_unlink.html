@@ -6,7 +6,7 @@
 	<div class="block-container">
 		<div class="block-body">
 			<xf:inforow rowtype="confirm">
-				{{ phrase('mcn_craftlink_unlink_question', {'name': $link.minecraft_name}) }}
+				{{ phrase('mcn_craftlink_unlink_question', {'name': ($link.minecraft_name ?: $link.minecraft_uuid)}) }}
 			</xf:inforow>
 		</div>
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_unlink') }}" icon="delete" />

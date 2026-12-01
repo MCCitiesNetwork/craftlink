@@ -1,5 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <templates>
+  <template type="admin" title="mcn_craftlink_import" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_import_title') }}</xf:title>
+
+<xf:if is="!$hasOldData">
+	<div class="blockMessage">{{ phrase('mcn_craftlink_import_nothing') }}</div>
+<xf:else />
+	<xf:form action="{{ link('craftlink-import/run') }}" class="block">
+		<div class="block-container">
+			<div class="block-body">
+				<xf:inforow>{{ phrase('mcn_craftlink_import_explain') }}</xf:inforow>
+				<xf:if is="$report">
+					<xf:formrow label="{{ phrase('mcn_craftlink_import_last_run') }}">
+						{{ phrase('mcn_craftlink_import_counts', {'imported': $report.imported, 'already': $report.already}) }}
+					</xf:formrow>
+					<xf:if is="$report.problems">
+						<xf:formrow label="{{ phrase('mcn_craftlink_import_problems') }}">
+							<ul class="listPlain">
+								<xf:foreach loop="$report.problems" value="$problem">
+									<li><a href="{{ link('users/edit', {'user_id': $problem.user_id}) }}">{$problem.username}</a>: {$problem.value} ({{ phrase_dynamic('mcn_craftlink_import_reason_' . $problem.reason) }})</li>
+								</xf:foreach>
+							</ul>
+						</xf:formrow>
+					</xf:if>
+				</xf:if>
+			</div>
+			<xf:submitrow submit="{{ phrase('mcn_craftlink_run_import') }}" icon="import" />
+		</div>
+	</xf:form>
+</xf:if>]]></template>
   <template type="public" title="mcn_craftlink_account" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
 
 <xf:wrap template="account_wrapper" />
@@ -16,7 +44,7 @@
 									<xf:button href="{{ link('account/minecraft/unlink') }}" class="button--link">{{ phrase('mcn_craftlink_unlink') }}</xf:button>
 								</div>
 							</xf:if>
-							<h3 class="contentRow-header">{$link.minecraft_name}</h3>
+							<h3 class="contentRow-header">{{ $link.minecraft_name ?: $link.minecraft_uuid }}</h3>
 							<div class="contentRow-lesser">{{ phrase('mcn_craftlink_linked_on', {'date': date($link.link_date)}) }}</div>
 						</div>
 					</div>
@@ -47,7 +75,7 @@
 	<div class="block-container">
 		<div class="block-body">
 			<xf:inforow rowtype="confirm">
-				{{ phrase('mcn_craftlink_unlink_question', {'name': $link.minecraft_name}) }}
+				{{ phrase('mcn_craftlink_unlink_question', {'name': ($link.minecraft_name ?: $link.minecraft_uuid)}) }}
 			</xf:inforow>
 		</div>
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_unlink') }}" icon="delete" />

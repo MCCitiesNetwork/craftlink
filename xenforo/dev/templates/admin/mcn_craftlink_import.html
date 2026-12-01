@@ -1,0 +1,28 @@
+<xf:title>{{ phrase('mcn_craftlink_import_title') }}</xf:title>
+
+<xf:if is="!$hasOldData">
+	<div class="blockMessage">{{ phrase('mcn_craftlink_import_nothing') }}</div>
+<xf:else />
+	<xf:form action="{{ link('craftlink-import/run') }}" class="block">
+		<div class="block-container">
+			<div class="block-body">
+				<xf:inforow>{{ phrase('mcn_craftlink_import_explain') }}</xf:inforow>
+				<xf:if is="$report">
+					<xf:formrow label="{{ phrase('mcn_craftlink_import_last_run') }}">
+						{{ phrase('mcn_craftlink_import_counts', {'imported': $report.imported, 'already': $report.already}) }}
+					</xf:formrow>
+					<xf:if is="$report.problems">
+						<xf:formrow label="{{ phrase('mcn_craftlink_import_problems') }}">
+							<ul class="listPlain">
+								<xf:foreach loop="$report.problems" value="$problem">
+									<li><a href="{{ link('users/edit', {'user_id': $problem.user_id}) }}">{$problem.username}</a>: {$problem.value} ({{ phrase_dynamic('mcn_craftlink_import_reason_' . $problem.reason) }})</li>
+								</xf:foreach>
+							</ul>
+						</xf:formrow>
+					</xf:if>
+				</xf:if>
+			</div>
+			<xf:submitrow submit="{{ phrase('mcn_craftlink_run_import') }}" icon="import" />
+		</div>
+	</xf:form>
+</xf:if>

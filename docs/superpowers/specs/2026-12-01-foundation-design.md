@@ -107,7 +107,7 @@ The vendor part keeps the case of the other MinecraftCitiesNetwork add-ons becau
 
 ## Import from the old add-on
 
-The ACP page **Tools > Import from MineSync** appears only when the `xf_user.ncms_uuid` column exists.
+The ACP page **Tools > Data maintenance > Import from MineSync** uses XenForo's `import` admin permission. When the `xf_user.ncms_uuid` column doesn't exist, it says there is nothing to import.
 
 - **Reads only.** It never writes to, renames or drops anything belonging to the old add-on.
 - **Can run again.** Users who already have a CraftLink link are skipped, so running it twice changes nothing.
@@ -120,7 +120,7 @@ The ACP page **Tools > Import from MineSync** appears only when the `xf_user.ncm
   | Not a valid UUID | Skipped and listed |
   | The same UUID on two or more users | None of them imported; all listed together |
   | The UUID is already linked to a different user in CraftLink | Skipped and listed |
-  | `ncms_username` blank | Imported, with the name set on the player's next join (piece 2). Until then it shows as the UUID. |
+  | `ncms_username` blank | Imported with a blank name. Pages show the UUID instead, and piece 2 fills the name on the player's next join. A blank name is stored because the name column is too short for a UUID. |
 
 - **Old links don't trigger on-link commands.** Imported links queue no `linked` job, so players are not given rewards a second time.
 
@@ -218,4 +218,5 @@ All HTTP runs off the main thread on the plugin's own executor. The poll loop is
 - **Bedrock (Floodgate) players link like anyone else**, with no other special handling. Names are 1–16 letters, digits and underscores, plus one optional leading Floodgate prefix (`.`, `*` or `-`), so name columns are `varchar(17)`. A Floodgate setup with a longer custom prefix is rejected.
 - **Swap both halves at once.** Moving from the old add-on means replacing both the plugin and the add-on together. Commands and permissions are new (`/link`, `craftlink.*`), so operators must update any permission setup that used the old names.
 - **plugin-infrastructure has no licence and only a SNAPSHOT build.** CraftLink depends on it as it is, by choice, for speed. Before the first public release, plugin-infrastructure needs a GPL-compatible licence, or the released jar redistributes unlicensed code. It also needs a release version, so builds stop changing as the snapshot moves.
+- **The import entry is always in the ACP menu.** XenForo has no hook to hide an admin menu entry by condition, so it shows on forums that never ran the old add-on too. The page says there is nothing to import.
 - **Old link history isn't kept.** The import brings only current links, not the old add-on's link codes, pending links or update history.

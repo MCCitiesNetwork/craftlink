@@ -4,4 +4,5 @@
   <route route_type="api" route_prefix="craftlink" sub_name="jobs" format="jobs/:int&lt;job_id&gt;/" controller="MinecraftCitiesNetwork\craftlink:Jobs"/>
   <route route_type="public" route_prefix="craftlink" sub_name="link" format="link/:str&lt;code&gt;/" controller="MinecraftCitiesNetwork\craftlink:Link"/>
   <route route_type="public" route_prefix="account" sub_name="minecraft" format="minecraft/" controller="MinecraftCitiesNetwork\craftlink:Account" context="account"/>
+  <route route_type="admin" route_prefix="craftlink-import" controller="MinecraftCitiesNetwork\craftlink:Import"/>
 </routes>

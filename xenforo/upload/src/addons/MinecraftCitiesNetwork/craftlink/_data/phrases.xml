@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <phrases>
+  <phrase title="admin_navigation.mcnCraftlinkImport" version_id="10070" version_string="0.1.0"><![CDATA[Import from MineSync]]></phrase>
   <phrase title="api_scope.craftlink_server" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink game server]]></phrase>
   <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink: remove expired link codes and old failed jobs]]></phrase>
   <phrase title="mcn_craftlink_admin_link_explain" version_id="10070" version_string="0.1.0"><![CDATA[Fill both to link this member, or clear both to unlink.]]></phrase>
@@ -7,6 +8,16 @@
   <phrase title="mcn_craftlink_already_linked_other" version_id="10070" version_string="0.1.0"><![CDATA[That Minecraft account is already linked to another forum account.]]></phrase>
   <phrase title="mcn_craftlink_already_linked_you" version_id="10070" version_string="0.1.0"><![CDATA[Your forum account is already linked to a Minecraft account.]]></phrase>
   <phrase title="mcn_craftlink_code_invalid" version_id="10070" version_string="0.1.0"><![CDATA[This link has expired or was already used. Type /link in game for a new one.]]></phrase>
+  <phrase title="mcn_craftlink_import_counts" version_id="10070" version_string="0.1.0"><![CDATA[{imported} imported, {already} already linked]]></phrase>
+  <phrase title="mcn_craftlink_import_explain" version_id="10070" version_string="0.1.0"><![CDATA[Copies linked accounts from the MineSync add-on. Its data is only read, never changed. Don't uninstall MineSync until every CraftLink import has run.]]></phrase>
+  <phrase title="mcn_craftlink_import_last_run" version_id="10070" version_string="0.1.0"><![CDATA[Last run]]></phrase>
+  <phrase title="mcn_craftlink_import_nothing" version_id="10070" version_string="0.1.0"><![CDATA[There is no MineSync data on this forum to import.]]></phrase>
+  <phrase title="mcn_craftlink_import_problems" version_id="10070" version_string="0.1.0"><![CDATA[Not imported]]></phrase>
+  <phrase title="mcn_craftlink_import_reason_duplicate" version_id="10070" version_string="0.1.0"><![CDATA[the same UUID is on more than one user]]></phrase>
+  <phrase title="mcn_craftlink_import_reason_invalid" version_id="10070" version_string="0.1.0"><![CDATA[not a valid UUID]]></phrase>
+  <phrase title="mcn_craftlink_import_reason_linked_to_other" version_id="10070" version_string="0.1.0"><![CDATA[already linked to another user in CraftLink]]></phrase>
+  <phrase title="mcn_craftlink_import_title" version_id="10070" version_string="0.1.0"><![CDATA[Import from MineSync]]></phrase>
+  <phrase title="mcn_craftlink_importing" version_id="10070" version_string="0.1.0"><![CDATA[Importing MineSync links]]></phrase>
   <phrase title="mcn_craftlink_invalid_name" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft name.]]></phrase>
   <phrase title="mcn_craftlink_invalid_uuid" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft UUID.]]></phrase>
   <phrase title="mcn_craftlink_job_not_held" version_id="10070" version_string="0.1.0"><![CDATA[This server does not hold that job. Another server may have claimed it.]]></phrase>
@@ -19,6 +30,7 @@
   <phrase title="mcn_craftlink_minecraft_name" version_id="10070" version_string="0.1.0"><![CDATA[Minecraft name]]></phrase>
   <phrase title="mcn_craftlink_minecraft_uuid" version_id="10070" version_string="0.1.0"><![CDATA[Minecraft UUID]]></phrase>
   <phrase title="mcn_craftlink_not_linked" version_id="10070" version_string="0.1.0"><![CDATA[Not linked. Type /link in game to link your account.]]></phrase>
+  <phrase title="mcn_craftlink_run_import" version_id="10070" version_string="0.1.0"><![CDATA[Run import]]></phrase>
   <phrase title="mcn_craftlink_unlink" version_id="10070" version_string="0.1.0"><![CDATA[Unlink]]></phrase>
   <phrase title="mcn_craftlink_unlink_question" version_id="10070" version_string="0.1.0"><![CDATA[Unlink Minecraft account <b>{name}</b> from your forum account?]]></phrase>
   <phrase title="option.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[Members can unlink their Minecraft account]]></phrase>

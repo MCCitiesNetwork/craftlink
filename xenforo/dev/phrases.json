@@ -27,5 +27,17 @@
   "mcn_craftlink_not_linked": "Not linked. Type /link in game to link your account.",
   "mcn_craftlink_linked_on": "Linked {date}",
   "mcn_craftlink_unlink": "Unlink",
-  "mcn_craftlink_unlink_question": "Unlink Minecraft account <b>{name}</b> from your forum account?"
+  "mcn_craftlink_unlink_question": "Unlink Minecraft account <b>{name}</b> from your forum account?",
+  "admin_navigation.mcnCraftlinkImport": "Import from MineSync",
+  "mcn_craftlink_import_title": "Import from MineSync",
+  "mcn_craftlink_import_nothing": "There is no MineSync data on this forum to import.",
+  "mcn_craftlink_import_explain": "Copies linked accounts from the MineSync add-on. Its data is only read, never changed. Don't uninstall MineSync until every CraftLink import has run.",
+  "mcn_craftlink_import_last_run": "Last run",
+  "mcn_craftlink_import_counts": "{imported} imported, {already} already linked",
+  "mcn_craftlink_import_problems": "Not imported",
+  "mcn_craftlink_import_reason_invalid": "not a valid UUID",
+  "mcn_craftlink_import_reason_duplicate": "the same UUID is on more than one user",
+  "mcn_craftlink_import_reason_linked_to_other": "already linked to another user in CraftLink",
+  "mcn_craftlink_run_import": "Run import",
+  "mcn_craftlink_importing": "Importing MineSync links"
 }
