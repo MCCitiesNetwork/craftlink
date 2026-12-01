@@ -7,7 +7,7 @@
 				<xf:option value="group">{{ phrase('mcn_craftlink_source_group') }}</xf:option>
 				<xf:option value="track">{{ phrase('mcn_craftlink_source_track') }}</xf:option>
 			</xf:radiorow>
-			<xf:textboxrow name="source_name" value="{$name}" maxlength="64"
+			<xf:textboxrow name="source_name" value="{$name}" maxlength="{$maxNameLength}"
 				label="{{ phrase('mcn_craftlink_source_name') }}"
 				explain="{{ phrase('mcn_craftlink_source_name_explain') }}" />
 			<xf:checkboxrow name="user_group_ids" value="{$selected}" listclass="listColumns"

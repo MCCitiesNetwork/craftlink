@@ -1,12 +1,12 @@
 // The Minecraft name and head beside posts, on profiles and in hover cards, and the image source option.
-const { D, sql, check, done, launch, pub, userId, phrase, errorLogCount, text, openPage, login, shots, NOTCH, reset, dev, withOptions } = require('./lib');
+const { D, sql, check, done, launch, pub, userId, phrase, errorLogCount, text, openPage, login, shots, NOTCH, reset, dev, withOptions, linkPlayer } = require('./lib');
 const NOTCH_HEX = NOTCH.replace(/-/g, '');
 
 (async () => {
   reset();
   const errorsBefore = errorLogCount();
   const player = userId('cl_player'), other = userId('cl_other');
-  sql(`INSERT INTO xf_mcn_craftlink_link VALUES (${player}, '${NOTCH}', 'Notch', UNIX_TIMESTAMP())`);
+  linkPlayer(player, NOTCH, 'Notch');
   const threadId = dev('makeThread', 'cl_player', 'CraftLink display test');
   const threadUrl = `${pub}threads/${threadId}/`;
   const browser = await launch();

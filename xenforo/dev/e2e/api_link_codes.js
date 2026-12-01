@@ -1,5 +1,5 @@
 // Checks the handshake and link-code endpoints against the real XenForo API.
-const { sql, php, check, done, keyOf, idOf, NOTCH, reset, withOptions, apiCall: call } = require('./lib');
+const { sql, php, check, done, keyOf, idOf, NOTCH, reset, withOptions, userId, linkPlayer, apiCall: call } = require('./lib');
 const setGuestView = value => {
   sql(`UPDATE xf_permission_entry SET permission_value='${value}' WHERE user_group_id=1 AND user_id=0 AND permission_group_id='general' AND permission_id='view'`);
   php('rebuild.php');
@@ -53,7 +53,7 @@ const setGuestView = value => {
   r = await call('POST', 'link-codes', A, { uuid: NOTCH, name: '..Steve' });
   check('only one prefix character is allowed', [r.status, r.code], [400, 'craftlink_invalid_name']);
 
-  sql(`INSERT INTO xf_mcn_craftlink_link (user_id, minecraft_uuid, minecraft_name, link_date) SELECT user_id, '${NOTCH}', 'Notch', UNIX_TIMESTAMP() FROM xf_user WHERE username='cl_player'`);
+  linkPlayer(userId('cl_player'), NOTCH, 'Notch');
   r = await call('POST', 'link-codes', A, { uuid: NOTCH, name: 'Notch' });
   check('an already linked account is a conflict naming the forum user', [r.status, r.code, r.json && r.json.errors[0].params],
     [409, 'craftlink_already_linked', { forum_username: 'cl_player' }]);

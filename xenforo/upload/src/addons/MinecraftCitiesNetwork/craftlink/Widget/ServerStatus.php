@@ -6,7 +6,8 @@ use XF\Widget\AbstractWidget;
 
 /**
  * Each game server that reported in the last day, whether it is online, and its players. A server
- * is offline when its last report is over a minute old; plugins report every poll (10 s by default).
+ * is offline when its last report is over a minute old; plugins report when their
+ * counts change, and at least every 30 seconds.
  */
 class ServerStatus extends AbstractWidget
 {

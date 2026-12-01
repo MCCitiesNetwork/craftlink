@@ -70,7 +70,6 @@ class Setup extends AbstractSetup
 			$table->addColumn('minecraft_tracks', 'blob');
 			// The forum groups sync applied from this report, so it can take them away again later.
 			$table->addColumn('applied_group_ids', 'blob');
-			$table->addColumn('report_date', 'int');
 			$table->addPrimaryKey('user_id');
 		});
 
@@ -80,7 +79,6 @@ class Setup extends AbstractSetup
 			$table->addColumn('api_key_id', 'int');
 			$table->addColumn('players_online', 'int')->setDefault(0);
 			$table->addColumn('players_max', 'int')->setDefault(0);
-			$table->addColumn('version', 'varchar', 32)->setDefault('');
 			$table->addColumn('report_date', 'int');
 			$table->addPrimaryKey('api_key_id');
 		});

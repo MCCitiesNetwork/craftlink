@@ -204,7 +204,7 @@ class HttpForumApiTest {
     void aStatusReportSendsTheContractBody() throws Exception {
         this.server.respond(200, ContractSamples.read("servers-status.response.json"));
 
-        this.api.reportStatus(new ServerStatus(12, 100, "26.3")).get(5, TimeUnit.SECONDS);
+        this.api.reportStatus(new ServerStatus(12, 100)).get(5, TimeUnit.SECONDS);
 
         FakeForumServer.Request request = this.server.onlyRequest();
         Assertions.assertEquals("api/craftlink/servers/status", request.route());

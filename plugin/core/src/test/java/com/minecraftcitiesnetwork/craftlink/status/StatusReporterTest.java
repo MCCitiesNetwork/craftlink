@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 
 class StatusReporterTest {
 
-    private static final ServerStatus FIVE = new ServerStatus(5, 20, "26.3");
-    private static final ServerStatus SIX = new ServerStatus(6, 20, "26.3");
+    private static final ServerStatus FIVE = new ServerStatus(5, 20);
+    private static final ServerStatus SIX = new ServerStatus(6, 20);
 
     /** A clock the test moves forward. */
     private static final class SteppedClock extends Clock {

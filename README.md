@@ -37,7 +37,7 @@ Linked members' Minecraft name and head show beside their posts, on their profil
 
 ## Server status widget
 
-Add the **CraftLink server status** widget in **ACP > Appearance > Widgets**, for example to the forum list sidebar. It lists each game server by its API key's title, with a green dot and "players / limit" while it reports, or "Offline" when it hasn't reported for a minute, plus the total players online. Servers report on every poll, so the forum never connects to them. Delete or revoke a server's key to remove it from the widget.
+Add the **CraftLink server status** widget in **ACP > Appearance > Widgets**, for example to the forum list sidebar. It lists each game server by its API key's title, with a green dot and "players / limit" while it reports, or "Offline" when it hasn't reported for a minute, plus the total players online. Servers report when their player counts change, and at least every 30 seconds, so the forum never connects to them. Delete or revoke a server's key to remove it from the widget.
 
 ## Group sync
 
@@ -73,7 +73,7 @@ Other plugins can listen for `PlayerLinkedEvent` and `PlayerUnlinkedEvent`. Each
 
 ## Moving from MineSync
 
-CraftLink can import the links from the MineSync add-on. This version only covers linking: switching now drops MineSync's group sync, registration through the game, avatars and server status until later CraftLink versions add them. Plan to switch once those are in.
+CraftLink can import the links and the group and track mappings from the MineSync add-on. CraftLink shows Minecraft heads beside members but never changes their forum avatars.
 
 Follow this order:
 
@@ -82,7 +82,7 @@ Follow this order:
 3. Run **ACP > Tools > Data maintenance > Import from MineSync**, and fix any members it lists.
 4. Replace the old plugin with CraftLink on every game server.
 5. Check that linking works.
-6. **Don't uninstall MineSync yet.** Uninstalling deletes all its data, and a later CraftLink version imports its group and track mappings too.
+6. **Don't uninstall MineSync until you're happy with the import.** Uninstalling deletes all its data, so the import can't run again after that.
 
 The import only reads MineSync's data, and can run as many times as you like.
 

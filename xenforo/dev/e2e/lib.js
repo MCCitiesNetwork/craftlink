@@ -101,25 +101,41 @@ const linkPlayer = (userIdValue, uuid, name) => sql(`INSERT INTO xf_mcn_craftlin
 const newCode = (uuid, name, expires = 'UNIX_TIMESTAMP()+600') => {
   const code = require('crypto').randomBytes(16).toString('hex');
   sql(`DELETE FROM xf_mcn_craftlink_link_code WHERE minecraft_uuid='${uuid}'`);
-  sql(`INSERT INTO xf_mcn_craftlink_link_code VALUES ('${code}', '${uuid}', '${name}', ${idOf('CraftLink test A')}, ${expires})`);
+  sql(`INSERT INTO xf_mcn_craftlink_link_code (code, minecraft_uuid, minecraft_name, api_key_id, expiry_date) VALUES ('${code}', '${uuid}', '${name}', ${idOf('CraftLink test A')}, ${expires})`);
   return code;
 };
 const linkUrl = code => `${pub}craftlink/link/${code}/`;
 const shows = async (page, title) => (await text(page)).includes(phrase(title));
-// Submits a form that XenForo sends in the background, and waits for its reply to be acted on:
-// a navigation on success, or the error overlay.
+// Submits a form, reads that form's own reply, then waits for the page to act on it. A form XenForo
+// sends in the background gets JSON: a redirect on success, or errors shown in an overlay. Returns that
+// JSON, or null for a plain form, whose reply is the next page.
 const submitForm = async (page, formSelector) => {
-  await Promise.all([
-    page.waitForResponse(r => r.request().method() === 'POST' && r.request().postData() !== null),
-    page.click(`${formSelector} button[type=submit]`),
-  ]);
-  await Promise.race([
-    page.waitForNavigation({ timeout: 10000 }),
-    page.waitForSelector('.overlay-container.is-active', { timeout: 10000 }),
-  ]).catch(() => {});
+  const action = new URL(await page.getAttribute(formSelector, 'action'), page.url()).href;
+  let replied;
+  const reply = new Promise(resolve => { replied = resolve; });
+  // Read in the route: once the page navigates, the browser has dropped the response body.
+  const handler = async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({ response, body });
+    replied(response.headers()['content-type'].includes('json') ? JSON.parse(body) : null);
+  };
+  await page.route(url => url.href === action, handler);
+  const navigation = page.waitForNavigation().catch(error => error);
+  await page.click(`${formSelector} button[type=submit]`);
+  const json = await reply;
+  await page.unroute(url => url.href === action, handler);
+  if (!json || json.redirect) {
+    const failed = await navigation;
+    if (failed instanceof Error) throw failed;
+  } else {
+    await page.waitForSelector('.overlay-container.is-active');
+  }
   await page.waitForLoadState('networkidle');
+  return json;
 };
 const done = () => { console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0); };
 module.exports = { D, E, sql, php, check, done, apiCall, keyOf, idOf, launch, pub, acp, userId, phrase,
-  errorLogCount, text, openPage, login, acpLogin, shots, NOTCH, JEB, reset, dev, setOption, withOptions, group,
+  errorLogCount, text, openPage, login, acpLogin, shots, NOTCH, JEB, reset, dev, withOptions, group,
   secondary, linkPlayer, newCode, linkUrl, shows, submitForm };

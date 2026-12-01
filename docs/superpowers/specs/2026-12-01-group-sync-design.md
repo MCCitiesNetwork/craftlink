@@ -70,7 +70,7 @@ Join, change and post-link reports are batched. The plugin collects changed play
 
 ## Data (add-on)
 
-- **New `xf_mcn_craftlink_reported`:** `user_id` (primary key), `minecraft_groups` (JSON list), `minecraft_tracks` (JSON list), `report_date`. It's a separate table so link rows stay as piece 1 wrote them, and unlinking deletes it. Nothing is released yet, so both tables are created in the install step.
+- **New `xf_mcn_craftlink_reported`:** `user_id` (primary key), `minecraft_groups` (JSON list), `minecraft_tracks` (JSON list), `applied_group_ids` (JSON list of the forum groups sync applied). A report that changes nothing isn't written again. It's a separate table so link rows stay as piece 1 wrote them, and unlinking deletes it. Nothing is released yet, so both tables are created in the install step.
 - **New `xf_mcn_craftlink_mapping`:** `source_type` (`group` or `track`), `source_name` varchar(64), `user_group_id`. The primary key is all three.
 
 ## Plugin

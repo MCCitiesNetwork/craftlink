@@ -1,6 +1,6 @@
 // The import from the old add-on, against a fixture of its two xf_user columns. Installing the old
 // add-on itself would need its third-party vendor folder and touch a forum other add-ons share.
-const { D, sql, check, done, launch, acp, userId, phrase, errorLogCount, text, openPage, acpLogin, reset, dev } = require('./lib');
+const { D, sql, check, done, launch, acp, userId, errorLogCount, text, openPage, acpLogin, reset, dev, linkPlayer, shows, group } = require('./lib');
 const U = { ok: 'aaaaaaaa-0000-4000-8000-000000000001', flat: 'AAAAAAAA000040008000000000000002',
   dup: 'aaaaaaaa-0000-4000-8000-000000000003', taken: 'aaaaaaaa-0000-4000-8000-000000000004',
   noname: 'aaaaaaaa-0000-4000-8000-000000000005' };
@@ -43,16 +43,16 @@ const report = () => JSON.parse(dev('importReport') || 'null') || {};
     await acpLogin(page);
 
     await page.goto(`${acp}craftlink-import/`);
-    check('with no old data the page says so', (await text(page)).includes(phrase('mcn_craftlink_import_nothing')), true);
+    check('with no old data the page says so', await shows(page, 'mcn_craftlink_import_nothing'), true);
 
     addFixture();
-    const vipGroup = Number(dev('makeGroup', 'CL VIP'));
-    const staffGroup = Number(dev('makeGroup', 'CL Staff'));
+    const vipGroup = group('CL VIP');
+    const staffGroup = group('CL Staff');
     sql('DELETE FROM xf_mcn_craftlink_mapping');
     addMappingFixture(vipGroup, staffGroup);
     for (const [name] of PEOPLE) dev('makeUser', name);
     for (const [name, uuid, mcName] of PEOPLE) sql(`UPDATE xf_user SET ncms_uuid='${uuid}', ncms_username='${mcName}' WHERE username='${name}'`);
-    sql(`INSERT INTO xf_mcn_craftlink_link VALUES (${userId('cl_player')}, '${U.taken}', 'Echo', UNIX_TIMESTAMP())`);
+    linkPlayer(userId('cl_player'), U.taken, 'Echo');
     const before = oldData();
 
     const runImport = async () => {

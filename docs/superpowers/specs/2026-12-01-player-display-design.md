@@ -30,13 +30,13 @@ A linked member's Minecraft name and head show beside their posts, on their prof
 | Custom | The pattern in **Custom head image address** (`mcnCraftlinkHeadCustom`). It may use `{uuid}` (no hyphens), `{uuid_dashed}` and `{size}`. If it's left empty, mc-heads.net is used. |
 
   Images are requested at twice the displayed size, for sharp high-density screens. They're drawn with pixelated scaling, so heads stay crisp.
-- **Loading:** posts and conversation messages load each poster's `CraftLink` relation with the page's `full` alias (`User.CraftLink`), so a thread doesn't run one query per poster. A profile or hover card loads one user's link on demand.
+- **Loading:** posts and conversation messages load each poster's `CraftLink` relation with the page's `full` alias (`User.CraftLink`), so a thread doesn't run one query per poster. A profile or hover card loads the link with the member, through a `MemberController::assertViewableUser` extension.
 
 ## Files (add-on)
 
 - `Helper/MinecraftHead` (`url(uuid, size)`), and `Link::getHeadUrl($size)` for templates
 - the `mcn_craftlink_player_macros` template and `mcn_craftlink.less` (head size and alignment)
-- three template modifications, two options, and `Post` and `ConversationMessage` extensions that add `User.CraftLink` to the `full` alias
+- three template modifications, two options, `Post` and `ConversationMessage` extensions that add `User.CraftLink` to the `full` alias, and a `MemberController` extension
 
 ## Testing
 

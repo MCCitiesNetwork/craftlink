@@ -48,9 +48,9 @@ class Groups extends AbstractController
 		$this->assertPostOnly();
 
 		$type = $this->filter('source_type', 'str');
-		$name = MappingRepository::normaliseName($this->filter('source_name', 'str'));
+		$name = MappingRepository::validSource($type, $this->filter('source_name', 'str'));
 		$userGroupIds = $this->filter('user_group_ids', 'array-uint');
-		if (!in_array($type, MappingRepository::TYPES, true) || $name === '' || strlen($name) > MappingRepository::MAX_NAME_LENGTH)
+		if ($name === null)
 		{
 			return $this->error(\XF::phrase('mcn_craftlink_mapping_needs_name'));
 		}
@@ -106,6 +106,7 @@ class Groups extends AbstractController
 			'type' => $type,
 			'name' => $name,
 			'selected' => $selected,
+			'maxNameLength' => MappingRepository::MAX_NAME_LENGTH,
 			'userGroups' => $this->userGroupTitles(),
 		]);
 	}

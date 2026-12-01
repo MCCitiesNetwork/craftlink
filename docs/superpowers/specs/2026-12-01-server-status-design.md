@@ -12,7 +12,6 @@ A forum widget shows each game server, whether it's online, and how many players
 - **The plugin reports its status as part of each poll cycle,** after claiming jobs and reporting groups, but only when it changed or every 30 seconds, well inside the 60-second offline threshold:
   - players online
   - the player limit
-  - the Minecraft version
   
   It reads these on the main thread and sends them from the background thread. A failed report fails the cycle, so the poller backs off as for any outage. Reports are sent only while connected.
 - **The forum stores the last report per API key.** The key's title is the server's name.
@@ -27,19 +26,19 @@ A forum widget shows each game server, whether it's online, and how many players
 
 | Endpoint | Samples |
 |---|---|
-| `POST servers/status` with `players_online`, `players_max`, `version` | `servers-status.request.json`, `servers-status.response.json` |
+| `POST servers/status` with `players_online`, `players_max` | `servers-status.request.json`, `servers-status.response.json` |
 
 Invalid numbers (negative, or not integers) get 400 `craftlink_invalid_status`.
 
 ## Data
 
-**`xf_mcn_craftlink_server`:** `api_key_id` (primary key), `players_online`, `players_max`, `version` varchar(32), `report_date`.
+**`xf_mcn_craftlink_server`:** `api_key_id` (primary key), `players_online`, `players_max`, `report_date`.
 
 ## Plugin
 
 - `ServerStatus` record in `core`.
 - `ForumApi.reportStatus(ServerStatus)`.
-- The paper module reads `Bukkit.getOnlinePlayers().size()`, `getMaxPlayers()` and `getMinecraftVersion()` on the main thread.
+- The paper module reads `Bukkit.getOnlinePlayers().size()`, and `getMaxPlayers()` on the main thread.
 
 ## Testing
 

@@ -1,5 +1,5 @@
 // Deleting a linked forum user must free their Minecraft account and tell the game servers.
-const { sql, check, done, keyOf, userId, reset, dev, apiCall: call } = require('./lib');
+const { sql, check, done, keyOf, userId, reset, dev, linkPlayer, apiCall: call } = require('./lib');
 const UUID = 'bbbbbbbb-0000-4000-8000-000000000001';
 
 (async () => {
@@ -7,7 +7,7 @@ const UUID = 'bbbbbbbb-0000-4000-8000-000000000001';
   dev('makeUser', 'cl_temp');
   const id = userId('cl_temp');
   try {
-    sql(`INSERT INTO xf_mcn_craftlink_link VALUES (${id}, '${UUID}', 'Temp', UNIX_TIMESTAMP())`);
+    linkPlayer(id, UUID, 'Temp');
 
     dev('deleteUser', 'cl_temp');
 

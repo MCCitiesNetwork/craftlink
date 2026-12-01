@@ -75,6 +75,33 @@ class GroupReporterTest {
     }
 
     @Test
+    void aReportTheForumTurnsDownDropsOnlyThatPlayer() {
+        this.forum.groupReply = () -> FakeForumApi.failing(ForumException.Kind.BAD_RESPONSE);
+        this.reporter.mark(NOTCH, "Notch");
+        this.reporter.mark(JEB, null);
+
+        this.reporter.flush().join();
+        this.forum.groupReply = () -> CompletableFuture.completedFuture(null);
+        this.reporter.flush().join();
+
+        Assertions.assertEquals(2, this.forum.reports.size());
+        Assertions.assertEquals(2, this.log.count(Level.WARNING));
+    }
+
+    @Test
+    void aPlayerLuckPermsFailsToLoadIsDroppedWithAWarning() {
+        GroupReporter failingSource = new GroupReporter(this.forum,
+                player -> CompletableFuture.failedFuture(new IllegalStateException("storage down")), this.log.logger);
+        failingSource.mark(NOTCH, "Notch");
+
+        failingSource.flush().join();
+        failingSource.flush().join();
+
+        Assertions.assertTrue(this.forum.reports.isEmpty());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+    }
+
+    @Test
     void aPlayerLuckPermsDoesNotKnowIsUnmarkedWithOneWarning() {
         this.reporter.mark(UUID.randomUUID(), null);
 

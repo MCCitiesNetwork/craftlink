@@ -183,8 +183,8 @@ def check_data_files(errors):
 
 def write_zip(version_string):
     DIST_DIR.mkdir(exist_ok=True)
-    safe_version = re.sub(r"[^A-Za-z0-9.]+", "-", version_string)
-    zip_path = DIST_DIR / f"craftlink-{safe_version}.zip"
+    # version_string is plain digits and dots: write_addon_version() makes it.
+    zip_path = DIST_DIR / f"craftlink-{version_string}.zip"
 
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in sorted((ROOT / "upload").rglob("*")):

@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.craftlink.groups;
 
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumFailures;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +17,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Reports players' groups to the forum. Changes are marked from any thread and reported together on
  * the next flush, so a burst of changes to one player sends one report. A flush stops at the first
- * forum failure and leaves the rest marked, so an outage costs one request, not one per player.
+ * connection failure and leaves the rest marked, so an outage costs one request, not one per player.
+ * A failure that concerns only one player (the forum turns the report down, or LuckPerms can't load
+ * them) is logged and that player dropped, so it can't hold up everyone else.
  */
 public final class GroupReporter {
 
@@ -42,7 +45,7 @@ public final class GroupReporter {
         this.marked.merge(player, Optional.ofNullable(name), GroupReporter::newerName);
     }
 
-    /** Reports every marked player, one at a time. Fails, leaving the rest marked, if the forum does. */
+    /** Reports every marked player, one at a time. Fails, leaving the rest marked, if the connection does. */
     public @NotNull CompletableFuture<Void> flush() {
         List<UUID> players = new ArrayList<>(this.marked.keySet());
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
@@ -69,8 +72,13 @@ public final class GroupReporter {
         }
         return loadAndReport(player, name.orElse(null)).handle((reported, ex) -> {
             if (ex != null) {
-                this.marked.merge(player, name, GroupReporter::newerName);
-                throw new CompletionException(ex);
+                if (ForumFailures.isConnectionFailure(ex)) {
+                    this.marked.merge(player, name, GroupReporter::newerName);
+                    throw new CompletionException(ForumFailures.cause(ex));
+                }
+                this.logger.warning("Could not report the groups of player " + player + ": "
+                        + ForumFailures.cause(ex) + ". They are reported again on their next change or join.");
+                return null;
             }
             if (!reported) {
                 this.logger.warning("LuckPerms has no player " + player + "; not reporting their groups.");

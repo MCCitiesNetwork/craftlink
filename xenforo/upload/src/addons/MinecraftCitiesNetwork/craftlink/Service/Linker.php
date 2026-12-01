@@ -19,9 +19,10 @@ class Linker extends AbstractService
 	/**
 	 * Uses a /link code: links the user to its Minecraft account and uses the code up, in one step.
 	 *
+	 * @param LinkCode|null $code null when no such code exists
 	 * @throws PrintableException when the code can't be used by this user
 	 */
-	public function redeem(User $user, LinkCode $code): Link
+	public function redeem(User $user, ?LinkCode $code): Link
 	{
 		$problem = $this->getLinkRepo()->codeProblem($code, $user->user_id);
 		if ($problem)
@@ -62,6 +63,27 @@ class Linker extends AbstractService
 		return $link;
 	}
 
+	/**
+	 * Sets the user's Minecraft account, as an admin does. The same account with a new name is only
+	 * renamed; another account is a real relink, so the game servers hear of the unlink and the link.
+	 */
+	public function setAccount(User $user, string $uuid, string $name): void
+	{
+		$current = $user->CraftLink;
+		if ($current && $current->minecraft_uuid === $uuid)
+		{
+			$current->minecraft_name = $name;
+			$current->saveIfChanged();
+			return;
+		}
+
+		$db = $this->db();
+		$db->beginTransaction();
+		$this->unlink($user);
+		$this->link($user, $uuid, $name, 0);
+		$db->commit();
+	}
+
 	/** A member, or an admin for them, unlinks: frees the Minecraft account and removes their synced groups. */
 	public function unlink(User $user): void
 	{
@@ -72,7 +94,7 @@ class Linker extends AbstractService
 
 		$db = $this->db();
 		$db->beginTransaction();
-		// Groups first: forget() reads which groups sync applied before release() deletes that record.
+		// Before release(), which deletes the record of the groups sync applied.
 		$this->getGroupSync()->forget($user);
 		$this->release($user);
 		$db->commit();

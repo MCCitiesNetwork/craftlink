@@ -35,7 +35,7 @@ A new option, **"New members must sign up from /link"** (`mcnCraftlinkRequireLin
 
 ## Types and files (add-on)
 
-- **`Helper/LinkCodeCheck`:** the checks the link page and registration share. It takes a code and the visitor, and returns the problem phrase or nothing.
+- **`LinkRepository::codeProblem`:** the checks the link page, registration and `Linker::redeem` share. It takes a code and the visitor, and returns the problem phrase or nothing.
 - **`Pub/Controller/Link`:**
   - visitors who aren't logged in get the choice page (`mcn_craftlink_link_guest`) instead of the login form
   - new `actionRegister`

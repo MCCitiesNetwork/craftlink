@@ -1,7 +1,7 @@
 // The ACP group sync page: adding, editing and deleting mappings re-applies forum groups, and
 // "Resync all linked players" queues a resync job per link.
 const { execFileSync } = require('child_process');
-const { D, sql, check, done, launch, acp, userId, phrase, errorLogCount, text, openPage, acpLogin, NOTCH, JEB, reset, group, secondary, submitForm } = require('./lib');
+const { D, sql, check, done, launch, acp, userId, phrase, errorLogCount, text, openPage, acpLogin, NOTCH, JEB, reset, group, secondary, submitForm, linkPlayer, shows } = require('./lib');
 const runJobs = () => execFileSync('php', ['cmd.php', 'xf:run-jobs'], { cwd: `${D}/www` });
 
 (async () => {
@@ -11,8 +11,9 @@ const runJobs = () => execFileSync('php', ['cmd.php', 'xf:run-jobs'], { cwd: `${
   const player = userId('cl_player'), other = userId('cl_other');
   sql('DELETE FROM xf_mcn_craftlink_mapping; DELETE FROM xf_mcn_craftlink_reported');
   sql(`UPDATE xf_user SET secondary_group_ids='' WHERE user_id IN (${player}, ${other})`);
-  sql(`INSERT INTO xf_mcn_craftlink_link VALUES (${player}, '${NOTCH}', 'Notch', UNIX_TIMESTAMP()), (${other}, '${JEB}', 'jeb_', UNIX_TIMESTAMP())`);
-  sql(`INSERT INTO xf_mcn_craftlink_reported (user_id, minecraft_groups, minecraft_tracks, applied_group_ids, report_date) VALUES (${player}, '["vip"]', '[]', '[]', UNIX_TIMESTAMP())`);
+  linkPlayer(player, NOTCH, 'Notch');
+  linkPlayer(other, JEB, 'jeb_');
+  sql(`INSERT INTO xf_mcn_craftlink_reported (user_id, minecraft_groups, minecraft_tracks, applied_group_ids) VALUES (${player}, '["vip"]', '[]', '[]')`);
 
   const browser = await launch();
   try {
@@ -29,7 +30,7 @@ const runJobs = () => execFileSync('php', ['cmd.php', 'xf:run-jobs'], { cwd: `${
     };
 
     await page.goto(`${acp}craftlink-groups/`);
-    check('the page says when there are no mappings', (await text(page)).includes(phrase('mcn_craftlink_no_mappings')), true);
+    check('the page says when there are no mappings', await shows(page, 'mcn_craftlink_no_mappings'), true);
 
     await page.goto(`${acp}craftlink-groups/add`);
     await page.check('input[name=source_type][value=group]', { force: true });
@@ -45,7 +46,7 @@ const runJobs = () => execFileSync('php', ['cmd.php', 'xf:run-jobs'], { cwd: `${
     await save();
     check('editing a mapping moves members to the new forum group', secondary('cl_player'), [donor]);
 
-    sql("INSERT INTO xf_mcn_craftlink_mapping VALUES ('track', 'staff', 999999)");
+    sql("INSERT INTO xf_mcn_craftlink_mapping (source_type, source_name, user_group_id) VALUES ('track', 'staff', 999999)");
     await page.goto(`${acp}craftlink-groups/`);
     const listing = await text(page);
     check('the list shows each mapping', listing.includes('vip') && listing.includes('CL Donor'), true);

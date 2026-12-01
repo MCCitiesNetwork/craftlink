@@ -27,7 +27,7 @@ public interface ForumApi {
     @NotNull CompletableFuture<Void> reportGroups(@NotNull UUID player, @Nullable String name,
                                                 @NotNull Set<String> groups, @NotNull Set<String> tracks);
 
-    /** Reports this server's players and version for the forum's status widget. */
+    /** Reports this server's player counts for the forum's status widget. */
     @NotNull CompletableFuture<Void> reportStatus(@NotNull ServerStatus status);
 
     /** Reports a job done. Succeeds too when another server now holds the job, since it will finish it. */

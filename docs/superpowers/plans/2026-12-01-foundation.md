@@ -1,5 +1,7 @@
 # CraftLink Foundation Implementation Plan
 
+> **Historical.** This is the plan as it was carried out. The code has changed since, so some classes and fields named here no longer exist. The specs in `../specs/` describe the current design.
+
 **Goal:** A player can link their Minecraft account to their forum account through `/link`, the forum and the plugin exchange work through a job queue, and old MineSync links can be imported.
 **Spec:** `docs/superpowers/specs/2026-12-01-foundation-design.md`
 

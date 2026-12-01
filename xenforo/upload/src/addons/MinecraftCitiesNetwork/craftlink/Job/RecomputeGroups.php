@@ -6,8 +6,8 @@ use MinecraftCitiesNetwork\craftlink\Service\GroupSync;
 use XF\Job\AbstractJob;
 
 /**
- * Re-applies forum groups to every linked member from their stored report, after the mappings changed.
- * Works in batches: one query each for the users and their reports, and the mappings once.
+ * Re-applies forum groups to every member with a stored report, after the mappings changed. Only linked
+ * members have one. Works in batches: one query each for the reports and their users, and the mappings once.
  */
 class RecomputeGroups extends AbstractJob
 {
@@ -25,22 +25,18 @@ class RecomputeGroups extends AbstractJob
 
 		do
 		{
-			$userIds = $this->app->db()->fetchAllColumn(
-				'SELECT user_id FROM xf_mcn_craftlink_link WHERE user_id > ? ORDER BY user_id LIMIT ' . self::BATCH_SIZE,
-				$this->data['last_user_id']
-			);
-			if (!$userIds)
+			$rows = $sync->storedRowsAfter($this->data['last_user_id'], self::BATCH_SIZE);
+			if (!$rows)
 			{
 				return $this->complete();
 			}
 
-			$users = $this->app->finder('XF:User')->where('user_id', $userIds)->fetch();
-			$rows = $sync->storedRows($userIds);
+			$users = $this->app->finder('XF:User')->where('user_id', array_keys($rows))->fetch();
 			foreach ($users AS $userId => $user)
 			{
-				$sync->syncStored($user, $rows[$userId] ?? null);
+				$sync->syncStored($user, $rows[$userId]);
 			}
-			$this->data['last_user_id'] = (int) end($userIds);
+			$this->data['last_user_id'] = (int) array_key_last($rows);
 		}
 		while (microtime(true) - $start < $maxRunTime);
 

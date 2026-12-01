@@ -59,7 +59,7 @@ class Link extends AbstractController
 		/** @var Linker $linker */
 		$linker = $this->service('MinecraftCitiesNetwork\craftlink:Linker');
 		// Checks the code again: someone may have linked this Minecraft account since the page loaded.
-		$linker->redeem(\XF::visitor(), $this->assertUsableCode($params->code));
+		$linker->redeem(\XF::visitor(), $this->getLinkRepo()->findCode((string) $params->code));
 
 		return $this->message(\XF::phrase('mcn_craftlink_linked_message'));
 	}

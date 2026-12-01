@@ -6,11 +6,11 @@ const { sql, check, done, idOf, launch, pub, phrase, errorLogCount, openPage, sh
   const errorsBefore = errorLogCount();
   const aId = idOf('CraftLink test A'), bId = idOf('CraftLink test B'), quietId = idOf('CraftLink test no scope');
   sql('DELETE FROM xf_mcn_craftlink_server');
-  sql(`INSERT INTO xf_mcn_craftlink_server VALUES
-    (${aId}, 5, 20, '26.3', UNIX_TIMESTAMP()),
-    (${bId}, 9, 50, '26.3', UNIX_TIMESTAMP() - 120),
-    (999999, 7, 10, '26.3', UNIX_TIMESTAMP()),
-    (${quietId}, 1, 10, '26.3', UNIX_TIMESTAMP() - 2 * 86400)`);
+  sql(`INSERT INTO xf_mcn_craftlink_server (api_key_id, players_online, players_max, report_date) VALUES
+    (${aId}, 5, 20, UNIX_TIMESTAMP()),
+    (${bId}, 9, 50, UNIX_TIMESTAMP() - 120),
+    (999999, 7, 10, UNIX_TIMESTAMP()),
+    (${quietId}, 1, 10, UNIX_TIMESTAMP() - 2 * 86400)`);
   dev('makeStatusWidget');
   const browser = await launch();
   try {

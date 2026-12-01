@@ -13,13 +13,16 @@ import java.util.stream.Collectors;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.context.ImmutableContextSet;
 import net.luckperms.api.model.group.Group;
+import net.luckperms.api.model.user.User;
+import net.luckperms.api.model.user.UserManager;
 import net.luckperms.api.query.QueryOptions;
 import net.luckperms.api.track.Track;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads a player's groups from LuckPerms, loading offline players from its database. LuckPerms' API
- * is thread-safe, so this runs off the main thread. Verified live; the rules it uses are unit tested.
+ * Reads a player's groups from LuckPerms: online players from memory, offline players from its
+ * database. LuckPerms' API is thread-safe, so this runs off the main thread. Verified live; the rules
+ * it uses are unit tested.
  */
 public final class LuckPermsGroupSource implements GroupSource {
 
@@ -34,7 +37,10 @@ public final class LuckPermsGroupSource implements GroupSource {
 
     @Override
     public @NotNull CompletableFuture<Optional<PlayerGroups>> load(@NotNull UUID player) {
-        return this.luckPerms.getUserManager().loadUser(player).thenApply(user -> {
+        UserManager users = this.luckPerms.getUserManager();
+        User online = users.getUser(player);
+        CompletableFuture<User> loading = online != null ? CompletableFuture.completedFuture(online) : users.loadUser(player);
+        return loading.thenApply(user -> {
             if (user == null) {
                 return Optional.empty();
             }

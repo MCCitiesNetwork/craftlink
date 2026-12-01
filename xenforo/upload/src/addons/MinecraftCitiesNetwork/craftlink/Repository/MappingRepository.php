@@ -23,6 +23,15 @@ class MappingRepository extends Repository
 		return strtolower(trim($name));
 	}
 
+	/** The source's name normalised, or null when the type is unknown or the name blank or too long. */
+	public static function validSource(string $type, string $name): ?string
+	{
+		$name = self::normaliseName($name);
+		return in_array($type, self::TYPES, true) && $name !== '' && strlen($name) <= self::MAX_NAME_LENGTH
+			? $name
+			: null;
+	}
+
 	/** @return string[] the names normalised, without blanks or repeats, sorted */
 	public static function normaliseNames(array $names): array
 	{
@@ -136,8 +145,8 @@ class MappingRepository extends Repository
 		$values = [];
 		foreach ($rows AS [$type, $name, $userGroupId])
 		{
-			$name = self::normaliseName($name);
-			if (in_array($type, self::TYPES, true) && $name !== '' && strlen($name) <= self::MAX_NAME_LENGTH)
+			$name = self::validSource($type, $name);
+			if ($name !== null)
 			{
 				$values[] = ['source_type' => $type, 'source_name' => $name, 'user_group_id' => (int) $userGroupId];
 			}

@@ -25,7 +25,6 @@ public final class FakeForumApi implements ForumApi {
             () -> CompletableFuture.completedFuture(new Handshake(1, "Survival"));
     public Supplier<CompletableFuture<List<Job>>> claim = () -> CompletableFuture.completedFuture(List.of());
     public Supplier<CompletableFuture<LinkCodeOutcome>> linkCode = () -> failing(ForumException.Kind.SERVER_ERROR);
-    public Supplier<CompletableFuture<Void>> completeReply = () -> CompletableFuture.completedFuture(null);
     public Supplier<CompletableFuture<Void>> groupReply = () -> CompletableFuture.completedFuture(null);
     public Supplier<CompletableFuture<Void>> statusReply = () -> CompletableFuture.completedFuture(null);
     /** One entry per report: the player, name, sorted groups and sorted tracks. */
@@ -75,7 +74,7 @@ public final class FakeForumApi implements ForumApi {
     @Override
     public @NotNull CompletableFuture<Void> complete(long jobId) {
         this.completed.add(jobId);
-        return this.completeReply.get();
+        return CompletableFuture.completedFuture(null);
     }
 
     @Override

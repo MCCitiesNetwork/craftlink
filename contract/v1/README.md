@@ -74,9 +74,9 @@ Reports a player's LuckPerms groups and tracks. The forum stores them on the pla
 
 ### `POST servers/status`
 
-Reports this server's status. The plugin sends it on every poll. The forum keeps the latest report per API key, and its status widget treats a server as offline when the last report is more than 60 seconds old.
+Reports this server's player counts. The plugin sends it when they change, and at least every 30 seconds. The forum keeps the latest report per API key, and its status widget treats a server as offline when the last report is more than 60 seconds old.
 
-- `players_online` and `players_max` are integers of 0 or more. `version` is the Minecraft version, up to 32 characters.
+- `players_online` and `players_max` are integers of 0 or more.
 - Request: `servers-status.request.json`
 - Response: `servers-status.response.json`
 - Invalid input: 400 with code `craftlink_invalid_status`.

@@ -1,5 +1,5 @@
 // The link page: log in, confirm, and every way a link can be refused.
-const { sql, php, check, done, idOf, launch, userId, errorLogCount, text, openPage, shots, NOTCH, JEB, reset, newCode, linkUrl, shows } = require('./lib');
+const { sql, php, check, done, idOf, launch, userId, errorLogCount, text, openPage, shots, NOTCH, JEB, reset, newCode, linkUrl, shows, linkPlayer } = require('./lib');
 const confirm = page => Promise.all([page.waitForNavigation(), page.click('.p-body button[type=submit]')]);
 const setLinkPermission = value => {
   sql(`UPDATE xf_permission_entry SET permission_value='${value}' WHERE user_group_id=2 AND user_id=0 AND permission_group_id='mcnCraftlink' AND permission_id='link'`);
@@ -45,7 +45,7 @@ const setLinkPermission = value => {
     sql('DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_job');
     await page.goto(linkUrl(newCode(JEB, 'jeb_')));
     // Someone else links the same Minecraft account while this page is open.
-    sql(`INSERT INTO xf_mcn_craftlink_link VALUES (${userId('cl_other')}, '${JEB}', 'jeb_', UNIX_TIMESTAMP())`);
+    linkPlayer(userId('cl_other'), JEB, 'jeb_');
     await confirm(page);
     check('a Minecraft account linked elsewhere meanwhile is refused', await shows(page, 'mcn_craftlink_already_linked_other'), true);
     check('nothing is queued for a refused link', sql('SELECT COUNT(*) FROM xf_mcn_craftlink_job'), '0');

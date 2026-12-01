@@ -83,7 +83,6 @@ public final class HttpForumApi implements ForumApi {
         JsonObject body = new JsonObject();
         body.addProperty("players_online", status.playersOnline());
         body.addProperty("players_max", status.playersMax());
-        body.addProperty("version", status.version());
         return send("POST", "servers/status", body).thenAccept(Reply::successBody);
     }
 

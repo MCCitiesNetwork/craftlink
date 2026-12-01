@@ -1,5 +1,7 @@
 # CraftLink Group Sync Implementation Plan
 
+> **Historical.** This is the plan as it was carried out. The code has changed since, so some classes and fields named here no longer exist. The specs in `../specs/` describe the current design.
+
 **Goal:** Linked members' forum groups follow their LuckPerms groups and tracks.
 **Spec:** `docs/superpowers/specs/2026-12-01-group-sync-design.md`
 

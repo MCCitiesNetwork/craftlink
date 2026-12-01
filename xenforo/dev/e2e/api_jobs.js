@@ -60,8 +60,8 @@ const ids = r => (r.json && r.json.jobs ? r.json.jobs.map(j => j.id) : [r.status
   const got = [...ids(ra), ...ids(rb)];
   check('two servers claiming at once share every job exactly once', [got.length, new Set(got).size], [40, 40]);
 
-  sql("INSERT INTO xf_mcn_craftlink_link_code VALUES ('expired000000000000000000000000x', UUID(), 'p', 0, UNIX_TIMESTAMP()-1)");
-  sql("INSERT INTO xf_mcn_craftlink_link_code VALUES ('live00000000000000000000000000xx', UUID(), 'p', 0, UNIX_TIMESTAMP()+600)");
+  sql("INSERT INTO xf_mcn_craftlink_link_code (code, minecraft_uuid, minecraft_name, api_key_id, expiry_date) VALUES ('expired000000000000000000000000x', UUID(), 'p', 0, UNIX_TIMESTAMP()-1)");
+  sql("INSERT INTO xf_mcn_craftlink_link_code (code, minecraft_uuid, minecraft_name, api_key_id, expiry_date) VALUES ('live00000000000000000000000000xx', UUID(), 'p', 0, UNIX_TIMESTAMP()+600)");
   const oldFailed = +job('linked', 0, 'UNIX_TIMESTAMP()-31*86400');
   sql(`UPDATE xf_mcn_craftlink_job SET failed=1 WHERE job_id=${oldFailed}`);
   const newFailed = +job('linked');

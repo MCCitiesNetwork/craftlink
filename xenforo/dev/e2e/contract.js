@@ -1,7 +1,7 @@
 // Fails when a real API response drifts from contract/v1. Compares key sets and JSON types, not values.
 const fs = require('fs');
 const path = require('path');
-const { E, sql, check, done, keyOf, NOTCH, reset, apiCall: call } = require('./lib');
+const { E, sql, check, done, keyOf, NOTCH, reset, userId, linkPlayer, apiCall: call } = require('./lib');
 const sample = n => JSON.parse(fs.readFileSync(path.resolve(E, '../../../contract/v1', n), 'utf8'));
 const shape = v => Array.isArray(v) ? (v.length ? [shape(v[0])] : []) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).sort().map(k => [k, shape(v[k])])) : typeof v;
@@ -10,10 +10,9 @@ const same = (n, real, file) => check(n, shape(real), shape(sample(file)));
 (async () => {
   reset();
   const A = keyOf('CraftLink test A');
-  const NOTCH = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
   same('handshake', (await call('GET', 'handshake', A)).json, 'handshake.response.json');
   same('link code', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.response.json');
-  sql(`INSERT INTO xf_mcn_craftlink_link (user_id, minecraft_uuid, minecraft_name, link_date) SELECT user_id, '${NOTCH}', 'Notch', 0 FROM xf_user WHERE username='cl_player'`);
+  linkPlayer(userId('cl_player'), NOTCH, 'Notch');
   same('already linked', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.already-linked.response.json');
   same('group report', (await call('POST', 'players/groups', A, sample('players-groups.request.json'))).json, 'players-groups.response.json');
   same('group report, not linked', (await call('POST', 'players/groups', A, { ...sample('players-groups.request.json'), uuid: '00000000-0000-4000-8000-0000000000ff' })).json, 'players-groups.not-linked.response.json');

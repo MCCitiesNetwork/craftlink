@@ -1,7 +1,7 @@
 // The group report endpoint and the rules for applying mapped forum groups.
-const { sql, check, done, keyOf, userId, NOTCH, reset, dev, group, secondary, apiCall: call } = require('./lib');
+const { sql, check, done, keyOf, userId, NOTCH, reset, dev, group, secondary, linkPlayer, apiCall: call } = require('./lib');
 const sorted = ids => [...ids].sort((a, b) => a - b);
-const map = (type, source, groupId) => sql(`INSERT INTO xf_mcn_craftlink_mapping VALUES ('${type}', '${source}', ${groupId})`);
+const map = (type, source, groupId) => sql(`INSERT INTO xf_mcn_craftlink_mapping (source_type, source_name, user_group_id) VALUES ('${type}', '${source}', ${groupId})`);
 
 (async () => {
   reset();
@@ -17,7 +17,7 @@ const map = (type, source, groupId) => sql(`INSERT INTO xf_mcn_craftlink_mapping
   r = await call('POST', 'players/groups', A, { uuid: NOTCH, name: 'Notch', groups: ['vip'], tracks: [] });
   check('a player who is not linked is refused and nothing is stored', [r.status, r.code, sql('SELECT COUNT(*) FROM xf_mcn_craftlink_reported')], [404, 'craftlink_not_linked', '0']);
 
-  sql(`INSERT INTO xf_mcn_craftlink_link VALUES (${player}, '${NOTCH}', 'Notch', UNIX_TIMESTAMP())`);
+  linkPlayer(player, NOTCH, 'Notch');
   r = await call('POST', 'players/groups', A, { uuid: NOTCH, name: 'Notch', groups: ['default', 'vip'], tracks: [] });
   check('a report is applied', [r.status, r.json], [200, { success: true }]);
   check('mapped groups are added, but never the primary group', secondary('cl_player'), [vip]);

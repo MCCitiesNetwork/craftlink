@@ -1,5 +1,5 @@
 // The account page: shows the link, and lets a member unlink when the option allows it.
-const { sql, check, done, launch, pub, userId, phrase, errorLogCount, text, openPage, login, shots, NOTCH, reset, withOptions, linkPlayer } = require('./lib');
+const { sql, check, done, launch, pub, userId, errorLogCount, text, openPage, login, shots, NOTCH, reset, withOptions, linkPlayer, shows } = require('./lib');
 const linkNotch = () => linkPlayer(userId('cl_player'), NOTCH, 'Notch');
 const accountPage = `${pub}account/minecraft/`;
 
@@ -12,7 +12,7 @@ const accountPage = `${pub}account/minecraft/`;
     await login(page, 'cl_player');
 
     await page.goto(accountPage);
-    check('an unlinked member is told how to link', (await text(page)).includes(phrase('mcn_craftlink_not_linked')), true);
+    check('an unlinked member is told how to link', await shows(page, 'mcn_craftlink_not_linked'), true);
     check('the account menu links to the page', await page.locator('.p-body a[href*="account/minecraft"]').count() > 0, true);
 
     linkNotch();

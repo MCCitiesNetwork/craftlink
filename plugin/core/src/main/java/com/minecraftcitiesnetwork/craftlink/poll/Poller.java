@@ -137,8 +137,8 @@ public final class Poller {
             return;
         }
         if (this.backoff.recordFailure()) {
-            this.logger.warning("Can't reach the forum: " + failure.getMessage() + ". Retrying with a growing delay, "
-                    + "up to " + Backoff.MAX_SECONDS + " seconds.");
+            this.logger.warning("Sync with the forum failed: " + failure.getMessage() + ". Retrying with a growing "
+                    + "delay, up to " + Backoff.MAX_SECONDS + " seconds.");
         }
     }
 

@@ -8,8 +8,8 @@ use MinecraftCitiesNetwork\craftlink\Service\Linker;
 use XF\Mvc\FormAction;
 
 /**
- * Saves the "Minecraft account" fields on the ACP user editor. Both fields empty unlinks.
- * Admin links queue a job any game server may run.
+ * Saves the "Minecraft account" fields on the ACP user editor. Both fields empty unlinks; a new name
+ * for the same account only renames it. Admin links queue a job any game server may run.
  */
 class UserController extends XFCP_UserController
 {
@@ -22,8 +22,8 @@ class UserController extends XFCP_UserController
 			return $form;
 		}
 
-		$rawUuid = trim($this->filter('mcn_craftlink_uuid', 'str'));
-		$rawName = trim($this->filter('mcn_craftlink_name', 'str'));
+		$rawUuid = $this->filter('mcn_craftlink_uuid', 'str');
+		$rawName = $this->filter('mcn_craftlink_name', 'str');
 		$unlink = $rawUuid === '' && $rawName === '';
 		$uuid = MinecraftId::uuid($rawUuid);
 		$name = MinecraftId::name($rawName);
@@ -55,20 +55,15 @@ class UserController extends XFCP_UserController
 
 		$form->complete(function () use ($user, $unlink, $uuid, $name)
 		{
-			$current = $user->CraftLink;
-			if ($current && !$unlink && $current->minecraft_uuid === $uuid && $current->minecraft_name === $name)
-			{
-				return;
-			}
 			/** @var Linker $linker */
 			$linker = $this->service('MinecraftCitiesNetwork\craftlink:Linker');
-			if ($current)
+			if ($unlink)
 			{
 				$linker->unlink($user);
 			}
-			if (!$unlink)
+			else
 			{
-				$linker->link($user, $uuid, $name, 0);
+				$linker->setAccount($user, $uuid, $name);
 			}
 		});
 
