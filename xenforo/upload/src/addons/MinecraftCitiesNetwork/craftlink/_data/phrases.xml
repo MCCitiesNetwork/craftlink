@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<phrases>
+  <phrase title="api_scope.craftlink_server" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink game server]]></phrase>
+  <phrase title="option.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[Members can unlink their Minecraft account]]></phrase>
+  <phrase title="option.mcnCraftlinkCodeLifetime" version_id="10070" version_string="0.1.0"><![CDATA[Link code lifetime]]></phrase>
+  <phrase title="option_explain.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[]]></phrase>
+  <phrase title="option_explain.mcnCraftlinkCodeLifetime" version_id="10070" version_string="0.1.0"><![CDATA[How long the link a player gets from /link stays valid.]]></phrase>
+  <phrase title="option_group.mcnCraftlink" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink]]></phrase>
+  <phrase title="option_group_description.mcnCraftlink" version_id="10070" version_string="0.1.0"><![CDATA[Linking Minecraft accounts to forum accounts.]]></phrase>
+  <phrase title="permission.mcnCraftlink_link" version_id="10070" version_string="0.1.0"><![CDATA[Can link a Minecraft account]]></phrase>
+  <phrase title="permission_interface.mcnCraftlink" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink]]></phrase>
+</phrases>

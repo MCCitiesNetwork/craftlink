@@ -1,0 +1,11 @@
+{
+  "api_scope.craftlink_server": "CraftLink game server",
+  "option_group.mcnCraftlink": "CraftLink",
+  "option_group_description.mcnCraftlink": "Linking Minecraft accounts to forum accounts.",
+  "option.mcnCraftlinkCodeLifetime": "Link code lifetime",
+  "option_explain.mcnCraftlinkCodeLifetime": "How long the link a player gets from /link stays valid.",
+  "option.mcnCraftlinkAllowUnlink": "Members can unlink their Minecraft account",
+  "option_explain.mcnCraftlinkAllowUnlink": "",
+  "permission_interface.mcnCraftlink": "CraftLink",
+  "permission.mcnCraftlink_link": "Can link a Minecraft account"
+}

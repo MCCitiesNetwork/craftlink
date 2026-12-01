@@ -1,0 +1,16 @@
+{
+    "title": "craftlink",
+    "description": "Links Minecraft accounts to forum accounts and talks to the CraftLink game server plugin.",
+    "version_id": 10070,
+    "version_string": "0.1.0",
+    "dev": "MinecraftCitiesNetwork",
+    "dev_url": "https://github.com/MCCitiesNetwork/craftlink",
+    "faq_url": "",
+    "support_url": "",
+    "extra_urls": [],
+    "require": {
+        "XF": [2030000, "XenForo 2.3.0+"],
+        "php": ["8.0.0", "PHP 8.0.0+"]
+    },
+    "icon": "fa-link"
+}

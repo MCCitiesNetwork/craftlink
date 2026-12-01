@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+  <permission permission_group_id="mcnCraftlink" permission_id="link" permission_type="flag" interface_group_id="mcnCraftlink" display_order="10"/>
+</permissions>
