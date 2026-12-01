@@ -150,6 +150,43 @@
 		justify-content: flex-start;
 		margin-top: 0;
 	}
+}
+
+.mcnCraftlinkServer
+{
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.mcnCraftlinkServer-dot
+{
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: @xf-textColorMuted;
+
+	&.is-online
+	{
+		background: @xf-successColor;
+	}
+}
+
+.mcnCraftlinkServer-name
+{
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mcnCraftlinkServer-players
+{
+	flex: none;
+	color: @xf-textColorMuted;
+	font-size: @xf-fontSizeSmaller;
 }]]></template>
   <template type="public" title="mcn_craftlink_account" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
 
@@ -237,4 +274,28 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_unlink') }}" icon="delete" />
 	</div>
 </xf:form>]]></template>
+  <template type="public" title="mcn_craftlink_widget_server_status" version_id="10070" version_string="0.1.0"><![CDATA[<xf:if is="$servers is not empty">
+	<xf:css src="mcn_craftlink.less" />
+	<div class="block mcnCraftlinkServers"{{ widget_data($widget) }}>
+		<div class="block-container">
+			<h3 class="block-minorHeader">{$title}</h3>
+			<ul class="block-body">
+				<xf:foreach loop="$servers" value="$server">
+					<li class="block-row mcnCraftlinkServer">
+						<span class="mcnCraftlinkServer-dot {{ $server.online ? 'is-online' : '' }}"></span>
+						<span class="mcnCraftlinkServer-name">{$server.title}</span>
+						<span class="mcnCraftlinkServer-players">
+							<xf:if is="$server.online">
+								{{ phrase('mcn_craftlink_players_count', {'online': $server.players_online, 'max': $server.players_max}) }}
+							<xf:else />
+								{{ phrase('mcn_craftlink_offline') }}
+							</xf:if>
+						</span>
+					</li>
+				</xf:foreach>
+			</ul>
+			<div class="block-footer">{{ phrase('mcn_craftlink_players_total', {'count': $total}) }}</div>
+		</div>
+	</div>
+</xf:if>]]></template>
 </templates>

@@ -72,6 +72,17 @@ class Setup extends AbstractSetup
 			$table->addPrimaryKey('user_id');
 		});
 
+		// The latest status report from each game server, by its API key.
+		$sm->createTable('xf_mcn_craftlink_server', function (Create $table)
+		{
+			$table->addColumn('api_key_id', 'int');
+			$table->addColumn('players_online', 'int')->setDefault(0);
+			$table->addColumn('players_max', 'int')->setDefault(0);
+			$table->addColumn('version', 'varchar', 32)->setDefault('');
+			$table->addColumn('report_date', 'int');
+			$table->addPrimaryKey('api_key_id');
+		});
+
 		// LuckPerms group or track -> forum group. One row per forum group.
 		$sm->createTable('xf_mcn_craftlink_mapping', function (Create $table)
 		{
@@ -97,5 +108,6 @@ class Setup extends AbstractSetup
 		$sm->dropTable('xf_mcn_craftlink_link');
 		$sm->dropTable('xf_mcn_craftlink_mapping');
 		$sm->dropTable('xf_mcn_craftlink_reported');
+		$sm->dropTable('xf_mcn_craftlink_server');
 	}
 }

@@ -87,4 +87,28 @@ class Dev
 			$thread->delete();
 		}
 	}
+
+	/** Puts a CraftLink server status widget in the forum list sidebar, if missing. */
+	public static function makeStatusWidget(): void
+	{
+		if (\XF::em()->findOne('XF:Widget', ['widget_key' => 'mcn_craftlink_test_status']))
+		{
+			return;
+		}
+		$widget = \XF::em()->create('XF:Widget');
+		$widget->widget_key = 'mcn_craftlink_test_status';
+		$widget->definition_id = 'mcn_craftlink_status';
+		$widget->positions = ['forum_list_sidebar' => 5];
+		$widget->options = [];
+		$widget->save();
+	}
+
+	public static function deleteStatusWidget(): void
+	{
+		$widget = \XF::em()->findOne('XF:Widget', ['widget_key' => 'mcn_craftlink_test_status']);
+		if ($widget)
+		{
+			$widget->delete();
+		}
+	}
 }

@@ -1,0 +1,24 @@
+<xf:if is="$servers is not empty">
+	<xf:css src="mcn_craftlink.less" />
+	<div class="block mcnCraftlinkServers"{{ widget_data($widget) }}>
+		<div class="block-container">
+			<h3 class="block-minorHeader">{$title}</h3>
+			<ul class="block-body">
+				<xf:foreach loop="$servers" value="$server">
+					<li class="block-row mcnCraftlinkServer">
+						<span class="mcnCraftlinkServer-dot {{ $server.online ? 'is-online' : '' }}"></span>
+						<span class="mcnCraftlinkServer-name">{$server.title}</span>
+						<span class="mcnCraftlinkServer-players">
+							<xf:if is="$server.online">
+								{{ phrase('mcn_craftlink_players_count', {'online': $server.players_online, 'max': $server.players_max}) }}
+							<xf:else />
+								{{ phrase('mcn_craftlink_offline') }}
+							</xf:if>
+						</span>
+					</li>
+				</xf:foreach>
+			</ul>
+			<div class="block-footer">{{ phrase('mcn_craftlink_players_total', {'count': $total}) }}</div>
+		</div>
+	</div>
+</xf:if>

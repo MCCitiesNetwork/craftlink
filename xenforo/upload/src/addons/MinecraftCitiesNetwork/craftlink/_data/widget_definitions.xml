@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<widget_definitions>
+  <widget_definition definition_id="mcn_craftlink_status" definition_class="MinecraftCitiesNetwork\craftlink\Widget\ServerStatus"/>
+</widget_definitions>

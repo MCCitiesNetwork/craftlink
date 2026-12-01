@@ -27,7 +27,7 @@ One repo, two halves that ship together under one version number. The design is 
 
 `$DF` is the `xenforo-dev` folder. Start the forum with `$DF/start.sh` first.
 
-The add-on tests are: `install`, `api_link_codes`, `api_jobs`, `link_page`, `account`, `acp`, `contract`, `import` and `user_delete`. Each resets its own data. `uninstall_check.sh` runs after an uninstall.
+The add-on tests are: `install`, `api_link_codes`, `api_jobs`, `api_groups`, `api_status`, `link_page`, `register`, `account`, `acp`, `acp_groups`, `display`, `widget`, `contract`, `import` and `user_delete`. Each resets its own data. `uninstall_check.sh` runs after an uninstall.
 
 ## Rules
 

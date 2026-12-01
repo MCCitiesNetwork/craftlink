@@ -71,5 +71,12 @@
   "option_explain.mcnCraftlinkHeadSource": "Where the heads shown beside linked members' posts, profiles and hover cards come from. Visitors' browsers load them from this service.",
   "option.mcnCraftlinkHeadCustom": "Custom head image address",
   "option_explain.mcnCraftlinkHeadCustom": "Used when Minecraft head images is Custom. Use {uuid} (no hyphens), {uuid_dashed} and {size}, for example https://mc-heads.net/avatar/{uuid}/{size}.",
-  "mcn_craftlink_head_custom": "Custom address"
+  "mcn_craftlink_head_custom": "Custom address",
+  "widget_def.mcn_craftlink_status": "CraftLink server status",
+  "widget_def_desc.mcn_craftlink_status": "Each game server, whether it is online, and how many players are on it.",
+  "mcn_craftlink_servers": "Servers",
+  "mcn_craftlink_players_count": "{online} / {max} players",
+  "mcn_craftlink_offline": "Offline",
+  "mcn_craftlink_players_total": "{count} players online",
+  "mcn_craftlink_invalid_status": "Player counts must be whole numbers of 0 or more, and the version a short text."
 }

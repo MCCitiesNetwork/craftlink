@@ -29,6 +29,7 @@
   <phrase title="mcn_craftlink_importing" version_id="10070" version_string="0.1.0"><![CDATA[Importing MineSync links]]></phrase>
   <phrase title="mcn_craftlink_invalid_groups" version_id="10070" version_string="0.1.0"><![CDATA[Groups and tracks must be lists of names.]]></phrase>
   <phrase title="mcn_craftlink_invalid_name" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft name.]]></phrase>
+  <phrase title="mcn_craftlink_invalid_status" version_id="10070" version_string="0.1.0"><![CDATA[Player counts must be whole numbers of 0 or more, and the version a short text.]]></phrase>
   <phrase title="mcn_craftlink_invalid_uuid" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft UUID.]]></phrase>
   <phrase title="mcn_craftlink_job_not_held" version_id="10070" version_string="0.1.0"><![CDATA[This server does not hold that job. Another server may have claimed it.]]></phrase>
   <phrase title="mcn_craftlink_link_account" version_id="10070" version_string="0.1.0"><![CDATA[Link account]]></phrase>
@@ -45,12 +46,16 @@
   <phrase title="mcn_craftlink_no_mappings" version_id="10070" version_string="0.1.0"><![CDATA[No mappings yet. Add one to give forum groups to players who hold a LuckPerms group or are on a LuckPerms track.]]></phrase>
   <phrase title="mcn_craftlink_not_linked" version_id="10070" version_string="0.1.0"><![CDATA[Not linked. Type /link in game to link your account.]]></phrase>
   <phrase title="mcn_craftlink_not_linked_api" version_id="10070" version_string="0.1.0"><![CDATA[This Minecraft account is not linked to a forum account.]]></phrase>
+  <phrase title="mcn_craftlink_offline" version_id="10070" version_string="0.1.0"><![CDATA[Offline]]></phrase>
+  <phrase title="mcn_craftlink_players_count" version_id="10070" version_string="0.1.0"><![CDATA[{online} / {max} players]]></phrase>
+  <phrase title="mcn_craftlink_players_total" version_id="10070" version_string="0.1.0"><![CDATA[{count} players online]]></phrase>
   <phrase title="mcn_craftlink_recomputing_groups" version_id="10070" version_string="0.1.0"><![CDATA[Updating CraftLink forum groups]]></phrase>
   <phrase title="mcn_craftlink_register_needs_link" version_id="10070" version_string="0.1.0"><![CDATA[To join, type /link on the Minecraft server and open the link it gives you.]]></phrase>
   <phrase title="mcn_craftlink_register_will_link" version_id="10070" version_string="0.1.0"><![CDATA[Your Minecraft account <b>{name}</b> will be linked to this forum account.]]></phrase>
   <phrase title="mcn_craftlink_resync_all" version_id="10070" version_string="0.1.0"><![CDATA[Resync all linked players]]></phrase>
   <phrase title="mcn_craftlink_resync_question" version_id="10070" version_string="0.1.0"><![CDATA[Ask the game servers to report the groups of all {count} linked players again? Use this after changing LuckPerms groups in a way players' own changes don't cover, such as a group's parents.]]></phrase>
   <phrase title="mcn_craftlink_run_import" version_id="10070" version_string="0.1.0"><![CDATA[Run import]]></phrase>
+  <phrase title="mcn_craftlink_servers" version_id="10070" version_string="0.1.0"><![CDATA[Servers]]></phrase>
   <phrase title="mcn_craftlink_sign_up" version_id="10070" version_string="0.1.0"><![CDATA[Sign up]]></phrase>
   <phrase title="mcn_craftlink_source_group" version_id="10070" version_string="0.1.0"><![CDATA[LuckPerms group]]></phrase>
   <phrase title="mcn_craftlink_source_name" version_id="10070" version_string="0.1.0"><![CDATA[LuckPerms name]]></phrase>
@@ -73,4 +78,6 @@
   <phrase title="option_group_description.mcnCraftlink" version_id="10070" version_string="0.1.0"><![CDATA[Linking Minecraft accounts to forum accounts.]]></phrase>
   <phrase title="permission.mcnCraftlink_link" version_id="10070" version_string="0.1.0"><![CDATA[Can link a Minecraft account]]></phrase>
   <phrase title="permission_interface.mcnCraftlink" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink]]></phrase>
+  <phrase title="widget_def.mcn_craftlink_status" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink server status]]></phrase>
+  <phrase title="widget_def_desc.mcn_craftlink_status" version_id="10070" version_string="0.1.0"><![CDATA[Each game server, whether it is online, and how many players are on it.]]></phrase>
 </phrases>

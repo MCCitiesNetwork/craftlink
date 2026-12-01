@@ -2,7 +2,7 @@
 
 CraftLink links Minecraft accounts to XenForo forum accounts. A player types `/link` in game, opens the link it gives them, and confirms on the forum. The game servers and the forum then keep in touch through a small API: the forum queues work, and each game server picks it up.
 
-CraftLink is in development. This version covers account linking, group sync, signing up from the game, and showing members' Minecraft names and heads. Server status follows.
+CraftLink covers account linking, group sync, signing up from the game, members' Minecraft names and heads, and a server status widget.
 
 **Requires:** XenForo 2.3, and Paper 26.3 with Java 25 and [LuckPerms](https://luckperms.net) 5.5.
 
@@ -34,6 +34,10 @@ A player without a forum account can create one from `/link`: the link page offe
 ## Minecraft names and heads
 
 Linked members' Minecraft name and head show beside their posts, on their profile and in their hover card. Choose where the head images come from in the CraftLink options: mc-heads.net (the default), Crafatar, Minotar, or your own address pattern using `{uuid}`, `{uuid_dashed}` and `{size}`. Visitors' browsers load the images from that service. Forum avatars aren't changed.
+
+## Server status widget
+
+Add the **CraftLink server status** widget in **ACP > Appearance > Widgets**, for example to the forum list sidebar. It lists each game server by its API key's title, with a green dot and "players / limit" while it reports, or "Offline" when it hasn't reported for a minute, plus the total players online. Servers report on every poll, so the forum never connects to them. Delete or revoke a server's key to remove it from the widget.
 
 ## Group sync
 

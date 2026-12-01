@@ -37,3 +37,40 @@
 		margin-top: 0;
 	}
 }
+
+.mcnCraftlinkServer
+{
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.mcnCraftlinkServer-dot
+{
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: @xf-textColorMuted;
+
+	&.is-online
+	{
+		background: @xf-successColor;
+	}
+}
+
+.mcnCraftlinkServer-name
+{
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mcnCraftlinkServer-players
+{
+	flex: none;
+	color: @xf-textColorMuted;
+	font-size: @xf-fontSizeSmaller;
+}
