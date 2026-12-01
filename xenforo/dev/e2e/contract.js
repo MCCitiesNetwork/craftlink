@@ -16,6 +16,8 @@ const same = (n, real, file) => check(n, shape(real), shape(sample(file)));
   same('link code', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.response.json');
   sql(`INSERT INTO xf_mcn_craftlink_link (user_id, minecraft_uuid, minecraft_name, link_date) SELECT user_id, '${NOTCH}', 'Notch', 0 FROM xf_user WHERE username='cl_player'`);
   same('already linked', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.already-linked.response.json');
+  same('group report', (await call('POST', 'players/groups', A, sample('players-groups.request.json'))).json, 'players-groups.response.json');
+  same('group report, not linked', (await call('POST', 'players/groups', A, { ...sample('players-groups.request.json'), uuid: '00000000-0000-4000-8000-0000000000ff' })).json, 'players-groups.not-linked.response.json');
   same('empty claim', (await call('POST', 'jobs/claim', A, sample('jobs-claim.request.json'))).json, 'jobs-claim.empty.response.json');
   sql(`INSERT INTO xf_mcn_craftlink_job (job_type, minecraft_uuid, minecraft_name, payload, create_date) VALUES ('linked', '${NOTCH}', 'Notch', '{"forum_user_id":3,"forum_username":"Steve"}', 0)`);
   const claimed = (await call('POST', 'jobs/claim', A, sample('jobs-claim.request.json'))).json;

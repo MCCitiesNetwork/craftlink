@@ -2,9 +2,9 @@
 
 CraftLink links Minecraft accounts to XenForo forum accounts. A player types `/link` in game, opens the link it gives them, and confirms on the forum. The game servers and the forum then keep in touch through a small API: the forum queues work, and each game server picks it up.
 
-CraftLink is in development. This version covers account linking. Group sync, registration through the game, avatars and server status follow.
+CraftLink is in development. This version covers account linking and group sync. Registration through the game, avatars and server status follow.
 
-**Requires:** XenForo 2.3, and Paper 26.3 with Java 25.
+**Requires:** XenForo 2.3, and Paper 26.3 with Java 25 and [LuckPerms](https://luckperms.net) 5.5.
 
 ## Install
 
@@ -26,6 +26,17 @@ Members need the **Can link a Minecraft account** permission, which registered m
    - `forum-url`: the forum's address, without a trailing slash.
    - `api-key`: that server's key.
 3. Run `/craftlink reload`, then `/craftlink status` to check the connection.
+
+## Group sync
+
+Linked members' forum groups follow their LuckPerms groups.
+
+1. In **ACP > Groups & permissions > CraftLink group sync**, add a mapping for each LuckPerms group or track that should give forum groups. For example, map the group `vip` to your "VIP" forum group, or the track `staff` to a "Staff" forum group. A player is on a track when they hold any group on it.
+2. Linked members who hold a mapped group or track get its forum groups as secondary groups. Members who don't, lose them. **Forum groups a mapping uses are managed by CraftLink:** adding one by hand is undone on the next sync. Forum groups no mapping uses, and members' primary groups, are never touched.
+
+The servers report a player's groups when they join, when their groups change in LuckPerms (even while offline), and right after they link. Editing a mapping re-applies everyone's forum groups straight away. After a change LuckPerms doesn't report per player, such as changing a group's parents, use **Resync all linked players** on the same page.
+
+Only groups that apply on every server count. Groups given only on one server or world are ignored.
 
 ## Config
 
