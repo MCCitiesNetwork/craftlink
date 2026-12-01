@@ -1,0 +1,35 @@
+package com.minecraftcitiesnetwork.craftlink.forum;
+
+import org.jetbrains.annotations.NotNull;
+
+/** A request to the forum that did not succeed, and which kind of failure it was. */
+public final class ForumException extends RuntimeException {
+
+    /** What went wrong, which decides how the plugin reacts. */
+    public enum Kind {
+        /** The forum could not be reached at all. */
+        UNREACHABLE,
+        /** The forum refused the API key, or the key lacks the craftlink:server scope. */
+        KEY_REJECTED,
+        /** The forum answered with a server error. */
+        SERVER_ERROR,
+        /** The forum answered with something this plugin does not understand. */
+        BAD_RESPONSE
+    }
+
+    private final Kind kind;
+
+    public ForumException(@NotNull Kind kind, @NotNull String message) {
+        super(message);
+        this.kind = kind;
+    }
+
+    public ForumException(@NotNull Kind kind, @NotNull String message, @NotNull Throwable cause) {
+        super(message, cause);
+        this.kind = kind;
+    }
+
+    public @NotNull Kind kind() {
+        return this.kind;
+    }
+}
