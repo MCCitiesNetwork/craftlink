@@ -39,5 +39,7 @@
   "mcn_craftlink_import_reason_duplicate": "the same UUID is on more than one user",
   "mcn_craftlink_import_reason_linked_to_other": "already linked to another user in CraftLink",
   "mcn_craftlink_run_import": "Run import",
-  "mcn_craftlink_importing": "Importing MineSync links"
+  "mcn_craftlink_importing": "Importing MineSync links",
+  "mcn_craftlink_invalid_groups": "Groups and tracks must be lists of names.",
+  "mcn_craftlink_not_linked_api": "This Minecraft account is not linked to a forum account."
 }

@@ -42,4 +42,25 @@ class Dev
 	{
 		echo json_encode(\XF::registry()->get('mcnCraftlinkImport'));
 	}
+
+	/** Prints the id of the forum group with this title, creating it if missing. */
+	public static function makeGroup(string $title): void
+	{
+		$group = \XF::em()->findOne('XF:UserGroup', ['title' => $title]);
+		if (!$group)
+		{
+			$group = \XF::em()->create('XF:UserGroup');
+			$group->title = $title;
+			$group->user_title = '';
+			$group->save();
+		}
+		echo $group->user_group_id;
+	}
+
+	/** Unlinks a user the way the account page does. */
+	public static function unlink(string $name): void
+	{
+		$user = \XF::em()->findOne('XF:User', ['username' => $name]);
+		\XF::service('MinecraftCitiesNetwork\craftlink:Linker')->unlink($user);
+	}
 }

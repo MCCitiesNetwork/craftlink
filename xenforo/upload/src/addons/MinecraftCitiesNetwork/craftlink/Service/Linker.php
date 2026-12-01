@@ -4,6 +4,7 @@ namespace MinecraftCitiesNetwork\craftlink\Service;
 
 use MinecraftCitiesNetwork\craftlink\Entity\Link;
 use MinecraftCitiesNetwork\craftlink\Repository\JobRepository;
+
 use XF\Entity\User;
 use XF\Service\AbstractService;
 
@@ -49,6 +50,10 @@ class Linker extends AbstractService
 		$db->beginTransaction();
 		$link->delete(true, false);
 		$this->getJobRepo()->queue('unlinked', $link->minecraft_uuid, $link->minecraft_name, $this->payload($user));
+		// Removes every mapped forum group the link gave them.
+		/** @var GroupSync $groupSync */
+		$groupSync = $this->service('MinecraftCitiesNetwork\\craftlink:GroupSync');
+		$groupSync->forget($user);
 		$db->commit();
 	}
 
