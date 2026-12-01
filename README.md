@@ -50,7 +50,9 @@ Other plugins can listen for `PlayerLinkedEvent` and `PlayerUnlinkedEvent`. Each
 
 ## Moving from MineSync
 
-CraftLink can import the links from the MineSync add-on. Follow this order:
+CraftLink can import the links from the MineSync add-on. This version only covers linking: switching now drops MineSync's group sync, registration through the game, avatars and server status until later CraftLink versions add them. Plan to switch once those are in.
+
+Follow this order:
 
 1. Install CraftLink.
 2. *Disable* MineSync. This keeps its data.

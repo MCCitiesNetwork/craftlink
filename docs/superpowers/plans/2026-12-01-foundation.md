@@ -3,6 +3,20 @@
 **Goal:** A player can link their Minecraft account to their forum account through `/link`, the forum and the plugin exchange work through a job queue, and old MineSync links can be imported.
 **Spec:** `docs/superpowers/specs/2026-12-01-foundation-design.md`
 
+## What changed during implementation
+
+The plan below is kept as written. These are the differences from it, and the reasons:
+
+- **ACP fields, not an ACP tab.** In the ACP user editor only the first tab has a Save button, and the other tabs load separately. The Minecraft fields sit in a "Minecraft account" section above Save instead.
+- **A message page after linking, not a redirect.** A redirect after a plain form drops the success message, so the link page shows "Your Minecraft account is linked" itself.
+- **Blank names stay blank on import.** The name column holds 17 characters, too few for a UUID. Pages show the UUID when the name is blank.
+- **The import entry is always in the menu.** XenForo can't hide an admin menu entry by condition. The page says when there is nothing to import.
+- **80 plugin tests, not 79.** An extra client test covers XenForo's missing-key replies (`no_api_key_in_request`, `api_key_not_found`), which would otherwise look like an outage.
+- **Deleting a user unlinks them** (`user_delete.js`). Links live in their own table, so they must be removed with the user. Found in review after the plan was written.
+- **`xf-addon:create` asks for a version string too.** The answers in Task 12 are one short; `addon.json` was corrected by hand.
+- **`ajax="false"` on `<xf:form>` still makes an AJAX form.** Leave the attribute out for a plain form.
+- **Configurate's `net.kyori.option` is relocated too**, because Paper ships its own copy.
+
 ## Conventions for every task
 
 **Paths**
