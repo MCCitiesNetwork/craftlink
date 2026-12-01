@@ -51,8 +51,8 @@ public final class Poller {
     }
 
     /**
-     * Checks the key and the API version, and returns the resulting state. Fails when the forum can't
-     * be reached. Also the way back from a rejected key, after a reload.
+     * Checks the key and the API version, and returns the resulting state. Fails when the handshake
+     * fails for any reason but a rejected key. Also the way back from a rejected key, after a reload.
      */
     public @NotNull CompletableFuture<ConnectionStatus.State> handshake() {
         return this.forum.handshake().handle((handshake, ex) -> {
@@ -127,7 +127,7 @@ public final class Poller {
         }
         this.lastSuccess = this.clock.instant();
         if (this.backoff.recordSuccess()) {
-            this.logger.info("The forum is reachable again.");
+            this.logger.info("Sync with the forum works again.");
         }
     }
 

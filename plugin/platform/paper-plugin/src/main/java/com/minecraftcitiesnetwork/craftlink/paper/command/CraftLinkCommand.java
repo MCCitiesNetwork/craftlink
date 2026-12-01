@@ -52,7 +52,7 @@ public final class CraftLinkCommand {
                             CommandSender sender = context.getSource().getSender();
                             reload.get()
                                     .thenCompose(loaded -> loaded
-                                            // The files loaded; an unreachable forum is shown by /craftlink status.
+                                            // The files loaded; a failed handshake is shown by /craftlink status.
                                             ? poller.handshake().handle((state, ex) -> true)
                                             : CompletableFuture.completedFuture(false))
                                     .exceptionally(ex -> false)

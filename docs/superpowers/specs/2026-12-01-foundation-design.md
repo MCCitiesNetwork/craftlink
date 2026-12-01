@@ -93,8 +93,8 @@ New tables only. Nothing is added to `xf_user`, so uninstalling drops these tabl
 
 | Table | Columns | Keys |
 |---|---|---|
-| `xf_mcn_craftlink_link` | `user_id`, `minecraft_uuid` char(36) (lower case, with hyphens), `minecraft_name` varchar(17), `link_date` | Primary key `user_id`; unique `minecraft_uuid` |
-| `xf_mcn_craftlink_link_code` | `code` char(32), `minecraft_uuid`, `minecraft_name`, `api_key_id`, `expiry_date` | Primary key `code`; unique `minecraft_uuid` |
+| `xf_mcn_craftlink_link` | `user_id`, `minecraft_uuid` varchar(36) (lower case, with hyphens), `minecraft_name` varchar(17), `link_date` | Primary key `user_id`; unique `minecraft_uuid` |
+| `xf_mcn_craftlink_link_code` | `code` varchar(32), `minecraft_uuid`, `minecraft_name`, `api_key_id`, `expiry_date` | Primary key `code`; unique `minecraft_uuid` |
 | `xf_mcn_craftlink_job` | `job_id`, `job_type` varchar(50), `minecraft_uuid`, `minecraft_name`, `payload` (JSON), `target_api_key_id` (0 = any server), `claimed_by`, `claimed_until`, `attempts`, `failed` bool, `create_date` | Primary key `job_id`; key (`failed`, `claimed_until`) |
 
 Add-on naming:
@@ -130,7 +130,7 @@ The ACP page **Tools > Data maintenance > Import from MineSync** uses XenForo's 
 3. Run the import and fix any listed rows.
 4. Replace the old plugin with CraftLink on every game server.
 5. Check that linking works.
-6. **Don't uninstall the old add-on** until every CraftLink import has run, including the group and track mappings that piece 2 imports. Uninstalling deletes all its data.
+6. **Don't uninstall the old add-on** until you're happy with the import, which copies links and group and track mappings together. Uninstalling deletes all its data.
 
 The import is tied to the old add-on's final version, 4.0.9. Group and track mappings are imported in piece 2.
 

@@ -10,7 +10,7 @@ public record ConnectionStatus(@NotNull State state, @Nullable String serverName
 
     /** Where the connection stands. */
     public enum State {
-        /** No successful handshake yet, or the forum was unreachable at the last one. */
+        /** No successful handshake yet, or the last one failed. */
         NOT_CONNECTED,
         CONNECTED,
         /** The forum refused the key. Polling waits for a reload. */

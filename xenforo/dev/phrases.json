@@ -30,7 +30,7 @@
   "admin_navigation.mcnCraftlinkImport": "Import from MineSync",
   "mcn_craftlink_import_title": "Import from MineSync",
   "mcn_craftlink_import_nothing": "There is no MineSync data on this forum to import.",
-  "mcn_craftlink_import_explain": "Copies linked accounts and group and track mappings from the MineSync add-on. Its data is only read, never changed. Don't uninstall MineSync until every CraftLink import has run.",
+  "mcn_craftlink_import_explain": "Copies linked accounts and group and track mappings from the MineSync add-on. Its data is only read, never changed. Don't uninstall MineSync until you're happy with the import.",
   "mcn_craftlink_import_last_run": "Last run",
   "mcn_craftlink_import_counts": "{imported} links imported, {already} already linked, {mappings} group and track mappings added",
   "mcn_craftlink_import_problems": "Not imported",
