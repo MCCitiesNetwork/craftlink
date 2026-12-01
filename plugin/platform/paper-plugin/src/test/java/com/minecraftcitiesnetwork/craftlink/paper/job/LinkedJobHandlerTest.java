@@ -38,6 +38,7 @@ class LinkedJobHandlerTest {
     private final RecordingAudience audience = new RecordingAudience();
     private final List<String> console = new ArrayList<>();
     private final List<Event> events = new ArrayList<>();
+    private final List<UUID> markedForGroups = new ArrayList<>();
 
     @Test
     void everyOnLinkCommandRunsWithItsPlaceholdersFilled() {
@@ -73,6 +74,13 @@ class LinkedJobHandlerTest {
     }
 
     @Test
+    void aLinkedPlayerIsMarkedSoTheirGroupsAreReported() {
+        handler(this.audience, List.of()).handle(job(true)).join();
+
+        Assertions.assertEquals(List.of(PLAYER), this.markedForGroups);
+    }
+
+    @Test
     void aJobWithoutTheForumAccountFailsAndRunsNothing() {
         CompletionException ex = Assertions.assertThrows(CompletionException.class,
                 () -> handler(this.audience, List.of("say hi")).handle(job(false)).join());
@@ -85,7 +93,7 @@ class LinkedJobHandlerTest {
         AtomicReference<CraftLinkSettings> settings = new AtomicReference<>(
                 new CraftLinkSettings("https://f", "k", 10, new OnLinkSettings(commands)));
         return new LinkedJobHandler(settings, this.messages, id -> online, this.console::add, this.events::add,
-                Runnable::run);
+                this.markedForGroups::add, Runnable::run);
     }
 
     private static @NotNull Job job(boolean withForumUser) {

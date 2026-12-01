@@ -18,7 +18,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * A player linked their account through this server: runs the on-link commands, tells the
- * player if they are still online here, and fires {@link PlayerLinkedEvent}. All on the main thread.
+ * player if they are still online here, fires {@link PlayerLinkedEvent}, and marks them so their
+ * groups are reported. All on the main thread.
  */
 public final class LinkedJobHandler implements JobHandler {
 
@@ -27,21 +28,25 @@ public final class LinkedJobHandler implements JobHandler {
     private final Function<UUID, Audience> onlinePlayers;
     private final Consumer<String> console;
     private final Consumer<Event> events;
+    private final Consumer<UUID> afterLink;
     private final Executor mainThread;
 
     /**
      * @param onlinePlayers returns the online player, or null when they are not on this server
      * @param console runs one console command
      * @param events fires a Bukkit event
+     * @param afterLink marks the player so their groups are reported
      */
     public LinkedJobHandler(@NotNull AtomicReference<CraftLinkSettings> settings, @NotNull MessageContainer messages,
                             @NotNull Function<UUID, Audience> onlinePlayers, @NotNull Consumer<String> console,
-                            @NotNull Consumer<Event> events, @NotNull Executor mainThread) {
+                            @NotNull Consumer<Event> events, @NotNull Consumer<UUID> afterLink,
+                            @NotNull Executor mainThread) {
         this.settings = settings;
         this.messages = messages;
         this.onlinePlayers = onlinePlayers;
         this.console = console;
         this.events = events;
+        this.afterLink = afterLink;
         this.mainThread = mainThread;
     }
 
@@ -63,6 +68,7 @@ public final class LinkedJobHandler implements JobHandler {
                         MessageContainer.value("forum_user", forumUser.username())));
             }
             this.events.accept(new PlayerLinkedEvent(job.player(), job.playerName(), forumUser.id(), forumUser.username()));
+            this.afterLink.accept(job.player());
         }, this.mainThread);
     }
 }

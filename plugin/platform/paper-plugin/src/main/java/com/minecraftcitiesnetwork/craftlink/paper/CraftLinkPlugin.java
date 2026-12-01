@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.paper;
 
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.HttpForumApi;
+import com.minecraftcitiesnetwork.craftlink.groups.GroupReporter;
 import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import com.minecraftcitiesnetwork.craftlink.link.LinkService;
 import com.minecraftcitiesnetwork.craftlink.paper.command.CraftLinkCommand;
@@ -10,9 +11,13 @@ import com.minecraftcitiesnetwork.craftlink.paper.command.LinkReplies;
 import com.minecraftcitiesnetwork.craftlink.paper.command.StatusReplies;
 import com.minecraftcitiesnetwork.craftlink.paper.config.CraftLinkSettings;
 import com.minecraftcitiesnetwork.craftlink.paper.config.PluginFiles;
+import com.minecraftcitiesnetwork.craftlink.paper.groups.GroupChangeListener;
+import com.minecraftcitiesnetwork.craftlink.paper.groups.LuckPermsGroupSource;
 import com.minecraftcitiesnetwork.craftlink.paper.job.LinkedJobHandler;
+import com.minecraftcitiesnetwork.craftlink.paper.job.ResyncJobHandler;
 import com.minecraftcitiesnetwork.craftlink.paper.job.UnlinkedJobHandler;
 import com.minecraftcitiesnetwork.craftlink.poll.Backoff;
+import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
 import com.minecraftcitiesnetwork.craftlink.poll.Poller;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -32,6 +37,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.logging.Level;
+import net.luckperms.api.LuckPerms;
+import net.luckperms.api.LuckPermsProvider;
+import net.luckperms.api.event.node.NodeMutateEvent;
+import net.luckperms.api.model.user.User;
 import org.bukkit.event.Event;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
@@ -48,6 +57,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
     private final MessageContainer messages = new MessageContainer();
     private @Nullable ScheduledExecutorService executor;
     private @Nullable Poller poller;
+    private @Nullable GroupReporter reporter;
 
     @Override
     public void onEnable() {
@@ -78,10 +88,27 @@ public final class CraftLinkPlugin extends JavaPlugin {
         ForumApi forum = new HttpForumApi(http, () -> this.settings.get().connection());
         Backoff backoff = new Backoff(() -> this.settings.get().pollIntervalSeconds());
         Consumer<Event> events = event -> getServer().getPluginManager().callEvent(event);
+        // LuckPerms is a required dependency, so it is loaded before this plugin enables.
+        LuckPerms luckPerms = LuckPermsProvider.get();
+        GroupReporter groupReporter = new GroupReporter(forum,
+                new LuckPermsGroupSource(luckPerms, mainThread, id -> getServer().getOfflinePlayer(id).getName()),
+                getLogger());
+        this.reporter = groupReporter;
         JobDispatcher dispatcher = new JobDispatcher(forum, Map.of(
                 "linked", new LinkedJobHandler(this.settings, this.messages, id -> getServer().getPlayer(id),
-                        command -> getServer().dispatchCommand(getServer().getConsoleSender(), command), events, mainThread),
-                "unlinked", new UnlinkedJobHandler(events, mainThread)));
+                        command -> getServer().dispatchCommand(getServer().getConsoleSender(), command), events,
+                        groupReporter::mark, mainThread),
+                "unlinked", new UnlinkedJobHandler(events, mainThread),
+                "resync", new ResyncJobHandler(groupReporter::resync)));
+
+        GroupChangeListener groupChanges = new GroupChangeListener(groupReporter::mark);
+        getServer().getPluginManager().registerEvents(groupChanges, this);
+        // Fires only on the server where the change was made, so one server reports it.
+        luckPerms.getEventBus().subscribe(this, NodeMutateEvent.class, event -> {
+            if (event.isUser()) {
+                groupChanges.onChange(((User) event.getTarget()).getUniqueId());
+            }
+        });
         Poller activePoller = new Poller(forum, dispatcher, backoff, Clock.systemDefaultZone(), getLogger());
         this.poller = activePoller;
         LinkService links = new LinkService(forum, () -> activePoller.status().state());
@@ -117,25 +144,34 @@ public final class CraftLinkPlugin extends JavaPlugin {
         }
     }
 
-    /** Polls, then schedules the next poll after the delay the poller asks for. Polls never overlap. */
+    /**
+     * Polls, reports changed players' groups, then schedules the next poll after the delay the poller
+     * asks for. Polls never overlap.
+     */
     private void pollLoop() {
         ScheduledExecutorService pool = this.executor;
         Poller activePoller = this.poller;
         if (pool == null || activePoller == null) {
             return;
         }
-        activePoller.pollOnce().whenComplete((delay, ex) -> {
-            if (pool.isShutdown()) {
-                return;
-            }
-            long next = delay != null ? delay : this.settings.get().pollIntervalSeconds();
-            try {
-                pool.schedule(this::pollLoop, next, TimeUnit.SECONDS);
-            } catch (RejectedExecutionException stopping) {
-                // The plugin is shutting down between the check above and this call; nothing to schedule.
-                getLogger().fine("Not scheduling another poll: CraftLink is stopping.");
-            }
-        });
+        GroupReporter activeReporter = this.reporter;
+        activePoller.pollOnce()
+                .thenCompose(delay -> activeReporter != null
+                        && activePoller.status().state() == ConnectionStatus.State.CONNECTED
+                        ? activeReporter.flush().thenApply(ignored -> delay)
+                        : CompletableFuture.completedFuture(delay))
+                .whenComplete((delay, ex) -> {
+                    if (pool.isShutdown()) {
+                        return;
+                    }
+                    long next = delay != null ? delay : this.settings.get().pollIntervalSeconds();
+                    try {
+                        pool.schedule(this::pollLoop, next, TimeUnit.SECONDS);
+                    } catch (RejectedExecutionException stopping) {
+                        // The plugin is shutting down between the check above and this call; nothing to schedule.
+                        getLogger().fine("Not scheduling another poll: CraftLink is stopping.");
+                    }
+                });
     }
 
     /**

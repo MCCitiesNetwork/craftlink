@@ -15,6 +15,8 @@ dependencies {
     api(projects.api)
     api(projects.core)
     compileOnlyApi(libs.paper.api)
+    // LuckPerms is a required plugin on the server, so it is never bundled.
+    compileOnly(libs.luckperms.api)
     implementation(libs.configurate.yaml)
     implementation(libs.plugin.infrastructure)
     // The tests compile against Adventure and Bukkit types, so Paper is on the test classpath too.

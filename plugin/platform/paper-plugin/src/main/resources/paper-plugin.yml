@@ -5,6 +5,12 @@ api-version: "26.3"
 description: Links Minecraft accounts to XenForo forum accounts.
 website: https://github.com/MCCitiesNetwork/craftlink
 
+dependencies:
+  server:
+    LuckPerms:
+      load: BEFORE
+      required: true
+
 # Every permission is declared here with a description and a default.
 permissions:
   craftlink.command.link:
