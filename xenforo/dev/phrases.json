@@ -7,5 +7,8 @@
   "option.mcnCraftlinkAllowUnlink": "Members can unlink their Minecraft account",
   "option_explain.mcnCraftlinkAllowUnlink": "",
   "permission_interface.mcnCraftlink": "CraftLink",
-  "permission.mcnCraftlink_link": "Can link a Minecraft account"
+  "permission.mcnCraftlink_link": "Can link a Minecraft account",
+  "mcn_craftlink_invalid_uuid": "That is not a valid Minecraft UUID.",
+  "mcn_craftlink_invalid_name": "That is not a valid Minecraft name.",
+  "mcn_craftlink_already_linked": "This Minecraft account is already linked to {forum_username}."
 }
