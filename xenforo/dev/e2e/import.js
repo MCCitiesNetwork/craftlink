@@ -10,9 +10,11 @@ const PEOPLE = [['cl_imp_ok', U.ok, 'Alpha'], ['cl_imp_flat', U.flat, 'Bravo'], 
   ['cl_imp_noname', U.noname, ''], ['cl_imp_blank', '', '']];
 // The fixture matches the old add-on's final schema for these two columns.
 const hasColumns = () => sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='xf' AND table_name='xf_user' AND column_name='ncms_uuid'") === '1';
-const addFixture = () => sql("ALTER TABLE xf_user ADD COLUMN ncms_uuid varchar(36) NOT NULL DEFAULT '', ADD COLUMN ncms_username varchar(16) NOT NULL DEFAULT ''");
+// ALGORITHM=COPY rebuilds the table each time. MariaDB's default instant add and drop keep hidden
+// records of dropped columns, and after many runs xf_user hits its row-size limit.
+const addFixture = () => sql("ALTER TABLE xf_user ADD COLUMN ncms_uuid varchar(36) NOT NULL DEFAULT '', ADD COLUMN ncms_username varchar(16) NOT NULL DEFAULT '', ALGORITHM=COPY");
 const dropFixture = () => {
-  if (hasColumns()) sql('ALTER TABLE xf_user DROP COLUMN ncms_uuid, DROP COLUMN ncms_username');
+  if (hasColumns()) sql('ALTER TABLE xf_user DROP COLUMN ncms_uuid, DROP COLUMN ncms_username, ALGORITHM=COPY');
   sql('DROP TABLE IF EXISTS ncms_group, ncms_group_xf_group, ncms_track, ncms_track_xf_group');
 };
 // The old mapping tables, with only the columns the import reads.
