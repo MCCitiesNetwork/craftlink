@@ -77,8 +77,6 @@ The import only reads MineSync's data, and can run as many times as you like.
 - **Add-on:** `python3 xenforo/build.py` checks the add-on and builds the zip. The browser and API tests in `xenforo/dev/e2e/` run against a local test forum; see `CLAUDE.md`.
 - **Contract:** `python3 contract/check.py` checks the samples.
 
-The plugin depends on `plugin-infrastructure`, which has no licence yet. It needs a GPL-compatible licence and a release version before CraftLink's first public release.
-
 ## Licence
 
 Licensed under GPL-3.0. See `LICENSE`.
