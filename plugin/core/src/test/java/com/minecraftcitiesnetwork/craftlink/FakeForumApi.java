@@ -3,16 +3,20 @@ package com.minecraftcitiesnetwork.craftlink;
 import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
+import com.minecraftcitiesnetwork.craftlink.forum.GroupReportOutcome;
 import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
 import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** A scripted ForumApi that records what was sent to it. */
 public final class FakeForumApi implements ForumApi {
@@ -23,6 +27,10 @@ public final class FakeForumApi implements ForumApi {
             () -> CompletableFuture.completedFuture(new ClaimedJobs(List.of(), 60));
     public Supplier<CompletableFuture<LinkCodeOutcome>> linkCode = () -> failing(ForumException.Kind.SERVER_ERROR);
     public Supplier<CompletableFuture<Void>> completeReply = () -> CompletableFuture.completedFuture(null);
+    public Supplier<CompletableFuture<GroupReportOutcome>> groupReply =
+            () -> CompletableFuture.completedFuture(new GroupReportOutcome.Applied());
+    /** One entry per report: the player, name, sorted groups and sorted tracks. */
+    public final List<String> reports = new ArrayList<>();
     public final List<Long> completed = new ArrayList<>();
     public final Map<Long, String> failed = new LinkedHashMap<>();
     public int handshakeCalls;
@@ -49,6 +57,14 @@ public final class FakeForumApi implements ForumApi {
     public @NotNull CompletableFuture<ClaimedJobs> claimJobs(int limit) {
         this.claimCalls++;
         return this.claim.get();
+    }
+
+    @Override
+    public @NotNull CompletableFuture<GroupReportOutcome> reportGroups(@NotNull UUID player, @Nullable String name,
+                                                                     @NotNull Set<String> groups,
+                                                                     @NotNull Set<String> tracks) {
+        this.reports.add(player + " " + name + " " + new TreeSet<>(groups) + " " + new TreeSet<>(tracks));
+        return this.groupReply.get();
     }
 
     @Override

@@ -1,8 +1,10 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The forum's CraftLink API, as described in contract/v1. Every future fails with a
@@ -15,6 +17,10 @@ public interface ForumApi {
     @NotNull CompletableFuture<LinkCodeOutcome> requestLinkCode(@NotNull UUID player, @NotNull String name);
 
     @NotNull CompletableFuture<ClaimedJobs> claimJobs(int limit);
+
+    /** Reports a player's LuckPerms groups and tracks. A null name leaves the forum's stored name as it is. */
+    @NotNull CompletableFuture<GroupReportOutcome> reportGroups(@NotNull UUID player, @Nullable String name,
+                                                              @NotNull Set<String> groups, @NotNull Set<String> tracks);
 
     /** Reports a job done. Succeeds too when another server now holds the job, since it will finish it. */
     @NotNull CompletableFuture<Void> complete(long jobId);

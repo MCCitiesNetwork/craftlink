@@ -5,6 +5,7 @@ import com.minecraftcitiesnetwork.craftlink.ContractSamples;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.http.HttpClient;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -161,6 +162,38 @@ class HttpForumApiTest {
         Assertions.assertEquals("api/craftlink/jobs/12/fail", request.route());
         Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("job-fail.request.json")),
                 JsonParser.parseString(request.body()));
+    }
+
+    @Test
+    void aGroupReportSendsTheContractBody() throws Exception {
+        this.server.respond(200, ContractSamples.read("players-groups.response.json"));
+
+        GroupReportOutcome outcome = this.api.reportGroups(NOTCH, "Notch", Set.of("vip", "default"), Set.of("donor"))
+                .get(5, TimeUnit.SECONDS);
+
+        Assertions.assertEquals(new GroupReportOutcome.Applied(), outcome);
+        FakeForumServer.Request request = this.server.onlyRequest();
+        Assertions.assertEquals("api/craftlink/players/groups", request.route());
+        Assertions.assertEquals("application/json", request.contentType());
+        Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("players-groups.request.json")),
+                JsonParser.parseString(request.body()));
+    }
+
+    @Test
+    void aGroupReportWithoutANameLeavesTheNameOut() throws Exception {
+        this.server.respond(200, ContractSamples.read("players-groups.response.json"));
+
+        this.api.reportGroups(NOTCH, null, Set.of(), Set.of()).get(5, TimeUnit.SECONDS);
+
+        Assertions.assertFalse(JsonParser.parseString(this.server.onlyRequest().body()).getAsJsonObject().has("name"));
+    }
+
+    @Test
+    void aGroupReportForAnUnlinkedPlayerIsNotLinked() throws Exception {
+        this.server.respond(404, ContractSamples.read("players-groups.not-linked.response.json"));
+
+        Assertions.assertEquals(new GroupReportOutcome.NotLinked(),
+                this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of()).get(5, TimeUnit.SECONDS));
     }
 
     private static @NotNull HttpForumApi apiFor(@NotNull String baseUrl) {

@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -8,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -23,6 +25,7 @@ public final class HttpForumApi implements ForumApi {
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
     private static final String ALREADY_LINKED = "craftlink_already_linked";
     private static final String NOT_HELD = "craftlink_job_not_held";
+    private static final String NOT_LINKED = "craftlink_not_linked";
     // XenForo's codes for a missing or unknown key. A missing key comes back as 400, not 401.
     private static final Set<String> KEY_ERRORS = Set.of("no_api_key_in_request", "api_key_not_found");
 
@@ -62,6 +65,36 @@ public final class HttpForumApi implements ForumApi {
         JsonObject body = new JsonObject();
         body.addProperty("limit", limit);
         return send("POST", "jobs/claim", body).thenApply(response -> ForumJson.claimedJobs(successBody(response)));
+    }
+
+    @Override
+    public @NotNull CompletableFuture<GroupReportOutcome> reportGroups(@NotNull UUID player, @Nullable String name,
+                                                                     @NotNull Set<String> groups,
+                                                                     @NotNull Set<String> tracks) {
+        JsonObject body = new JsonObject();
+        body.addProperty("uuid", player.toString());
+        if (name != null) {
+            body.addProperty("name", name);
+        }
+        body.add("groups", sortedArray(groups));
+        body.add("tracks", sortedArray(tracks));
+        return send("POST", "players/groups", body).thenApply(response -> {
+            if (response.statusCode() == 404) {
+                Optional<ForumError> error = ForumJson.error(response.body());
+                if (error.isPresent() && NOT_LINKED.equals(error.get().code())) {
+                    return new GroupReportOutcome.NotLinked();
+                }
+            }
+            successBody(response);
+            return new GroupReportOutcome.Applied();
+        });
+    }
+
+    private static @NotNull JsonArray sortedArray(@NotNull Set<String> values) {
+        JsonArray array = new JsonArray();
+        // Sorted, so the same report always has the same body.
+        new TreeSet<>(values).forEach(array::add);
+        return array;
     }
 
     @Override
