@@ -87,6 +87,14 @@ class HttpForumApiTest {
     }
 
     @Test
+    void aMissingKeyIsARejectedKey() {
+        // XenForo answers 400, not 401, when the key header is empty, as with a blank api-key.
+        this.server.respond(400, "{\"errors\":[{\"code\":\"no_api_key_in_request\",\"message\":\"x\",\"params\":[]}]}");
+
+        Assertions.assertEquals(ForumException.Kind.KEY_REJECTED, failureKind(this.api.handshake()));
+    }
+
+    @Test
     void aServerErrorIsAServerError() {
         this.server.respond(500, "oops");
 

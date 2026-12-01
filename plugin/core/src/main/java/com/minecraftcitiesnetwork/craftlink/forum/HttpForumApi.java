@@ -7,6 +7,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -22,6 +23,8 @@ public final class HttpForumApi implements ForumApi {
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
     private static final String ALREADY_LINKED = "craftlink_already_linked";
     private static final String NOT_HELD = "craftlink_job_not_held";
+    // XenForo's codes for a missing or unknown key. A missing key comes back as 400, not 401.
+    private static final Set<String> KEY_ERRORS = Set.of("no_api_key_in_request", "api_key_not_found");
 
     private final HttpClient http;
     private final Supplier<ForumConnection> connection;
@@ -116,10 +119,9 @@ public final class HttpForumApi implements ForumApi {
         if (status >= 200 && status < 300) {
             return response.body();
         }
-        String detail = ForumJson.error(response.body())
-                .map(error -> error.code() + ": " + error.message())
-                .orElse("HTTP " + status);
-        if (status == 401 || status == 403) {
+        Optional<ForumError> error = ForumJson.error(response.body());
+        String detail = error.map(e -> e.code() + ": " + e.message()).orElse("HTTP " + status);
+        if (status == 401 || status == 403 || error.map(e -> KEY_ERRORS.contains(e.code())).orElse(false)) {
             throw new ForumException(ForumException.Kind.KEY_REJECTED, detail);
         }
         if (status >= 500) {

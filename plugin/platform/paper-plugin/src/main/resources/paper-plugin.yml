@@ -6,4 +6,13 @@ description: Links Minecraft accounts to XenForo forum accounts.
 website: https://github.com/MCCitiesNetwork/craftlink
 
 # Every permission is declared here with a description and a default.
-permissions: {}
+permissions:
+  craftlink.command.link:
+    description: Link your Minecraft account to the forum with /link.
+    default: true
+  craftlink.command.status:
+    description: See the forum connection with /craftlink status.
+    default: op
+  craftlink.command.reload:
+    description: Reload CraftLink's config and messages with /craftlink reload.
+    default: op

@@ -1,0 +1,57 @@
+package com.minecraftcitiesnetwork.craftlink.paper.command;
+
+import com.minecraftcitiesnetwork.craftlink.paper.TestFiles;
+import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
+import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
+import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+class StatusRepliesTest {
+
+    private final MessageContainer messages = TestFiles.shippedMessages();
+    private final StatusReplies replies = new StatusReplies(this.messages, ZoneOffset.UTC);
+
+    @Test
+    void aConnectedServerShowsItsNameAndLastPoll() {
+        ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival",
+                Instant.parse("2026-12-01T12:00:00Z"), 10, false);
+
+        Assertions.assertEquals(List.of(
+                this.messages.messageFor(MessageKeys.STATUS_CONNECTED, MessageContainer.value("url", "https://f"),
+                        MessageContainer.value("server", "Survival")),
+                this.messages.messageFor(MessageKeys.STATUS_LAST_POLL,
+                        MessageContainer.value("time", "2026-12-01 12:00:00"))),
+                this.replies.lines(status, "https://f"));
+    }
+
+    @Test
+    void aServerThatNeverPolledSaysSo() {
+        ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.NOT_CONNECTED, null, null, 10, false);
+
+        Assertions.assertEquals(List.of(
+                this.messages.messageFor(MessageKeys.STATUS_NOT_CONNECTED, MessageContainer.value("url", "https://f")),
+                this.messages.messageFor(MessageKeys.STATUS_NEVER_POLLED)),
+                this.replies.lines(status, "https://f"));
+    }
+
+    @Test
+    void backingOffAddsTheWaitTime() {
+        ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 40, true);
+
+        Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_BACKING_OFF,
+                        MessageContainer.value("seconds", "40")),
+                this.replies.lines(status, "https://f").get(2));
+    }
+
+    @Test
+    void aRejectedKeyAndAVersionMismatchHaveTheirOwnFirstLine() {
+        Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_KEY_REJECTED), this.replies.lines(
+                new ConnectionStatus(ConnectionStatus.State.KEY_REJECTED, null, null, 10, false), "https://f").get(0));
+        Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_VERSION_MISMATCH), this.replies.lines(
+                new ConnectionStatus(ConnectionStatus.State.VERSION_MISMATCH, null, null, 10, false), "https://f").get(0));
+    }
+}
