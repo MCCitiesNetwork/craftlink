@@ -1,0 +1,221 @@
+# CraftLink foundation: API, account linking and link import
+
+**Status:** approved design, 2026-12-01
+**Piece 1 of 5.** The others are: 2 group sync, 3 register via server, 4 avatar sync, 5 server status. Each one gets its own spec.
+
+## Goal
+
+A player can link their Minecraft account to their forum account, and the two halves of CraftLink can talk to each other in both directions. Forums that ran the old MineSync add-on can bring their existing links across.
+
+When this piece is done:
+
+- A player types `/link` in game, opens the link it gives them, confirms on the forum, and is linked.
+- The server runs the configured on-link commands.
+- A member can unlink from their account page, and an admin can link or unlink from the ACP.
+- An admin can import every link from the old add-on without losing or corrupting any.
+
+## Background and constraints
+
+- **Written from scratch.** Nothing is copied from the old add-on or plugin: no code, phrases, templates, config text or images. The old add-on's table and column names appear only in the import step.
+- **Open source** under GPL-3.0, in one repo: `plugin/` (Paper plugin), `xenforo/` (XenForo add-on) and `contract/` (the API both halves follow). Both halves share one version number and ship in one release.
+- **Groups flow one way**, from the game to the forum (piece 2). Communication goes both ways: the forum queues work and the plugin polls for it. Polling was chosen over the forum calling the server, because polling needs no open port or TLS on the game server and works on any host.
+- **The live forum switches over only after all five pieces ship.** Until then it keeps running the old add-on and plugin, so no feature disappears and the old group and track data stays in place for piece 2's import.
+- **Several game servers, one LuckPerms database.** Any server can do any untargeted job.
+- **Targets:** Paper 26.3, Java 25, XenForo 2.3. LuckPerms is required from piece 2, the first piece that uses it.
+
+## Architecture
+
+```
+Game server (plugin)                         Forum (add-on)
+  /link ───── POST link-codes ────────────▶  stores code, returns URL
+                                             player confirms on the forum
+                                             link saved, "linked" job queued
+  poll ────── POST jobs/claim ────────────▶  returns claimable jobs (60 s lease)
+  run job ─── POST jobs/{id}/complete ────▶  job deleted
+```
+
+### Identity and authentication
+
+The plugin uses XenForo's own REST API. For each game server, the admin creates a **guest** API key with the `craftlink:server` scope and puts it in that server's config. Every CraftLink endpoint checks that scope. A guest key acts as the guest user, so the endpoints skip XenForo's guest viewing-permission and board-closed checks. Otherwise a private forum, or a board closed for maintenance, would cut every game server off. The endpoints show no forum content, and the scope is their authorisation.
+
+The forum identifies a server by its API key's ID. A server's display name is the key's title. This avoids a separate home-made key system, and revoking a key in the ACP cuts that server off.
+
+### API version 1
+
+All routes sit under `api/craftlink/`. The plugin always calls them as `<forum-url>/index.php?api/craftlink/<path>`, which works on every forum. The `/api/...` form only works where the web server rewrites URLs. Errors use XenForo's standard API error body (`errors[].code`). Each endpoint has sample request and response files in `contract/v1/`.
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET handshake` | none | `api_version` (integer, `1`), `addon_version`, `server_name` |
+| `POST link-codes` | `uuid`, `name` | `url`, `expires_at`. Error `craftlink_already_linked` (409) with `forum_username` when the UUID is already linked. |
+| `POST jobs/claim` | `limit` (1–50, default 20) | `jobs[]`, each with `id`, `type`, `uuid`, `name`, `payload`; plus `lease_seconds` |
+| `POST jobs/{id}/complete` | none | `success` |
+| `POST jobs/{id}/fail` | `reason` | `success` |
+
+**Version check.** The plugin calls `handshake` on start and on `/craftlink reload`. It works only when `api_version` is exactly the version it was built for. A new API version is only needed when a change breaks the old one. Adding a field to a response is not a breaking change.
+
+### Jobs
+
+A job is a row in the forum's job table. Piece 1 defines two job types:
+
+| Type | Queued when | Who may claim it | What the plugin does |
+|---|---|---|---|
+| `linked` | A link is made, by a player or an admin | Only the server whose key created the link code. Links an admin makes have no origin server, so any server may claim them. | Runs `on-link.commands` and, if the player is online on that server, sends them the `link.linked` message. Fires `PlayerLinkedEvent`. |
+| `unlinked` | A link is removed | Any server | Fires `PlayerUnlinkedEvent`. |
+
+**Claiming.** Claiming sets a lease: `claimed_by` is the key ID, and `claimed_until` is now plus 60 seconds. A job is claimable when it is unclaimed or its lease has run out. Claiming runs as a single conditional update, so two servers can never hold the same job at the same time. A server that crashes mid-job loses its lease, and another server picks the job up.
+
+**Finishing.** `complete` deletes the job if the reporting server is still its last claimant, even after the lease ran out. If another server has claimed it since, `complete` returns `craftlink_job_not_held` and the plugin treats that as done. `fail` adds one to `attempts` and releases the lease. After 10 attempts the job is marked failed and written to XenForo's error log. An hourly cron deletes failed jobs older than 30 days and link codes past their expiry.
+
+**Running a job twice.** Job handlers must be safe to run twice, because a lease can run out while a slow server is still working. Piece 1's handlers are safe except for operator commands (see Known limitations).
+
+## Linking flow
+
+1. The player runs `/link`. The plugin sends their UUID and name to `link-codes`.
+2. The forum creates a random 32-character code that is valid for the "Link code lifetime" option (default 10 minutes). It replaces any earlier unexpired code for the same UUID.
+3. The player gets a clickable message with `/craftlink/link/<code>`.
+4. On the forum, at that page:
+   - **Logged out:** the forum asks the player to log in, then returns them to the page. Piece 3 adds "or sign up" at this step.
+   - **Logged in:** the page shows "Link Minecraft account *Name* to *ForumName*?" with a Link button.
+   - **Errors:** an expired or unknown code, this forum account already being linked, or the Minecraft account having been linked elsewhere since the code was made. Each shows its own error message.
+5. On confirm, the link is saved, the code is deleted and a `linked` job is queued, all in one transaction.
+
+**Rules:** each Minecraft account has at most one forum account and the reverse, enforced by unique keys in the database. A member needs the "Can link a Minecraft account" permission, which is granted to registered users on install.
+
+**Unlinking:**
+- **Members:** from **Account > Minecraft account**, when the "Members can unlink" option is on (default on).
+- **Admins:** from the ACP user editor, which can also link manually by UUID and name.
+- Every unlink queues an `unlinked` job.
+
+## Data (add-on)
+
+New tables only. Nothing is added to `xf_user`, so uninstalling drops these tables and leaves nothing else behind.
+
+| Table | Columns | Keys |
+|---|---|---|
+| `xf_mcn_craftlink_link` | `user_id`, `minecraft_uuid` char(36) (lower case, with hyphens), `minecraft_name` varchar(17), `link_date` | Primary key `user_id`; unique `minecraft_uuid` |
+| `xf_mcn_craftlink_link_code` | `code` char(32), `minecraft_uuid`, `minecraft_name`, `api_key_id`, `expiry_date` | Primary key `code`; unique `minecraft_uuid` |
+| `xf_mcn_craftlink_job` | `job_id`, `job_type` varchar(50), `minecraft_uuid`, `minecraft_name`, `payload` (JSON), `target_api_key_id` (0 = any server), `claimed_by`, `claimed_until`, `attempts`, `failed` bool, `create_date` | Primary key `job_id`; key (`failed`, `claimed_until`) |
+
+Add-on naming:
+- **ID:** `MinecraftCitiesNetwork/craftlink`.
+- **Title:** `craftlink`.
+- **Class namespace:** `MinecraftCitiesNetwork\craftlink`, in `upload/src/addons/MinecraftCitiesNetwork/craftlink/`.
+- **Prefixes:** phrases, options and permissions use `mcn_craftlink_` / `mcnCraftlink`, following the AdvancedFormsEditor pattern (`mcn_afe_`).
+
+The vendor part keeps the case of the other MinecraftCitiesNetwork add-ons because XenForo builds an add-on's ID from its folder names. On a case-insensitive disk, such as the macOS dev machine, a lower-case vendor folder would merge into the existing `MinecraftCitiesNetwork/` folder. The add-on would then get a different ID in development than on a Linux forum.
+
+## Import from the old add-on
+
+The ACP page **Tools > Import from MineSync** appears only when the `xf_user.ncms_uuid` column exists.
+
+- **Reads only.** It never writes to, renames or drops anything belonging to the old add-on.
+- **Can run again.** Users who already have a CraftLink link are skipped, so running it twice changes nothing.
+- **Runs as a XenForo job** in batches of 500 users, so a large forum doesn't time out. The page shows the last run's report, stored in the data registry under `mcnCraftlinkImport`.
+- **Rules per row** (rows where `ncms_uuid` is blank are ignored):
+
+  | Old data | Result |
+  |---|---|
+  | A valid UUID, with or without hyphens | Imported, lower case with hyphens |
+  | Not a valid UUID | Skipped and listed |
+  | The same UUID on two or more users | None of them imported; all listed together |
+  | The UUID is already linked to a different user in CraftLink | Skipped and listed |
+  | `ncms_username` blank | Imported, with the name set on the player's next join (piece 2). Until then it shows as the UUID. |
+
+- **Old links don't trigger on-link commands.** Imported links queue no `linked` job, so players are not given rewards a second time.
+
+**Changeover order.** This goes in the README, and on the import page as one short line.
+1. Install CraftLink.
+2. *Disable* the old add-on, which keeps its data.
+3. Run the import and fix any listed rows.
+4. Replace the old plugin with CraftLink on every game server.
+5. Check that linking works.
+6. **Don't uninstall the old add-on** until every CraftLink import has run, including the group and track mappings that piece 2 imports. Uninstalling deletes all its data.
+
+The import is tied to the old add-on's final version, 4.0.9. Group and track mappings are imported in piece 2.
+
+## Plugin
+
+Multi-module, following the playbook (`project-setup`), with group ID `com.minecraftcitiesnetwork`:
+
+| Module | Holds | Depends on Paper? |
+|---|---|---|
+| `api` | `PlayerLinkedEvent` and `PlayerUnlinkedEvent` (player UUID, Minecraft name, forum user ID, forum username) | Yes, `compileOnlyApi`. Both are Bukkit events, which other plugins listen to with Bukkit's own event system. |
+| `core` | `ForumApi` and `HttpForumApi` (the HTTP API client, built on `java.net.http`), the contract records, the job dispatcher, the poller and backoff logic, the link service | No. Gson is `compileOnly` because Paper ships it. `core` doesn't depend on `api`, because `api` needs Paper. |
+| `platform:paper-plugin` | Startup, commands, config, messages, scheduling, job handlers | Yes |
+
+### Commands and permissions
+
+| Command | Permission | Default | Does |
+|---|---|---|---|
+| `/link` | `craftlink.command.link` | everyone | Requests a link code and sends the clickable link |
+| `/craftlink status` | `craftlink.command.status` | op | Shows the forum URL, whether the handshake passed, the last successful poll and the current backoff |
+| `/craftlink reload` | `craftlink.command.reload` | op | Reloads config and messages, then runs the handshake again |
+
+Commands use Paper's Brigadier API, and permission names follow the playbook's `<plugin>.command.<sub>` rule (see `commands`).
+
+### Config (`config.yml`)
+
+- `forum-url`
+- `api-key`
+- `poll-interval-seconds` (default 10, minimum 2)
+- `on-link.commands`: console commands. Placeholders: `<player>`, `<uuid>`, `<forum_user>`.
+
+The file's comments are newly written. All player-facing text lives in `messages.yml`, including the message a player gets when their link completes (`link.linked`). The file is loaded into plugin-infrastructure's `MessageContainer` (see `localisation`). The plugin depends on `com.minecraftcitiesnetwork:plugin-infrastructure:1.0.0-SNAPSHOT` from `maven.minecraftcitiesnetwork.com`, shaded and relocated.
+
+### Threading
+
+All HTTP runs off the main thread on the plugin's own executor. The poll loop is a single repeating task on that executor, so polls never overlap. Job handlers switch to the main thread to dispatch commands, send messages and fire events, and report `complete` only after that work has run. The executor shuts down in `onDisable`. See `threading`.
+
+## Error handling
+
+| Situation | Behaviour |
+|---|---|
+| Forum unreachable, timeout or 5xx | The poll waits twice as long each time, from `poll-interval-seconds` up to 300 seconds, and returns to normal on the next success. The console logs one warning at the start of an outage and one info line when it ends. `/link` replies that the forum can't be reached right now. |
+| Handshake 401/403 (bad key or missing scope) | One clear console error naming the fix. Polling stops, and `/link` replies that linking is unavailable. The plugin stays loaded, and `/craftlink reload` tries again. |
+| `api_version` mismatch | Same as above, with both versions in the message |
+| `/link` when already linked | "Already linked to *forum username*" |
+| A job handler throws | The plugin reports `fail` with the exception message. The job is retried, up to 10 attempts. |
+| Unknown job type | `fail` with "unknown job type". This happens when the forum is newer than the plugin. |
+| Unexpected response shape | Treated as a failed request, and the full response body is logged at debug level |
+
+## Testing
+
+- **Contract:** `contract/v1/` holds the API document and one sample JSON file per request and response.
+  - The plugin's `core` tests run `HttpForumApi` against a local fake server (JDK `HttpServer`) that serves those files.
+  - The add-on has a dev script that calls each endpoint on the dev forum and checks the responses match the same files.
+- **Plugin unit tests** (see `testing`):
+  - backoff timing
+  - job dispatch, including unknown types and handler failures
+  - placeholder filling in on-link commands
+  - config defaults and minimums
+  - message keys present
+- **Add-on build checks:** `build.py`, adapted from SelfServiceAPI's general version. It covers PHP syntax, classes loaded against XenForo, XenForo's real template compiler, and phrase and macro checks.
+- **Add-on browser tests (Playwright):**
+  - the link flow end to end, including the expired-code, already-linked and taken-UUID errors
+  - unlinking from the account page
+  - ACP manual link and unlink
+  - checking that each step leaves the right jobs in the database
+  - two simulated servers claiming at once never receiving the same job
+- **Import:**
+  1. Add the two old `xf_user` columns to the dev forum as a fixture, matching the old add-on's final schema. The old add-on itself isn't installed: it needs a third-party `vendor/` folder, and the forum is shared with other add-ons.
+  2. Seed links covering every case: hyphenated, unhyphenated, invalid, duplicate, blank name, already linked.
+  3. Run the import twice and check the report, the tables, and that the old columns are unchanged.
+  4. Drop the fixture columns.
+- **Manual end-to-end:** `./gradlew runServer` against the dev forum.
+  1. `/link`, confirm and check the commands ran.
+  2. Unlink and check the event fired.
+  3. Stop the forum, check the backoff messages, restart it and check recovery.
+  4. Use a wrong key and check the console error.
+- **Clean install:** before release, install from the built zip, run the tests, uninstall, and check that no `mcn_craftlink` tables, options or phrases remain.
+
+## Known limitations
+
+- **Delay.** Forum-side changes reach the game after up to one poll interval (default 10 seconds). Polling was chosen over a push connection; see Background.
+- **On-link commands can run twice** in one rare case: a server runs them, its lease runs out before it reports `complete`, *and* another server claims the job in that gap. A 60-second lease against commands that take milliseconds makes this very unlikely, so preventing it isn't worth the extra machinery. Avoid on-link commands that are harmful when repeated.
+- **On-link commands run on the server where `/link` was typed**, as console. Commands that need the player online fail if the player has left. The `link.linked` message is only sent if the player is still online there.
+- **Events fire on one server.** `PlayerUnlinkedEvent` fires only on the server that claimed the job, not on every server.
+- **Bedrock (Floodgate) players link like anyone else**, with no other special handling. Names are 1–16 letters, digits and underscores, plus one optional leading Floodgate prefix (`.`, `*` or `-`), so name columns are `varchar(17)`. A Floodgate setup with a longer custom prefix is rejected.
+- **Swap both halves at once.** Moving from the old add-on means replacing both the plugin and the add-on together. Commands and permissions are new (`/link`, `craftlink.*`), so operators must update any permission setup that used the old names.
+- **plugin-infrastructure has no licence and only a SNAPSHOT build.** CraftLink depends on it as it is, by choice, for speed. Before the first public release, plugin-infrastructure needs a GPL-compatible licence, or the released jar redistributes unlicensed code. It also needs a release version, so builds stop changing as the snapshot moves.
+- **Old link history isn't kept.** The import brings only current links, not the old add-on's link codes, pending links or update history.
