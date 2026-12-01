@@ -60,6 +60,27 @@ class Setup extends AbstractSetup
 			$table->addColumn('create_date', 'int');
 			$table->addKey(['failed', 'claimed_until']);
 		});
+
+		// The groups and tracks a game server last reported for a linked user, as JSON lists. Kept so
+		// mapping edits can be re-applied without asking the game servers.
+		$sm->createTable('xf_mcn_craftlink_reported', function (Create $table)
+		{
+			$table->addColumn('user_id', 'int');
+			$table->addColumn('minecraft_groups', 'blob');
+			$table->addColumn('minecraft_tracks', 'blob');
+			$table->addColumn('report_date', 'int');
+			$table->addPrimaryKey('user_id');
+		});
+
+		// LuckPerms group or track -> forum group. One row per forum group.
+		$sm->createTable('xf_mcn_craftlink_mapping', function (Create $table)
+		{
+			$table->addColumn('source_type', 'varchar', 5);
+			$table->addColumn('source_name', 'varchar', 64);
+			$table->addColumn('user_group_id', 'int');
+			$table->addPrimaryKey(['source_type', 'source_name', 'user_group_id']);
+			$table->addKey('user_group_id');
+		});
 	}
 
 	public function installStep2()
@@ -74,5 +95,7 @@ class Setup extends AbstractSetup
 		$sm->dropTable('xf_mcn_craftlink_job');
 		$sm->dropTable('xf_mcn_craftlink_link_code');
 		$sm->dropTable('xf_mcn_craftlink_link');
+		$sm->dropTable('xf_mcn_craftlink_mapping');
+		$sm->dropTable('xf_mcn_craftlink_reported');
 	}
 }
