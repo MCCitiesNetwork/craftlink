@@ -28,7 +28,8 @@ const setLinkPermission = value => {
     let code = newCode(NOTCH, 'Notch');
 
     await page.goto(linkUrl(code));
-    check('a logged-out visitor is asked to log in', await page.locator('.p-body input[name=password]').count(), 1);
+    await Promise.all([page.waitForNavigation(), page.click('.p-body a[href*="login"]')]);
+    check('a logged-out visitor who picks Log in gets the login form', await page.locator('.p-body input[name=password]').count(), 1);
     await page.fill('.p-body input[name=login]', 'cl_player');
     await page.fill('.p-body input[name=password]', 'devforum-local');
     await Promise.all([page.waitForNavigation(), page.press('.p-body input[name=password]', 'Enter')]);

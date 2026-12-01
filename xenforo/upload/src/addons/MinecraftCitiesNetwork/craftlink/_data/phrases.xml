@@ -31,6 +31,7 @@
   <phrase title="mcn_craftlink_invalid_uuid" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft UUID.]]></phrase>
   <phrase title="mcn_craftlink_job_not_held" version_id="10070" version_string="0.1.0"><![CDATA[This server does not hold that job. Another server may have claimed it.]]></phrase>
   <phrase title="mcn_craftlink_link_account" version_id="10070" version_string="0.1.0"><![CDATA[Link account]]></phrase>
+  <phrase title="mcn_craftlink_link_guest_question" version_id="10070" version_string="0.1.0"><![CDATA[Link Minecraft account <b>{name}</b> to a forum account.]]></phrase>
   <phrase title="mcn_craftlink_link_question" version_id="10070" version_string="0.1.0"><![CDATA[Link Minecraft account <b>{name}</b> to <b>{username}</b>?]]></phrase>
   <phrase title="mcn_craftlink_link_title" version_id="10070" version_string="0.1.0"><![CDATA[Link your Minecraft account]]></phrase>
   <phrase title="mcn_craftlink_linked_message" version_id="10070" version_string="0.1.0"><![CDATA[Your Minecraft account is linked.]]></phrase>
@@ -44,9 +45,12 @@
   <phrase title="mcn_craftlink_not_linked" version_id="10070" version_string="0.1.0"><![CDATA[Not linked. Type /link in game to link your account.]]></phrase>
   <phrase title="mcn_craftlink_not_linked_api" version_id="10070" version_string="0.1.0"><![CDATA[This Minecraft account is not linked to a forum account.]]></phrase>
   <phrase title="mcn_craftlink_recomputing_groups" version_id="10070" version_string="0.1.0"><![CDATA[Updating CraftLink forum groups]]></phrase>
+  <phrase title="mcn_craftlink_register_needs_link" version_id="10070" version_string="0.1.0"><![CDATA[To join, type /link on the Minecraft server and open the link it gives you.]]></phrase>
+  <phrase title="mcn_craftlink_register_will_link" version_id="10070" version_string="0.1.0"><![CDATA[Your Minecraft account <b>{name}</b> will be linked to this forum account.]]></phrase>
   <phrase title="mcn_craftlink_resync_all" version_id="10070" version_string="0.1.0"><![CDATA[Resync all linked players]]></phrase>
   <phrase title="mcn_craftlink_resync_question" version_id="10070" version_string="0.1.0"><![CDATA[Ask the game servers to report the groups of all {count} linked players again? Use this after changing LuckPerms groups in a way players' own changes don't cover, such as a group's parents.]]></phrase>
   <phrase title="mcn_craftlink_run_import" version_id="10070" version_string="0.1.0"><![CDATA[Run import]]></phrase>
+  <phrase title="mcn_craftlink_sign_up" version_id="10070" version_string="0.1.0"><![CDATA[Sign up]]></phrase>
   <phrase title="mcn_craftlink_source_group" version_id="10070" version_string="0.1.0"><![CDATA[LuckPerms group]]></phrase>
   <phrase title="mcn_craftlink_source_name" version_id="10070" version_string="0.1.0"><![CDATA[LuckPerms name]]></phrase>
   <phrase title="mcn_craftlink_source_name_explain" version_id="10070" version_string="0.1.0"><![CDATA[The group or track name as LuckPerms shows it, such as vip.]]></phrase>
@@ -56,8 +60,10 @@
   <phrase title="mcn_craftlink_unlink_question" version_id="10070" version_string="0.1.0"><![CDATA[Unlink Minecraft account <b>{name}</b> from your forum account?]]></phrase>
   <phrase title="option.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[Members can unlink their Minecraft account]]></phrase>
   <phrase title="option.mcnCraftlinkCodeLifetime" version_id="10070" version_string="0.1.0"><![CDATA[Link code lifetime]]></phrase>
+  <phrase title="option.mcnCraftlinkRequireLink" version_id="10070" version_string="0.1.0"><![CDATA[New members must sign up from /link]]></phrase>
   <phrase title="option_explain.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[]]></phrase>
   <phrase title="option_explain.mcnCraftlinkCodeLifetime" version_id="10070" version_string="0.1.0"><![CDATA[How long the link a player gets from /link stays valid.]]></phrase>
+  <phrase title="option_explain.mcnCraftlinkRequireLink" version_id="10070" version_string="0.1.0"><![CDATA[When on, people can only register by opening the link /link gives them in game, so every new forum account belongs to a Minecraft player.]]></phrase>
   <phrase title="option_group.mcnCraftlink" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink]]></phrase>
   <phrase title="option_group_description.mcnCraftlink" version_id="10070" version_string="0.1.0"><![CDATA[Linking Minecraft accounts to forum accounts.]]></phrase>
   <phrase title="permission.mcnCraftlink_link" version_id="10070" version_string="0.1.0"><![CDATA[Can link a Minecraft account]]></phrase>

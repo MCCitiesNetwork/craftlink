@@ -31,4 +31,12 @@
 
 				$0]]></replace>
   </modification>
+  <modification type="public" template="register_form" modification_key="mcn_craftlink_register_will_link" description="Says which Minecraft account a sign-up from /link will be linked to" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<xf:form action="{{ link('register/register') }}"]]></find>
+    <replace><![CDATA[<xf:if is="$mcnCraftlinkCode">
+	<div class="blockMessage blockMessage--highlight">{{ phrase('mcn_craftlink_register_will_link', {'name': $mcnCraftlinkCode.minecraft_name}) }}</div>
+</xf:if>
+
+$0]]></replace>
+  </modification>
 </template_modifications>

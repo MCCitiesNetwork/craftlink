@@ -3,18 +3,27 @@
 namespace MinecraftCitiesNetwork\craftlink\Pub\Controller;
 
 use MinecraftCitiesNetwork\craftlink\Entity\LinkCode;
+use MinecraftCitiesNetwork\craftlink\Helper\LinkCodeCheck;
 use MinecraftCitiesNetwork\craftlink\Service\Linker;
 use XF\Mvc\ParameterBag;
 use XF\Pub\Controller\AbstractController;
 
-/** craftlink/link/<code>/: the page a player opens from /link to confirm the link. */
+/**
+ * craftlink/link/<code>/: the page a player opens from /link. Logged-in members confirm the link;
+ * visitors who aren't logged in choose to log in or sign up.
+ */
 class Link extends AbstractController
 {
+	public const SESSION_KEY = 'mcnCraftlinkCode';
+
 	protected function preDispatchController($action, ParameterBag $params)
 	{
-		$this->assertRegistrationRequired();
+		if (strtolower($action) === 'confirm')
+		{
+			$this->assertRegistrationRequired();
+		}
 
-		if (!\XF::visitor()->hasPermission('mcnCraftlink', 'link'))
+		if (\XF::visitor()->user_id && !\XF::visitor()->hasPermission('mcnCraftlink', 'link'))
 		{
 			throw $this->exception($this->noPermission());
 		}
@@ -24,9 +33,30 @@ class Link extends AbstractController
 	{
 		$code = $this->assertUsableCode($params->code);
 
+		if (!\XF::visitor()->user_id)
+		{
+			return $this->view('MinecraftCitiesNetwork\craftlink:Link\Guest', 'mcn_craftlink_link_guest', [
+				'code' => $code,
+			]);
+		}
+
 		return $this->view('MinecraftCitiesNetwork\craftlink:Link\Confirm', 'mcn_craftlink_link_confirm', [
 			'code' => $code,
 		]);
+	}
+
+	/** Sign up: keeps the code in the session and opens the registration form, which links on success. */
+	public function actionRegister(ParameterBag $params)
+	{
+		if (\XF::visitor()->user_id)
+		{
+			return $this->redirect($this->buildLink('craftlink/link', ['code' => $params->code]));
+		}
+
+		$code = $this->assertUsableCode($params->code);
+		$this->session()->set(self::SESSION_KEY, $code->code);
+
+		return $this->redirect($this->buildLink('register'));
 	}
 
 	public function actionConfirm(ParameterBag $params)
@@ -48,21 +78,11 @@ class Link extends AbstractController
 
 	protected function assertUsableCode($codeValue): LinkCode
 	{
-		/** @var LinkCode|null $code */
-		$code = $this->em()->find('MinecraftCitiesNetwork\craftlink:LinkCode', (string) $codeValue);
-		if (!$code || $code->isExpired())
+		$code = LinkCodeCheck::find((string) $codeValue);
+		$problem = LinkCodeCheck::problem($code, \XF::visitor()->user_id);
+		if ($problem)
 		{
-			throw $this->exception($this->error(\XF::phrase('mcn_craftlink_code_invalid')));
-		}
-
-		if ($this->em()->find('MinecraftCitiesNetwork\craftlink:Link', \XF::visitor()->user_id))
-		{
-			throw $this->exception($this->error(\XF::phrase('mcn_craftlink_already_linked_you')));
-		}
-
-		if ($this->em()->findOne('MinecraftCitiesNetwork\craftlink:Link', ['minecraft_uuid' => $code->minecraft_uuid]))
-		{
-			throw $this->exception($this->error(\XF::phrase('mcn_craftlink_already_linked_other')));
+			throw $this->exception($this->error(\XF::phrase($problem)));
 		}
 
 		return $code;

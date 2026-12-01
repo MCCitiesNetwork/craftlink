@@ -151,6 +151,29 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_link_account') }}" icon="confirm" />
 	</div>
 </xf:form>]]></template>
+  <template type="public" title="mcn_craftlink_link_guest" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_link_title') }}</xf:title>
+
+<div class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:inforow rowtype="confirm">
+				{{ phrase('mcn_craftlink_link_guest_question', {'name': $code.minecraft_name}) }}
+			</xf:inforow>
+		</div>
+		<dl class="formRow formSubmitRow formSubmitRow--simple">
+			<dt></dt>
+			<dd>
+				<div class="formSubmitRow-main">
+					<div class="formSubmitRow-bar"></div>
+					<div class="formSubmitRow-controls">
+						<xf:button href="{{ link('login', null, {'_xfRedirect': link('canonical:craftlink/link', $code)}) }}">{{ phrase('log_in') }}</xf:button>
+						<xf:button href="{{ link('craftlink/link/register', $code) }}" class="button--primary">{{ phrase('mcn_craftlink_sign_up') }}</xf:button>
+					</div>
+				</div>
+			</dd>
+		</dl>
+	</div>
+</div>]]></template>
   <template type="public" title="mcn_craftlink_unlink" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_unlink') }}</xf:title>
 
 <xf:wrap template="account_wrapper" />

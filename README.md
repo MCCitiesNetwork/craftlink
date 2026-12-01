@@ -2,7 +2,7 @@
 
 CraftLink links Minecraft accounts to XenForo forum accounts. A player types `/link` in game, opens the link it gives them, and confirms on the forum. The game servers and the forum then keep in touch through a small API: the forum queues work, and each game server picks it up.
 
-CraftLink is in development. This version covers account linking and group sync. Registration through the game, avatars and server status follow.
+CraftLink is in development. This version covers account linking, group sync and signing up from the game. Avatars and server status follow.
 
 **Requires:** XenForo 2.3, and Paper 26.3 with Java 25 and [LuckPerms](https://luckperms.net) 5.5.
 
@@ -26,6 +26,10 @@ Members need the **Can link a Minecraft account** permission, which registered m
    - `forum-url`: the forum's address, without a trailing slash.
    - `api-key`: that server's key.
 3. Run `/craftlink reload`, then `/craftlink status` to check the connection.
+
+## Signing up from the game
+
+A player without a forum account can create one from `/link`: the link page offers **Log in** or **Sign up**, and an account made through **Sign up** is linked straight away. Turn on **New members must sign up from /link** in the CraftLink options to make this the only way to register, so every new forum account belongs to a Minecraft player.
 
 ## Group sync
 
