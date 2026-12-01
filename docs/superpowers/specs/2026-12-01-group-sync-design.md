@@ -14,7 +14,7 @@ These were agreed with the user before writing:
 - **Inherited groups count.** A player holds every group they inherit, not only those set on them directly.
 - **Groups and tracks.** A mapping is "LuckPerms group *X*" or "LuckPerms track *Y*" → one or more forum groups. A player is on a track when they hold any group the track contains. Their position on the track doesn't matter.
 - **Sync owns mapped forum groups.** A member's secondary groups that any mapping uses always match LuckPerms, so a hand-added one is removed. Forum groups no mapping uses, and the primary group, are never touched.
-- **No display-group badge.** The old member-chosen badge and its colours are dropped. Showing the Minecraft username and head on posts and profiles moves to piece 4 (avatars), which needs the skin images.
+- **No display-group badge.** The old member-chosen badge and its colours are dropped. Showing the Minecraft username and head on posts and profiles moves to piece 4 (player display), which shows the skin heads.
 
 ## How it works
 
@@ -58,7 +58,7 @@ Join, change and post-link reports are batched. The plugin collects changed play
 ### Admin pages
 
 - **Groups & permissions > CraftLink group sync** (`craftlink-groups/`, `userGroup` admin permission) lists mappings, one row per LuckPerms group or track with its forum groups. Admins add, edit and delete mappings. Editing replaces all of that source's forum groups.
-- On the same page, a **Resync all linked players** button queues a `resync` job for every link. It's for after a restructure in LuckPerms that no node change reports, such as changing a group's parents.
+- On the same page, a **Resync all linked players** button queues a `resync` job for every link, replacing any resync jobs no server has picked up yet. It's for after a restructure in LuckPerms that no node change reports, such as changing a group's parents.
 - **Import from MineSync** also copies the old add-on's group mappings (`ncms_group` + `ncms_group_xf_group`) and track mappings (`ncms_track` + `ncms_track_xf_group`). They're added to CraftLink's mappings and duplicates are skipped. The report counts the mappings added.
 
 ## API changes (still version 1; all additions)

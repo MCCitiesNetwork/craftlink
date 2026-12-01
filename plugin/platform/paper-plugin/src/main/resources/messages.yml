@@ -25,7 +25,7 @@ status:
   last-poll: '<gray>Last successful poll: <white><time></white>.'
   never-polled: '<gray>No successful poll yet.'
   # <seconds>
-  backing-off: '<gray>The forum is unreachable. Next try in <white><seconds></white> seconds.'
+  backing-off: '<gray>The last sync with the forum failed. Next try in <white><seconds></white> seconds.'
 
 reload:
   success: '<prefix> <green>CraftLink reloaded.'

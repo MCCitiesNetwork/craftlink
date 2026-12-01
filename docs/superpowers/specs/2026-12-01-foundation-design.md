@@ -1,7 +1,7 @@
 # CraftLink foundation: API, account linking and link import
 
 **Status:** approved design, 2026-12-01
-**Piece 1 of 5.** The others are: 2 group sync, 3 register via server, 4 avatar sync, 5 server status. Each one gets its own spec.
+**Piece 1 of 5.** The others are: 2 group sync, 3 register via server, 4 player display (Minecraft name and head), 5 server status. Each one gets its own spec.
 
 ## Goal
 
@@ -120,7 +120,7 @@ The ACP page **Tools > Data maintenance > Import from MineSync** uses XenForo's 
   | Not a valid UUID | Skipped and listed |
   | The same UUID on two or more users | None of them imported; all listed together |
   | The UUID is already linked to a different user in CraftLink | Skipped and listed |
-  | `ncms_username` blank | Imported with a blank name. Pages show the UUID instead, and piece 2 fills the name on the player's next join. A blank name is stored because the name column is too short for a UUID. |
+  | `ncms_username` blank | Imported with a blank name. Pages show "Minecraft account" instead, and piece 2 fills the name on the player's next join. A blank name is stored because the name column is too short for a UUID. |
 
 - **Old links don't trigger on-link commands.** Imported links queue no `linked` job, so players are not given rewards a second time.
 
@@ -177,7 +177,7 @@ All HTTP runs off the main thread on the plugin's own executor. The poll loop is
 | `/link` when already linked | "Already linked to *forum username*" |
 | A job handler throws | The plugin reports `fail` with the exception message. The job is retried, up to 10 attempts. |
 | Unknown job type | `fail` with "unknown job type". This happens when the forum is newer than the plugin. |
-| Unexpected response shape | Treated as a failed request, and the full response body is logged at debug level |
+| Unexpected response shape | Treated as a failed request (`BAD_RESPONSE`). It backs off like any failure, and the log names what was wrong. |
 
 ## Testing
 

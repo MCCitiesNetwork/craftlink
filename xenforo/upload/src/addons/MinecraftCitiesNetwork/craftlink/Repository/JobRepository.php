@@ -27,14 +27,23 @@ class JobRepository extends Repository
 		]);
 	}
 
-	/** Queues a job of this type for every linked player, in one statement. */
+	/**
+	 * Queues a job of this type for every linked player, replacing the ones of this type no server
+	 * holds yet, so asking twice doesn't double the queue. Jobs a server holds are left to finish:
+	 * they may have read the state from before this request. A server whose lease ran out on a
+	 * replaced job is told the job isn't held, which it treats as done.
+	 */
 	public function queueForAllLinks(string $type): void
 	{
-		$this->db()->query('
+		$db = $this->db();
+		$db->beginTransaction();
+		$db->delete(self::TABLE, 'job_type = ? AND failed = 0 AND claimed_until < ?', [$type, \XF::$time]);
+		$db->query('
 			INSERT INTO ' . self::TABLE . ' (job_type, minecraft_uuid, minecraft_name, payload, target_api_key_id, create_date)
 			SELECT ?, minecraft_uuid, minecraft_name, ?, 0, ?
 			FROM xf_mcn_craftlink_link
 		', [$type, '{}', \XF::$time]);
+		$db->commit();
 	}
 
 	/** Claims up to $limit jobs for the key and returns their rows. */

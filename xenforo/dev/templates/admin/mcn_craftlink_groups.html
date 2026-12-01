@@ -11,12 +11,10 @@
 			<div class="block-body">
 				<xf:datalist>
 					<xf:foreach loop="$mappings" value="$mapping">
-						<xf:datarow href="{{ link('craftlink-groups/edit', null, {'type': $mapping.type, 'name': $mapping.name}) }}"
+						<xf:datarow label="{$mapping.name}"
+							explain="{{ phrase_dynamic('mcn_craftlink_source_' . $mapping.type) }}"
+							href="{{ link('craftlink-groups/edit', null, {'type': $mapping.type, 'name': $mapping.name}) }}"
 							delete="{{ link('craftlink-groups/delete', null, {'type': $mapping.type, 'name': $mapping.name}) }}">
-							<xf:cell class="dataList-cell--main" href="{{ link('craftlink-groups/edit', null, {'type': $mapping.type, 'name': $mapping.name}) }}">
-								<div class="dataList-mainRow">{$mapping.name}</div>
-								<div class="dataList-subRow">{{ phrase_dynamic('mcn_craftlink_source_' . $mapping.type) }}</div>
-							</xf:cell>
 							<xf:cell>
 								<ul class="listInline listInline--comma">
 									<xf:foreach loop="$mapping.groups" value="$group">

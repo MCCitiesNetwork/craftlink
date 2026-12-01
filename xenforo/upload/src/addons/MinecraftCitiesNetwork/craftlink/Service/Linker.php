@@ -22,7 +22,7 @@ class Linker extends AbstractService
 	 * @param LinkCode|null $code null when no such code exists
 	 * @throws PrintableException when the code can't be used by this user
 	 */
-	public function redeem(User $user, ?LinkCode $code): Link
+	public function redeem(User $user, ?LinkCode $code): void
 	{
 		$problem = $this->getLinkRepo()->codeProblem($code, $user->user_id);
 		if ($problem)
@@ -32,17 +32,15 @@ class Linker extends AbstractService
 
 		$db = $this->db();
 		$db->beginTransaction();
-		$link = $this->link($user, $code->minecraft_uuid, $code->minecraft_name, $code->api_key_id);
+		$this->link($user, $code->minecraft_uuid, $code->minecraft_name, $code->api_key_id);
 		$code->delete(true, false);
 		$db->commit();
-
-		return $link;
 	}
 
 	/**
 	 * @param int $originApiKeyId the game server that issued the code; 0 lets any server run the job
 	 */
-	public function link(User $user, string $uuid, string $name, int $originApiKeyId): Link
+	public function link(User $user, string $uuid, string $name, int $originApiKeyId): void
 	{
 		$db = $this->db();
 		$db->beginTransaction();
@@ -59,7 +57,6 @@ class Linker extends AbstractService
 		$this->getJobRepo()->queue('linked', $uuid, $name, $this->payload($user), $originApiKeyId);
 
 		$db->commit();
-		return $link;
 	}
 
 	/**

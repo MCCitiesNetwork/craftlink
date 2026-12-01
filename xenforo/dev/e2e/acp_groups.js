@@ -60,7 +60,10 @@ const runJobs = () => execFileSync('php', ['cmd.php', 'xf:run-jobs'], { cwd: `${
 
     sql('DELETE FROM xf_mcn_craftlink_job');
     await confirm(`${acp}craftlink-groups/resync`);
-    check('resync-all queues one resync job per link', sql("SELECT GROUP_CONCAT(minecraft_uuid ORDER BY minecraft_uuid) FROM xf_mcn_craftlink_job WHERE job_type='resync' AND target_api_key_id=0"), [NOTCH, JEB].sort().join(','));
+    const resyncs = () => sql("SELECT GROUP_CONCAT(minecraft_uuid ORDER BY minecraft_uuid) FROM xf_mcn_craftlink_job WHERE job_type='resync' AND target_api_key_id=0");
+    check('resync-all queues one resync job per link', resyncs(), [NOTCH, JEB].sort().join(','));
+    await confirm(`${acp}craftlink-groups/resync`);
+    check('resyncing again replaces the waiting jobs instead of doubling them', resyncs(), [NOTCH, JEB].sort().join(','));
 
     check('no JavaScript errors', page.errors, []);
     check('no new server errors', errorLogCount(), errorsBefore);
