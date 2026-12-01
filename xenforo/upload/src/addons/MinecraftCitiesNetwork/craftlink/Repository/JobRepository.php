@@ -1,0 +1,99 @@
+<?php
+
+namespace MinecraftCitiesNetwork\craftlink\Repository;
+
+use XF\Mvc\Entity\Repository;
+
+/**
+ * The queue of work for game servers. A server claims jobs for a lease; while the lease runs no
+ * other server can claim them. A job is identified to its holder by claimed_by, which only a new
+ * claim overwrites.
+ */
+class JobRepository extends Repository
+{
+	public const TABLE = 'xf_mcn_craftlink_job';
+	public const MAX_ATTEMPTS = 10;
+
+	public function queue(string $type, string $uuid, string $name, array $payload, int $targetApiKeyId = 0): int
+	{
+		$this->db()->insert(self::TABLE, [
+			'job_type' => $type,
+			'minecraft_uuid' => $uuid,
+			'minecraft_name' => $name,
+			// An object, so an empty payload still encodes as {} rather than []
+			'payload' => json_encode((object) $payload),
+			'target_api_key_id' => $targetApiKeyId,
+			'create_date' => \XF::$time,
+		]);
+
+		return (int) $this->db()->lastInsertId();
+	}
+
+	/** Claims up to $limit jobs for the key and returns their rows. */
+	public function claim(int $apiKeyId, int $limit, int $leaseSeconds = 60): array
+	{
+		$db = $this->db();
+		$now = \XF::$time;
+		$candidates = $db->fetchAllColumn(
+			'SELECT job_id FROM ' . self::TABLE . '
+			WHERE failed = 0 AND claimed_until < ? AND target_api_key_id IN (0, ?)
+			ORDER BY job_id
+			LIMIT ' . $limit,
+			[$now, $apiKeyId]
+		);
+
+		$claimed = [];
+		foreach ($candidates AS $jobId)
+		{
+			// The condition repeats the check, so of two servers racing for a job only one update changes a row.
+			$changed = $db->update(self::TABLE,
+				['claimed_by' => $apiKeyId, 'claimed_until' => $now + $leaseSeconds],
+				'job_id = ? AND failed = 0 AND claimed_until < ?',
+				[$jobId, $now]
+			);
+			if ($changed === 1)
+			{
+				$claimed[] = $jobId;
+			}
+		}
+
+		if (!$claimed)
+		{
+			return [];
+		}
+
+		return $db->fetchAll(
+			'SELECT * FROM ' . self::TABLE . ' WHERE job_id IN (' . $db->quote($claimed) . ') ORDER BY job_id'
+		);
+	}
+
+	/** Deletes the job if this key is still its last claimant, even after its lease ran out. */
+	public function complete(int $jobId, int $apiKeyId): bool
+	{
+		return $this->db()->delete(self::TABLE, 'job_id = ? AND claimed_by = ?', [$jobId, $apiKeyId]) === 1;
+	}
+
+	/** Releases the job for another try. After MAX_ATTEMPTS it is marked failed and logged. */
+	public function fail(int $jobId, int $apiKeyId, string $reason): bool
+	{
+		$db = $this->db();
+		$changed = $db->query(
+			'UPDATE ' . self::TABLE . ' SET attempts = attempts + 1, claimed_until = 0
+			WHERE job_id = ? AND claimed_by = ?',
+			[$jobId, $apiKeyId]
+		)->rowsAffected();
+		if ($changed !== 1)
+		{
+			return false;
+		}
+
+		$job = $db->fetchRow('SELECT job_type, attempts FROM ' . self::TABLE . ' WHERE job_id = ?', $jobId);
+		if ($job && $job['attempts'] >= self::MAX_ATTEMPTS)
+		{
+			$db->update(self::TABLE, ['failed' => 1], 'job_id = ?', $jobId);
+			\XF::logError("CraftLink job $jobId ($job[job_type]) failed " . self::MAX_ATTEMPTS . " times: $reason");
+		}
+
+		return true;
+	}
+}

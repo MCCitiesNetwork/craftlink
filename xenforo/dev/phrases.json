@@ -10,5 +10,7 @@
   "permission.mcnCraftlink_link": "Can link a Minecraft account",
   "mcn_craftlink_invalid_uuid": "That is not a valid Minecraft UUID.",
   "mcn_craftlink_invalid_name": "That is not a valid Minecraft name.",
-  "mcn_craftlink_already_linked": "This Minecraft account is already linked to {forum_username}."
+  "mcn_craftlink_already_linked": "This Minecraft account is already linked to {forum_username}.",
+  "mcn_craftlink_job_not_held": "This server does not hold that job. Another server may have claimed it.",
+  "cron_entry.mcnCraftlinkCleanUp": "CraftLink: remove expired link codes and old failed jobs"
 }

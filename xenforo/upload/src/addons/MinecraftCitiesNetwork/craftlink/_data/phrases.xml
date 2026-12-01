@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <phrases>
   <phrase title="api_scope.craftlink_server" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink game server]]></phrase>
+  <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink: remove expired link codes and old failed jobs]]></phrase>
   <phrase title="mcn_craftlink_already_linked" version_id="10070" version_string="0.1.0"><![CDATA[This Minecraft account is already linked to {forum_username}.]]></phrase>
   <phrase title="mcn_craftlink_invalid_name" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft name.]]></phrase>
   <phrase title="mcn_craftlink_invalid_uuid" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft UUID.]]></phrase>
+  <phrase title="mcn_craftlink_job_not_held" version_id="10070" version_string="0.1.0"><![CDATA[This server does not hold that job. Another server may have claimed it.]]></phrase>
   <phrase title="option.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[Members can unlink their Minecraft account]]></phrase>
   <phrase title="option.mcnCraftlinkCodeLifetime" version_id="10070" version_string="0.1.0"><![CDATA[Link code lifetime]]></phrase>
   <phrase title="option_explain.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[]]></phrase>
