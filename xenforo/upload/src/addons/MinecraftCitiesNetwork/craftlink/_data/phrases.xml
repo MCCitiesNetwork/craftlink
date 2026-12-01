@@ -16,6 +16,7 @@
   <phrase title="mcn_craftlink_forum_groups_explain" version_id="10070" version_string="0.1.0"><![CDATA[Linked members who hold the LuckPerms group, or are on the track, get these as secondary groups. Members who don't, lose them.]]></phrase>
   <phrase title="mcn_craftlink_group_missing" version_id="10070" version_string="0.1.0"><![CDATA[Deleted forum group]]></phrase>
   <phrase title="mcn_craftlink_group_sync" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink group sync]]></phrase>
+  <phrase title="mcn_craftlink_head_custom" version_id="10070" version_string="0.1.0"><![CDATA[Custom address]]></phrase>
   <phrase title="mcn_craftlink_import_counts" version_id="10070" version_string="0.1.0"><![CDATA[{imported} links imported, {already} already linked, {mappings} group and track mappings added]]></phrase>
   <phrase title="mcn_craftlink_import_explain" version_id="10070" version_string="0.1.0"><![CDATA[Copies linked accounts and group and track mappings from the MineSync add-on. Its data is only read, never changed. Don't uninstall MineSync until every CraftLink import has run.]]></phrase>
   <phrase title="mcn_craftlink_import_last_run" version_id="10070" version_string="0.1.0"><![CDATA[Last run]]></phrase>
@@ -60,9 +61,13 @@
   <phrase title="mcn_craftlink_unlink_question" version_id="10070" version_string="0.1.0"><![CDATA[Unlink Minecraft account <b>{name}</b> from your forum account?]]></phrase>
   <phrase title="option.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[Members can unlink their Minecraft account]]></phrase>
   <phrase title="option.mcnCraftlinkCodeLifetime" version_id="10070" version_string="0.1.0"><![CDATA[Link code lifetime]]></phrase>
+  <phrase title="option.mcnCraftlinkHeadCustom" version_id="10070" version_string="0.1.0"><![CDATA[Custom head image address]]></phrase>
+  <phrase title="option.mcnCraftlinkHeadSource" version_id="10070" version_string="0.1.0"><![CDATA[Minecraft head images]]></phrase>
   <phrase title="option.mcnCraftlinkRequireLink" version_id="10070" version_string="0.1.0"><![CDATA[New members must sign up from /link]]></phrase>
   <phrase title="option_explain.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[]]></phrase>
   <phrase title="option_explain.mcnCraftlinkCodeLifetime" version_id="10070" version_string="0.1.0"><![CDATA[How long the link a player gets from /link stays valid.]]></phrase>
+  <phrase title="option_explain.mcnCraftlinkHeadCustom" version_id="10070" version_string="0.1.0"><![CDATA[Used when Minecraft head images is Custom. Use {uuid} (no hyphens), {uuid_dashed} and {size}, for example https://mc-heads.net/avatar/{uuid}/{size}.]]></phrase>
+  <phrase title="option_explain.mcnCraftlinkHeadSource" version_id="10070" version_string="0.1.0"><![CDATA[Where the heads shown beside linked members' posts, profiles and hover cards come from. Visitors' browsers load them from this service.]]></phrase>
   <phrase title="option_explain.mcnCraftlinkRequireLink" version_id="10070" version_string="0.1.0"><![CDATA[When on, people can only register by opening the link /link gives them in game, so every new forum account belongs to a Minecraft player.]]></phrase>
   <phrase title="option_group.mcnCraftlink" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink]]></phrase>
   <phrase title="option_group_description.mcnCraftlink" version_id="10070" version_string="0.1.0"><![CDATA[Linking Minecraft accounts to forum accounts.]]></phrase>

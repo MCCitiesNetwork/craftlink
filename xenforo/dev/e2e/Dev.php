@@ -63,4 +63,28 @@ class Dev
 		$user = \XF::em()->findOne('XF:User', ['username' => $name]);
 		\XF::service('MinecraftCitiesNetwork\craftlink:Linker')->unlink($user);
 	}
+
+	/** Posts a thread as the user in the first forum and prints its id. */
+	public static function makeThread(string $name, string $title): void
+	{
+		$user = \XF::em()->findOne('XF:User', ['username' => $name]);
+		$forum = \XF::finder('XF:Forum')->order('node_id')->fetchOne();
+		\XF::asVisitor($user, function () use ($forum, $title)
+		{
+			$creator = \XF::service('XF:Thread\\Creator', $forum);
+			$creator->setContent($title, 'Testing the Minecraft name and head.');
+			$creator->setIsAutomated();
+			$thread = $creator->save();
+			echo $thread->thread_id;
+		});
+	}
+
+	public static function deleteThread(string $threadId): void
+	{
+		$thread = \XF::em()->find('XF:Thread', (int) $threadId);
+		if ($thread)
+		{
+			$thread->delete();
+		}
+	}
 }

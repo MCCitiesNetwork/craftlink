@@ -15,6 +15,8 @@ class User extends XFCP_User
 	{
 		$structure = parent::getStructure($structure);
 
+		// Loaded with the user, so a page of posts doesn't run one query per poster.
+		$structure->defaultWith[] = 'CraftLink';
 		$structure->relations['CraftLink'] = [
 			'entity' => 'MinecraftCitiesNetwork\craftlink:Link',
 			'type' => self::TO_ONE,

@@ -58,16 +58,19 @@ const shots = async (page, name, url, username) => {
   for (const width of [1280, 1600, 1920, 2560, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(url);
+    await page.waitForLoadState('networkidle');
     await shot(width);
   }
   await page.setViewportSize({ width: 2560, height: 900 });
   await page.goto(url);
+  await page.waitForLoadState('networkidle');
   // Same effect as turning the forum's width limit off.
   await page.addStyleTag({ content: '[class$="-inner"]{max-width:none !important}' });
   await shot('fullwidth');
   sql(`UPDATE xf_user SET style_variation='alternate' WHERE username='${username}'`);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(url);
+  await page.waitForLoadState('networkidle');
   await shot('dark');
   sql(`UPDATE xf_user SET style_variation='' WHERE username='${username}'`);
 };

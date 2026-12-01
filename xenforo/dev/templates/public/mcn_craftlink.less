@@ -1,0 +1,39 @@
+.mcnCraftlinkPlayer
+{
+	display: flex;
+	align-items: center;
+	justify-content: inherit;
+	gap: 5px;
+
+	&--message
+	{
+		justify-content: center;
+		margin-top: 4px;
+		font-size: @xf-fontSizeSmaller;
+		color: @xf-textColorMuted;
+	}
+}
+
+.mcnCraftlinkPlayer-head
+{
+	flex: none;
+	image-rendering: pixelated;
+	border-radius: 2px;
+}
+
+.mcnCraftlinkPlayer-name
+{
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (max-width: @xf-messageSingleColumnWidth)
+{
+	.mcnCraftlinkPlayer--message
+	{
+		justify-content: flex-start;
+		margin-top: 0;
+	}
+}

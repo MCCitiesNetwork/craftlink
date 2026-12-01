@@ -39,4 +39,19 @@
 
 $0]]></replace>
   </modification>
+  <modification type="public" template="message_macros" modification_key="mcn_craftlink_message_player" description="Shows the Minecraft name and head under the poster's banners" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<xf:userbanners user="$user" tag="div" class="message-userBanner" itemprop="{{ $includeMicrodata ? 'jobTitle' : '' }}" />]]></find>
+    <replace><![CDATA[$0
+			<xf:macro id="mcn_craftlink_player_macros::player" arg-user="{$user}" arg-size="16" arg-class="mcnCraftlinkPlayer--message" />]]></replace>
+  </modification>
+  <modification type="public" template="member_view" modification_key="mcn_craftlink_profile_player" description="Shows the Minecraft name and head on the profile" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<xf:userblurb user="$user" tag="div" class="memberHeader-blurb" />]]></find>
+    <replace><![CDATA[$0
+							<xf:macro id="mcn_craftlink_player_macros::player" arg-user="{$user}" arg-size="24" arg-class="memberHeader-blurb" />]]></replace>
+  </modification>
+  <modification type="public" template="member_tooltip" modification_key="mcn_craftlink_tooltip_player" description="Shows the Minecraft name and head in the member hover card" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<div class="memberTooltip-blurbContainer">]]></find>
+    <replace><![CDATA[$0
+					<xf:macro id="mcn_craftlink_player_macros::player" arg-user="{$user}" arg-size="16" arg-class="memberTooltip-blurb" />]]></replace>
+  </modification>
 </template_modifications>

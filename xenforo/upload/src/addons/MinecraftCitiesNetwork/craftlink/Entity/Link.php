@@ -17,6 +17,12 @@ use XF\Mvc\Entity\Structure;
  */
 class Link extends Entity
 {
+	/** The head image address for templates, at the displayed size in pixels. */
+	public function getHeadUrl(int $size = 16): string
+	{
+		return \MinecraftCitiesNetwork\craftlink\Helper\MinecraftHead::url($this->minecraft_uuid, $size);
+	}
+
 	public static function getStructure(Structure $structure)
 	{
 		$structure->table = 'xf_mcn_craftlink_link';

@@ -66,5 +66,10 @@
   "mcn_craftlink_register_will_link": "Your Minecraft account <b>{name}</b> will be linked to this forum account.",
   "mcn_craftlink_register_needs_link": "To join, type /link on the Minecraft server and open the link it gives you.",
   "option.mcnCraftlinkRequireLink": "New members must sign up from /link",
-  "option_explain.mcnCraftlinkRequireLink": "When on, people can only register by opening the link /link gives them in game, so every new forum account belongs to a Minecraft player."
+  "option_explain.mcnCraftlinkRequireLink": "When on, people can only register by opening the link /link gives them in game, so every new forum account belongs to a Minecraft player.",
+  "option.mcnCraftlinkHeadSource": "Minecraft head images",
+  "option_explain.mcnCraftlinkHeadSource": "Where the heads shown beside linked members' posts, profiles and hover cards come from. Visitors' browsers load them from this service.",
+  "option.mcnCraftlinkHeadCustom": "Custom head image address",
+  "option_explain.mcnCraftlinkHeadCustom": "Used when Minecraft head images is Custom. Use {uuid} (no hyphens), {uuid_dashed} and {size}, for example https://mc-heads.net/avatar/{uuid}/{size}.",
+  "mcn_craftlink_head_custom": "Custom address"
 }

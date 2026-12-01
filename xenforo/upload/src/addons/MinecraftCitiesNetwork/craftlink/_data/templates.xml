@@ -112,6 +112,45 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_resync_all') }}" icon="refresh" />
 	</div>
 </xf:form>]]></template>
+  <template type="public" title="mcn_craftlink.less" version_id="10070" version_string="0.1.0"><![CDATA[.mcnCraftlinkPlayer
+{
+	display: flex;
+	align-items: center;
+	justify-content: inherit;
+	gap: 5px;
+
+	&--message
+	{
+		justify-content: center;
+		margin-top: 4px;
+		font-size: @xf-fontSizeSmaller;
+		color: @xf-textColorMuted;
+	}
+}
+
+.mcnCraftlinkPlayer-head
+{
+	flex: none;
+	image-rendering: pixelated;
+	border-radius: 2px;
+}
+
+.mcnCraftlinkPlayer-name
+{
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (max-width: @xf-messageSingleColumnWidth)
+{
+	.mcnCraftlinkPlayer--message
+	{
+		justify-content: flex-start;
+		margin-top: 0;
+	}
+}]]></template>
   <template type="public" title="mcn_craftlink_account" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
 
 <xf:wrap template="account_wrapper" />
@@ -174,6 +213,16 @@
 		</dl>
 	</div>
 </div>]]></template>
+  <template type="public" title="mcn_craftlink_player_macros" version_id="10070" version_string="0.1.0"><![CDATA[<xf:macro id="player" arg-user="!" arg-size="16" arg-class="">
+	<xf:if is="$user.CraftLink">
+		<xf:css src="mcn_craftlink.less" />
+		<div class="mcnCraftlinkPlayer {$class}">
+			<img class="mcnCraftlinkPlayer-head" src="{{ $user.CraftLink.getHeadUrl($size) }}"
+				width="{$size}" height="{$size}" alt="" loading="lazy" />
+			<span class="mcnCraftlinkPlayer-name">{{ $user.CraftLink.minecraft_name ?: phrase('mcn_craftlink_minecraft_account') }}</span>
+		</div>
+	</xf:if>
+</xf:macro>]]></template>
   <template type="public" title="mcn_craftlink_unlink" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_unlink') }}</xf:title>
 
 <xf:wrap template="account_wrapper" />

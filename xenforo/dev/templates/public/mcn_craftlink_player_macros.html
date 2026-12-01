@@ -1,0 +1,10 @@
+<xf:macro id="player" arg-user="!" arg-size="16" arg-class="">
+	<xf:if is="$user.CraftLink">
+		<xf:css src="mcn_craftlink.less" />
+		<div class="mcnCraftlinkPlayer {$class}">
+			<img class="mcnCraftlinkPlayer-head" src="{{ $user.CraftLink.getHeadUrl($size) }}"
+				width="{$size}" height="{$size}" alt="" loading="lazy" />
+			<span class="mcnCraftlinkPlayer-name">{{ $user.CraftLink.minecraft_name ?: phrase('mcn_craftlink_minecraft_account') }}</span>
+		</div>
+	</xf:if>
+</xf:macro>

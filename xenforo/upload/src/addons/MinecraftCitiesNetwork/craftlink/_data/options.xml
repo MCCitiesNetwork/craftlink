@@ -15,4 +15,16 @@ units={{ phrase('units_minutes') }}</edit_format_params>
     <default_value>0</default_value>
     <relation group_id="mcnCraftlink" display_order="30"/>
   </option>
+  <option option_id="mcnCraftlinkHeadSource" edit_format="select" data_type="string" advanced="0">
+    <default_value>mcheads</default_value>
+    <edit_format_params>mcheads=mc-heads.net
+crafatar=Crafatar
+minotar=Minotar
+custom={{ phrase('mcn_craftlink_head_custom') }}</edit_format_params>
+    <relation group_id="mcnCraftlink" display_order="40"/>
+  </option>
+  <option option_id="mcnCraftlinkHeadCustom" edit_format="textbox" data_type="string" advanced="0">
+    <default_value></default_value>
+    <relation group_id="mcnCraftlink" display_order="41"/>
+  </option>
 </options>
