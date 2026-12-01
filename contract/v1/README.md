@@ -43,6 +43,7 @@ Job types:
 |---|---|---|
 | `linked` | A forum account was linked to this Minecraft account | `forum_user_id` (integer), `forum_username` (string) |
 | `unlinked` | A forum account was unlinked from this Minecraft account | `forum_user_id` (integer), `forum_username` (string) |
+| `resync` | The forum wants this player's groups reported again | empty |
 
 A server that gets a type it doesn't know reports it with `fail`.
 
@@ -60,6 +61,16 @@ Reports a job that couldn't be done. The job goes back in the queue. After 10 fa
 - Request: `job-fail.request.json`
 - Response: `job-fail.response.json`
 - When another server now holds the job: 404 with code `craftlink_job_not_held`, as for `complete`.
+
+### `POST players/groups`
+
+Reports a player's LuckPerms groups and tracks. The forum stores them on the player's link and applies the mapped forum groups.
+
+- `uuid` as for link codes. `name` is optional; leave it out when the server doesn't know the name, and the forum keeps the one it has. `groups` and `tracks` are lists of names; either may be empty.
+- Request: `players-groups.request.json`
+- Response: `players-groups.response.json`
+- When the player isn't linked: 404 with code `craftlink_not_linked`. Nothing is stored, and the plugin treats it as done. Sample: `players-groups.not-linked.response.json`
+- Invalid input: 400 with code `craftlink_invalid_uuid`, `craftlink_invalid_name` or `craftlink_invalid_groups`.
 
 ### Any endpoint
 
