@@ -48,18 +48,18 @@ class RegisterController extends XFCP_RegisterController
 
 	protected function finalizeRegistration(User $user)
 	{
-		$code = $this->pendingCode();
+		$value = (string) $this->session()->get(Link::SESSION_KEY);
 		$this->session()->remove(Link::SESSION_KEY);
 
 		parent::finalizeRegistration($user);
 
-		if ($code)
+		if ($value !== '')
 		{
 			/** @var Linker $linker */
 			$linker = $this->service('MinecraftCitiesNetwork\craftlink:Linker');
 			try
 			{
-				$linker->redeem($user, $code);
+				$linker->redeem($user, $this->getLinkRepo()->findCode($value));
 			}
 			catch (PrintableException $e)
 			{

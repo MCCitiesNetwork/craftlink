@@ -25,10 +25,10 @@ class GroupSync extends AbstractService
 		$db = $this->db();
 		$db->beginTransaction();
 
-		if ($name !== null && $name !== $link->minecraft_name)
+		if ($name !== null)
 		{
 			$link->minecraft_name = $name;
-			$link->save(true, false);
+			$link->saveIfChanged($saved, true, false);
 		}
 		if ($link->User)
 		{

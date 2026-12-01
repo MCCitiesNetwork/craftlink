@@ -53,7 +53,6 @@ class Linker extends AbstractService
 			'user_id' => $user->user_id,
 			'minecraft_uuid' => $uuid,
 			'minecraft_name' => $name,
-			'link_date' => \XF::$time,
 		]);
 		$link->save(true, false);
 		$user->hydrateRelation('CraftLink', $link);
@@ -102,14 +101,14 @@ class Linker extends AbstractService
 
 	/**
 	 * Frees the user's Minecraft account and tells the game servers, without touching their groups.
-	 * Used directly when the user itself is deleted. Returns whether they were linked.
+	 * Used directly when the user itself is deleted.
 	 */
-	public function release(User $user): bool
+	public function release(User $user): void
 	{
 		$link = $user->CraftLink;
 		if (!$link)
 		{
-			return false;
+			return;
 		}
 
 		$db = $this->db();
@@ -119,8 +118,6 @@ class Linker extends AbstractService
 		$this->getJobRepo()->queue('unlinked', $link->minecraft_uuid, $link->minecraft_name, $this->payload($user));
 		$db->delete(GroupSync::REPORTED_TABLE, 'user_id = ?', $user->user_id);
 		$db->commit();
-
-		return true;
 	}
 
 	protected function payload(User $user): array

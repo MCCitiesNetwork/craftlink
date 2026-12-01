@@ -14,15 +14,6 @@ public final class ForumFailures {
         return failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
     }
 
-    /**
-     * Whether the failure is about the connection (the forum is down, erroring, or refusing the key),
-     * rather than about one request the forum turned down. Only connection failures are worth retrying.
-     */
-    public static boolean isConnectionFailure(@NotNull Throwable failure) {
-        return cause(failure) instanceof ForumException forumException
-                && forumException.kind() != ForumException.Kind.BAD_RESPONSE;
-    }
-
     /** The failure as a {@link ForumException}; anything else counts as a bad response. */
     public static @NotNull ForumException unwrap(@NotNull Throwable failure) {
         Throwable cause = cause(failure);

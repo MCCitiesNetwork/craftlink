@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.craftlink.groups;
 
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumFailures;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,7 +9,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
@@ -72,12 +72,14 @@ public final class GroupReporter {
         }
         return loadAndReport(player, name.orElse(null)).handle((reported, ex) -> {
             if (ex != null) {
-                if (ForumFailures.isConnectionFailure(ex)) {
+                ForumException failure = ForumFailures.unwrap(ex);
+                // Anything but a bad response is about the connection, so worth retrying for everyone.
+                if (failure.kind() != ForumException.Kind.BAD_RESPONSE) {
                     this.marked.merge(player, name, GroupReporter::newerName);
-                    throw new CompletionException(ForumFailures.cause(ex));
+                    throw failure;
                 }
-                this.logger.warning("Could not report the groups of player " + player + ": "
-                        + ForumFailures.cause(ex) + ". They are reported again on their next change or join.");
+                this.logger.warning("Could not report the groups of player " + player + ": " + failure.getMessage()
+                        + ". They are reported again on their next change or join.");
                 return null;
             }
             if (!reported) {

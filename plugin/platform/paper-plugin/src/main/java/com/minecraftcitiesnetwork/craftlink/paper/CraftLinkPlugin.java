@@ -29,7 +29,6 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -40,13 +39,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
-import net.luckperms.api.event.node.NodeMutateEvent;
-import net.luckperms.api.model.user.User;
-import net.luckperms.api.node.Node;
-import net.luckperms.api.node.NodeType;
 import org.bukkit.event.Event;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
@@ -102,19 +96,15 @@ public final class CraftLinkPlugin extends JavaPlugin {
                         groups::mark, mainThread),
                 "unlinked", new UnlinkedJobHandler(events, mainThread),
                 "resync", job -> groups.resync(job.player())));
+        Clock clock = Clock.systemUTC();
         StatusReporter status = new StatusReporter(forum, () -> CompletableFuture.supplyAsync(() -> new ServerStatus(
-                getServer().getOnlinePlayers().size(), getServer().getMaxPlayers()), mainThread), Clock.systemUTC());
+                getServer().getOnlinePlayers().size(), getServer().getMaxPlayers()), mainThread), clock);
         Poller poller = new Poller(forum, dispatcher, List.of(groups::flush, status::report),
-                new Backoff(() -> this.settings.get().pollIntervalSeconds()), Clock.systemDefaultZone(), getLogger());
+                new Backoff(() -> this.settings.get().pollIntervalSeconds()), clock, getLogger());
 
-        getServer().getPluginManager().registerEvents(new GroupChangeListener(groups::mark), this);
-        // Fires only on the server where the change was made, so one server reports it. Only group
-        // membership (inheritance nodes) changes what is reported; permissions and meta don't.
-        luckPerms.getEventBus().subscribe(this, NodeMutateEvent.class, event -> {
-            if (event.isUser() && !inheritance(event.getDataBefore()).equals(inheritance(event.getDataAfter()))) {
-                groups.mark(((User) event.getTarget()).getUniqueId(), null);
-            }
-        });
+        GroupChangeListener groupChanges = new GroupChangeListener(groups::mark);
+        getServer().getPluginManager().registerEvents(groupChanges, this);
+        groupChanges.subscribe(luckPerms, this);
 
         LinkService links = new LinkService(forum, poller::state);
         LinkReplies linkReplies = new LinkReplies(this.messages);
@@ -146,10 +136,6 @@ public final class CraftLinkPlugin extends JavaPlugin {
             Thread.currentThread().interrupt();
             getLogger().log(Level.SEVERE, "Interrupted while stopping CraftLink's background thread.", ex);
         }
-    }
-
-    private static @NotNull Set<Node> inheritance(@NotNull Set<Node> nodes) {
-        return nodes.stream().filter(node -> node.getType() == NodeType.INHERITANCE).collect(Collectors.toSet());
     }
 
     /** Runs a cycle, then schedules the next after the delay the poller asks for. Cycles never overlap. */

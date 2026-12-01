@@ -89,7 +89,7 @@ class Groups extends AbstractController
 		if (!$this->isPost())
 		{
 			return $this->view('MinecraftCitiesNetwork\craftlink:Groups\Resync', 'mcn_craftlink_resync', [
-				'linkCount' => (int) $this->app()->db()->fetchOne('SELECT COUNT(*) FROM xf_mcn_craftlink_link'),
+				'linkCount' => $this->finder('MinecraftCitiesNetwork\craftlink:Link')->total(),
 			]);
 		}
 

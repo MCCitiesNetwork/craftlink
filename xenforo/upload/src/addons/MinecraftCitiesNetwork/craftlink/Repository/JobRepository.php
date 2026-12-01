@@ -14,7 +14,7 @@ class JobRepository extends Repository
 	public const TABLE = 'xf_mcn_craftlink_job';
 	public const MAX_ATTEMPTS = 10;
 
-	public function queue(string $type, string $uuid, string $name, array $payload, int $targetApiKeyId = 0): int
+	public function queue(string $type, string $uuid, string $name, array $payload, int $targetApiKeyId = 0): void
 	{
 		$this->db()->insert(self::TABLE, [
 			'job_type' => $type,
@@ -25,8 +25,6 @@ class JobRepository extends Repository
 			'target_api_key_id' => $targetApiKeyId,
 			'create_date' => \XF::$time,
 		]);
-
-		return (int) $this->db()->lastInsertId();
 	}
 
 	/** Queues a job of this type for every linked player, in one statement. */

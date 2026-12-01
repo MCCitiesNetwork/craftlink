@@ -40,7 +40,7 @@ class Dev
 
 	public static function importReport(): void
 	{
-		echo json_encode(\XF::registry()->get('mcnCraftlinkImport'));
+		echo json_encode(\XF::registry()->get(\MinecraftCitiesNetwork\craftlink\Service\LinkImporter::REPORT_KEY));
 	}
 
 	/** Prints the id of the forum group with this title, creating it if missing. */

@@ -24,7 +24,7 @@ class Link extends Entity
 	}
 
 	/** The head image address for templates, at the displayed size in pixels. */
-	public function getHeadUrl(int $size = 16): string
+	public function getHeadUrl(int $size): string
 	{
 		return \MinecraftCitiesNetwork\craftlink\Helper\MinecraftHead::url($this->minecraft_uuid, $size);
 	}

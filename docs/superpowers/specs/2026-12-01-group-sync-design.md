@@ -20,7 +20,7 @@ These were agreed with the user before writing:
 
 ### What the plugin reports
 
-A report is the player's UUID, their Minecraft name if LuckPerms knows it, their groups and their tracks.
+A report is the player's UUID, their Minecraft name when the server knows it for certain, their groups and their tracks.
 
 - **Groups:** the player's inherited groups that apply with no server or world context. Groups granted only on one server or world are ignored.
 - **Tracks:** every LuckPerms track that contains at least one of those groups.
@@ -29,7 +29,7 @@ A report is the player's UUID, their Minecraft name if LuckPerms knows it, their
 ### When it reports
 
 - **On join.**
-- **When a player's groups change in LuckPerms** (a node is added, removed or cleared), including for offline players. Only the server where the change was made sees that event, so only one server reports it.
+- **When a player's groups change in LuckPerms** (a group node is added, removed or cleared; permission and meta changes don't count), including for offline players. Only the server where the change was made sees that event, so only one server reports it.
 - **After a `linked` job,** so a member gets their forum groups as soon as they link.
 - **On a `resync` job** from the forum. Any server loads the player from LuckPerms, even if they're offline, and reports them.
 
@@ -53,7 +53,7 @@ Join, change and post-link reports are batched. The plugin collects changed play
 
 **Storing reports** (in their own table) makes mapping edits instant. Each stored report also records which forum groups sync applied from it. Sync owns those as well as every currently mapped group, so when a mapping is deleted, the groups it gave are still removed. When an admin saves or deletes a mapping, a background job re-applies groups to every linked member from what is stored, without asking the game servers.
 
-**Unlinking** (by the member, an admin, or deleting the user) re-applies with no groups, which removes every managed group.
+**Unlinking** (by the member or an admin) removes every group sync manages or applied, and deletes the stored report. **Deleting the user** only deletes the link and the stored report; the user's groups go with the user.
 
 ### Admin pages
 
@@ -77,13 +77,13 @@ Join, change and post-link reports are batched. The plugin collects changed play
 
 - **LuckPerms is a required dependency** in `paper-plugin.yml`, compiled against `net.luckperms:api:5.5`.
 - **`core` gains a `groups` package:**
-  - `PlayerGroups` (name, groups, tracks)
+  - `PlayerGroups` (groups, tracks)
   - a `GroupSource` interface (`load(UUID)`)
   - `GroupReporter`, which collects changed players, reports them on flush, and handles a resync
 - **`ForumApi` gains `reportGroups`.**
 - **The paper module gains:**
   - `LuckPermsGroupSource`, which uses `QueryOptions.contextual(ImmutableContextSet.empty())` for groups without context, and loaded tracks
-  - a listener that marks players on join and on LuckPerms node changes
+  - `GroupChangeListener`, which marks players on join and on LuckPerms group changes
   - the `resync` job handler
 - **The poll loop flushes the reporter** after each poll.
 - **`LinkedJobHandler` marks the player** for a report.
@@ -92,8 +92,8 @@ Join, change and post-link reports are batched. The plugin collects changed play
 
 | Situation | Behaviour |
 |---|---|
-| LuckPerms can't load a player | Logged at WARNING once per player per flush. A `resync` job fails, so the forum retries it. |
-| The forum is unreachable during a flush | Changed players stay marked and are retried on the next flush. The poller's backoff already covers the outage. |
+| LuckPerms can't load a player, or the forum turns one report down (400) | Logged at WARNING, and the player is unmarked so the rest still report. A `resync` job fails, so the forum retries it. |
+| The forum is unreachable, erroring or refusing the key during a flush | The flush stops; changed players stay marked and are retried on the next flush. The poller's backoff already covers the outage. |
 | `craftlink_not_linked` | Done. The player is unmarked. |
 | A mapping names a deleted forum group | Ignored when applying. The ACP list shows it as missing. |
 | A mapping is deleted or loses a forum group | The background job re-applies every linked member's stored report. Sync still owns the groups it applied earlier, so those are removed. |
@@ -101,7 +101,7 @@ Join, change and post-link reports are batched. The plugin collects changed play
 ## Testing
 
 - **Plugin unit tests:**
-  - the reporter's batching (several changes, one report; a failed report stays marked)
+  - the reporter's batching (several changes, one report; a connection failure keeps players marked; a turned-down report drops only that player)
   - the `resync` handler
   - the `reportGroups` client against the contract samples
   - the track rule as a plain function: tracks that contain any held group

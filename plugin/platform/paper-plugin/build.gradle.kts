@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.plugin.infrastructure)
     // The tests compile against Adventure and Bukkit types, so Paper is on the test classpath too.
     testImplementation(libs.paper.api)
+    testImplementation(libs.luckperms.api)
 }
 
 tasks {

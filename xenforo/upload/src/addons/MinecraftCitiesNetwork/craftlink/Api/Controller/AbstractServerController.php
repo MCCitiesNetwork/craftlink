@@ -25,10 +25,10 @@ abstract class AbstractServerController extends AbstractController
 	{
 	}
 
-	/** The UUID in this input field, lower case with hyphens; a 400 reply when it isn't one. */
-	protected function assertUuidInput(string $field = 'uuid'): string
+	/** The UUID in the uuid input, lower case with hyphens; a 400 reply when it isn't one. */
+	protected function assertUuidInput(): string
 	{
-		$uuid = MinecraftId::uuid($this->filter($field, 'str'));
+		$uuid = MinecraftId::uuid($this->filter('uuid', 'str'));
 		if ($uuid === null)
 		{
 			throw $this->exception($this->apiError(\XF::phrase('mcn_craftlink_invalid_uuid'), 'craftlink_invalid_uuid', null, 400));
@@ -36,10 +36,10 @@ abstract class AbstractServerController extends AbstractController
 		return $uuid;
 	}
 
-	/** The Minecraft name in this input field; a 400 reply when it isn't one. */
-	protected function assertNameInput(string $field = 'name'): string
+	/** The Minecraft name in the name input; a 400 reply when it isn't one. */
+	protected function assertNameInput(): string
 	{
-		$name = MinecraftId::name($this->filter($field, 'str'));
+		$name = MinecraftId::name($this->filter('name', 'str'));
 		if ($name === null)
 		{
 			throw $this->exception($this->apiError(\XF::phrase('mcn_craftlink_invalid_name'), 'craftlink_invalid_name', null, 400));
