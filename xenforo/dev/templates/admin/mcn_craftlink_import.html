@@ -9,7 +9,7 @@
 				<xf:inforow>{{ phrase('mcn_craftlink_import_explain') }}</xf:inforow>
 				<xf:if is="$report">
 					<xf:formrow label="{{ phrase('mcn_craftlink_import_last_run') }}">
-						{{ phrase('mcn_craftlink_import_counts', {'imported': $report.imported, 'already': $report.already}) }}
+						{{ phrase('mcn_craftlink_import_counts', {'imported': $report.imported, 'already': $report.already, 'mappings': $report.mappings ?: 0}) }}
 					</xf:formrow>
 					<xf:if is="$report.problems">
 						<xf:formrow label="{{ phrase('mcn_craftlink_import_problems') }}">

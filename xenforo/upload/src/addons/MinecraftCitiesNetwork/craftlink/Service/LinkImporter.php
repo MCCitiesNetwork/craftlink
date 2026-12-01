@@ -6,7 +6,8 @@ use MinecraftCitiesNetwork\craftlink\Helper\MinecraftId;
 use XF\Service\AbstractService;
 
 /**
- * Copies links from the old MineSync add-on (its xf_user.ncms_uuid and ncms_username columns).
+ * Copies links from the old MineSync add-on (its xf_user.ncms_uuid and ncms_username columns),
+ * and its group and track mappings.
  * It only reads the old data, and can run again: users who already have a link are skipped.
  * Imported links queue no jobs, so nobody gets their on-link rewards a second time.
  */
@@ -90,6 +91,49 @@ class LinkImporter extends AbstractService
 		}
 
 		return ['last_user_id' => $lastUserId, 'done' => count($rows) < $limit];
+	}
+
+	/**
+	 * Copies MineSync's group and track mappings into CraftLink's, in lower case, skipping blank names
+	 * and mappings that already exist. Reads only. Returns how many mappings were added.
+	 */
+	public function importMappings(): int
+	{
+		$db = $this->db();
+		$sm = $db->getSchemaManager();
+		$sources = [
+			'group' => ['ncms_group', 'ncms_group_xf_group', 'ncms_group_id', 'mc_group_id'],
+			'track' => ['ncms_track', 'ncms_track_xf_group', 'ncms_track_id', 'mc_track_id'],
+		];
+
+		$added = 0;
+		foreach ($sources AS $type => [$table, $joinTable, $joinColumn, $nameColumn])
+		{
+			if (!$sm->tableExists($table) || !$sm->tableExists($joinTable))
+			{
+				continue;
+			}
+			$rows = $db->fetchAll("
+				SELECT source.$nameColumn AS source_name, mapping.xf_group_id
+				FROM $table AS source
+				INNER JOIN $joinTable AS mapping ON (mapping.$joinColumn = source.id)
+			");
+			foreach ($rows AS $row)
+			{
+				$name = strtolower(trim($row['source_name']));
+				if ($name === '' || strlen($name) > 64)
+				{
+					continue;
+				}
+				$added += $db->insert('xf_mcn_craftlink_mapping', [
+					'source_type' => $type,
+					'source_name' => $name,
+					'user_group_id' => (int) $row['xf_group_id'],
+				], false, false, 'IGNORE');
+			}
+		}
+
+		return $added;
 	}
 
 	protected function problem(array $row, string $reason): array

@@ -5,7 +5,7 @@ namespace MinecraftCitiesNetwork\craftlink\Job;
 use MinecraftCitiesNetwork\craftlink\Service\LinkImporter;
 use XF\Job\AbstractJob;
 
-/** Runs the import in batches of 500 users, then saves the report to the data registry. */
+/** Imports the mappings, then the links in batches of 500 users, then saves the report to the data registry. */
 class ImportLinks extends AbstractJob
 {
 	public const BATCH_SIZE = 500;
@@ -16,6 +16,7 @@ class ImportLinks extends AbstractJob
 		'already' => 0,
 		'problems' => [],
 		'duplicates' => null,
+		'mappings' => null,
 	];
 
 	public function run($maxRunTime)
@@ -29,6 +30,10 @@ class ImportLinks extends AbstractJob
 
 		/** @var LinkImporter $importer */
 		$importer = $this->app->service('MinecraftCitiesNetwork\craftlink:LinkImporter');
+		if ($this->data['mappings'] === null)
+		{
+			$this->data['mappings'] = $importer->importMappings();
+		}
 		if ($this->data['duplicates'] === null)
 		{
 			$this->data['duplicates'] = $importer->duplicateKeys();
@@ -46,6 +51,7 @@ class ImportLinks extends AbstractJob
 				\XF::registry()->set(LinkImporter::REPORT_KEY, [
 					'imported' => $this->data['imported'],
 					'already' => $this->data['already'],
+					'mappings' => $this->data['mappings'],
 					'problems' => $this->data['problems'],
 					'date' => \XF::$time,
 				]);

@@ -16,8 +16,8 @@
   <phrase title="mcn_craftlink_forum_groups_explain" version_id="10070" version_string="0.1.0"><![CDATA[Linked members who hold the LuckPerms group, or are on the track, get these as secondary groups. Members who don't, lose them.]]></phrase>
   <phrase title="mcn_craftlink_group_missing" version_id="10070" version_string="0.1.0"><![CDATA[Deleted forum group]]></phrase>
   <phrase title="mcn_craftlink_group_sync" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink group sync]]></phrase>
-  <phrase title="mcn_craftlink_import_counts" version_id="10070" version_string="0.1.0"><![CDATA[{imported} imported, {already} already linked]]></phrase>
-  <phrase title="mcn_craftlink_import_explain" version_id="10070" version_string="0.1.0"><![CDATA[Copies linked accounts from the MineSync add-on. Its data is only read, never changed. Don't uninstall MineSync until every CraftLink import has run.]]></phrase>
+  <phrase title="mcn_craftlink_import_counts" version_id="10070" version_string="0.1.0"><![CDATA[{imported} links imported, {already} already linked, {mappings} group and track mappings added]]></phrase>
+  <phrase title="mcn_craftlink_import_explain" version_id="10070" version_string="0.1.0"><![CDATA[Copies linked accounts and group and track mappings from the MineSync add-on. Its data is only read, never changed. Don't uninstall MineSync until every CraftLink import has run.]]></phrase>
   <phrase title="mcn_craftlink_import_last_run" version_id="10070" version_string="0.1.0"><![CDATA[Last run]]></phrase>
   <phrase title="mcn_craftlink_import_nothing" version_id="10070" version_string="0.1.0"><![CDATA[There is no MineSync data on this forum to import.]]></phrase>
   <phrase title="mcn_craftlink_import_problems" version_id="10070" version_string="0.1.0"><![CDATA[Not imported]]></phrase>
