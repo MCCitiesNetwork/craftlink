@@ -36,7 +36,7 @@ A linked member's Minecraft name and head show beside their posts, on their prof
 
 - `Helper/MinecraftHead` (`url(uuid, size)`), and `Link::getHeadUrl($size)` for templates
 - the `mcn_craftlink_player_macros` template and `mcn_craftlink.less` (head size and alignment)
-- three template modifications, two options, and the `defaultWith` on the User extension
+- three template modifications, two options, and `Post` and `ConversationMessage` extensions that add `User.CraftLink` to the `full` alias
 
 ## Testing
 
