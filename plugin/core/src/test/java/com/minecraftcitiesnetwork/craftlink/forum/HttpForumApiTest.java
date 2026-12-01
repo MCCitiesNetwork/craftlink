@@ -196,6 +196,19 @@ class HttpForumApiTest {
                 this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of()).get(5, TimeUnit.SECONDS));
     }
 
+    @Test
+    void aStatusReportSendsTheContractBody() throws Exception {
+        this.server.respond(200, ContractSamples.read("servers-status.response.json"));
+
+        this.api.reportStatus(new ServerStatus(12, 100, "26.3")).get(5, TimeUnit.SECONDS);
+
+        FakeForumServer.Request request = this.server.onlyRequest();
+        Assertions.assertEquals("api/craftlink/servers/status", request.route());
+        Assertions.assertEquals("application/json", request.contentType());
+        Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("servers-status.request.json")),
+                JsonParser.parseString(request.body()));
+    }
+
     private static @NotNull HttpForumApi apiFor(@NotNull String baseUrl) {
         HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
         return new HttpForumApi(http, () -> new ForumConnection(baseUrl, "test-key"));

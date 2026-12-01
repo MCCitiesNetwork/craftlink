@@ -6,6 +6,7 @@ import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.GroupReportOutcome;
 import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
 import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
+import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +32,7 @@ public final class FakeForumApi implements ForumApi {
             () -> CompletableFuture.completedFuture(new GroupReportOutcome.Applied());
     /** One entry per report: the player, name, sorted groups and sorted tracks. */
     public final List<String> reports = new ArrayList<>();
+    public final List<ServerStatus> statuses = new ArrayList<>();
     public final List<Long> completed = new ArrayList<>();
     public final Map<Long, String> failed = new LinkedHashMap<>();
     public int handshakeCalls;
@@ -65,6 +67,12 @@ public final class FakeForumApi implements ForumApi {
                                                                      @NotNull Set<String> tracks) {
         this.reports.add(player + " " + name + " " + new TreeSet<>(groups) + " " + new TreeSet<>(tracks));
         return this.groupReply.get();
+    }
+
+    @Override
+    public @NotNull CompletableFuture<Void> reportStatus(@NotNull ServerStatus status) {
+        this.statuses.add(status);
+        return CompletableFuture.completedFuture(null);
     }
 
     @Override

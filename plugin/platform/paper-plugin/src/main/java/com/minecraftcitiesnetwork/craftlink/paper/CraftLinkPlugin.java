@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.paper;
 
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.HttpForumApi;
+import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
 import com.minecraftcitiesnetwork.craftlink.groups.GroupReporter;
 import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import com.minecraftcitiesnetwork.craftlink.link.LinkService;
@@ -58,6 +59,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
     private @Nullable ScheduledExecutorService executor;
     private @Nullable Poller poller;
     private @Nullable GroupReporter reporter;
+    private @Nullable ForumApi forumApi;
+    private @Nullable Executor mainThreadExecutor;
 
     @Override
     public void onEnable() {
@@ -86,6 +89,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 .executor(pool)
                 .build();
         ForumApi forum = new HttpForumApi(http, () -> this.settings.get().connection());
+        this.forumApi = forum;
+        this.mainThreadExecutor = mainThread;
         Backoff backoff = new Backoff(() -> this.settings.get().pollIntervalSeconds());
         Consumer<Event> events = event -> getServer().getPluginManager().callEvent(event);
         // LuckPerms is a required dependency, so it is loaded before this plugin enables.
@@ -158,7 +163,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
         activePoller.pollOnce()
                 .thenCompose(delay -> activeReporter != null
                         && activePoller.status().state() == ConnectionStatus.State.CONNECTED
-                        ? activeReporter.flush().thenApply(ignored -> delay)
+                        ? activeReporter.flush().thenCompose(ignored -> reportStatus()).thenApply(ignored -> delay)
                         : CompletableFuture.completedFuture(delay))
                 .whenComplete((delay, ex) -> {
                     if (pool.isShutdown()) {
@@ -172,6 +177,20 @@ public final class CraftLinkPlugin extends JavaPlugin {
                         getLogger().fine("Not scheduling another poll: CraftLink is stopping.");
                     }
                 });
+    }
+
+    /** Reports players and version for the forum's status widget. Never fails: the poller handles outages. */
+    private @NotNull CompletableFuture<Void> reportStatus() {
+        ForumApi forum = this.forumApi;
+        Executor mainThread = this.mainThreadExecutor;
+        if (forum == null || mainThread == null) {
+            return CompletableFuture.completedFuture(null);
+        }
+        return CompletableFuture
+                .supplyAsync(() -> new ServerStatus(getServer().getOnlinePlayers().size(), getServer().getMaxPlayers(),
+                        getServer().getMinecraftVersion()), mainThread)
+                .thenCompose(forum::reportStatus)
+                .exceptionally(ex -> null);
     }
 
     /**

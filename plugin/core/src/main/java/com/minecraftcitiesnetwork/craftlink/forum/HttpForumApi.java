@@ -90,6 +90,15 @@ public final class HttpForumApi implements ForumApi {
         });
     }
 
+    @Override
+    public @NotNull CompletableFuture<Void> reportStatus(@NotNull ServerStatus status) {
+        JsonObject body = new JsonObject();
+        body.addProperty("players_online", status.playersOnline());
+        body.addProperty("players_max", status.playersMax());
+        body.addProperty("version", status.version());
+        return send("POST", "servers/status", body).thenAccept(HttpForumApi::successBody);
+    }
+
     private static @NotNull JsonArray sortedArray(@NotNull Set<String> values) {
         JsonArray array = new JsonArray();
         // Sorted, so the same report always has the same body.
