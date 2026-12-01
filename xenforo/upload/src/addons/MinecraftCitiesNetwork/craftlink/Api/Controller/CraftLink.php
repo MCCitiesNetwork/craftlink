@@ -90,7 +90,7 @@ class CraftLink extends AbstractController
 		$db->commit();
 
 		return $this->apiResult([
-			'url' => \XF::options()->boardUrl . '/index.php?craftlink/link/' . $code . '/',
+			'url' => $this->app()->router('public')->buildLink('canonical:craftlink/link', $linkCode),
 			'expires_at' => $expiry,
 		]);
 	}

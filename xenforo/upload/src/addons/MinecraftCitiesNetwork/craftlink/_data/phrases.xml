@@ -3,9 +3,16 @@
   <phrase title="api_scope.craftlink_server" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink game server]]></phrase>
   <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="10070" version_string="0.1.0"><![CDATA[CraftLink: remove expired link codes and old failed jobs]]></phrase>
   <phrase title="mcn_craftlink_already_linked" version_id="10070" version_string="0.1.0"><![CDATA[This Minecraft account is already linked to {forum_username}.]]></phrase>
+  <phrase title="mcn_craftlink_already_linked_other" version_id="10070" version_string="0.1.0"><![CDATA[That Minecraft account is already linked to another forum account.]]></phrase>
+  <phrase title="mcn_craftlink_already_linked_you" version_id="10070" version_string="0.1.0"><![CDATA[Your forum account is already linked to a Minecraft account.]]></phrase>
+  <phrase title="mcn_craftlink_code_invalid" version_id="10070" version_string="0.1.0"><![CDATA[This link has expired or was already used. Type /link in game for a new one.]]></phrase>
   <phrase title="mcn_craftlink_invalid_name" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft name.]]></phrase>
   <phrase title="mcn_craftlink_invalid_uuid" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft UUID.]]></phrase>
   <phrase title="mcn_craftlink_job_not_held" version_id="10070" version_string="0.1.0"><![CDATA[This server does not hold that job. Another server may have claimed it.]]></phrase>
+  <phrase title="mcn_craftlink_link_account" version_id="10070" version_string="0.1.0"><![CDATA[Link account]]></phrase>
+  <phrase title="mcn_craftlink_link_question" version_id="10070" version_string="0.1.0"><![CDATA[Link Minecraft account <b>{name}</b> to <b>{username}</b>?]]></phrase>
+  <phrase title="mcn_craftlink_link_title" version_id="10070" version_string="0.1.0"><![CDATA[Link your Minecraft account]]></phrase>
+  <phrase title="mcn_craftlink_linked_message" version_id="10070" version_string="0.1.0"><![CDATA[Your Minecraft account is linked.]]></phrase>
   <phrase title="option.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[Members can unlink their Minecraft account]]></phrase>
   <phrase title="option.mcnCraftlinkCodeLifetime" version_id="10070" version_string="0.1.0"><![CDATA[Link code lifetime]]></phrase>
   <phrase title="option_explain.mcnCraftlinkAllowUnlink" version_id="10070" version_string="0.1.0"><![CDATA[]]></phrase>

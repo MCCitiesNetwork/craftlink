@@ -12,5 +12,12 @@
   "mcn_craftlink_invalid_name": "That is not a valid Minecraft name.",
   "mcn_craftlink_already_linked": "This Minecraft account is already linked to {forum_username}.",
   "mcn_craftlink_job_not_held": "This server does not hold that job. Another server may have claimed it.",
-  "cron_entry.mcnCraftlinkCleanUp": "CraftLink: remove expired link codes and old failed jobs"
+  "cron_entry.mcnCraftlinkCleanUp": "CraftLink: remove expired link codes and old failed jobs",
+  "mcn_craftlink_link_title": "Link your Minecraft account",
+  "mcn_craftlink_link_question": "Link Minecraft account <b>{name}</b> to <b>{username}</b>?",
+  "mcn_craftlink_link_account": "Link account",
+  "mcn_craftlink_linked_message": "Your Minecraft account is linked.",
+  "mcn_craftlink_code_invalid": "This link has expired or was already used. Type /link in game for a new one.",
+  "mcn_craftlink_already_linked_you": "Your forum account is already linked to a Minecraft account.",
+  "mcn_craftlink_already_linked_other": "That Minecraft account is already linked to another forum account."
 }

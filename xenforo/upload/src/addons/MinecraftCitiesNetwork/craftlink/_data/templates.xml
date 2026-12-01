@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <templates>
+  <template type="public" title="mcn_craftlink_link_confirm" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_link_title') }}</xf:title>
 
+<xf:form action="{{ link('craftlink/link/confirm', $code) }}" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:inforow rowtype="confirm">
+				{{ phrase('mcn_craftlink_link_question', {'name': $code.minecraft_name, 'username': $xf.visitor.username}) }}
+			</xf:inforow>
+		</div>
+		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_link_account') }}" icon="confirm" />
+	</div>
+</xf:form>]]></template>
 </templates>
