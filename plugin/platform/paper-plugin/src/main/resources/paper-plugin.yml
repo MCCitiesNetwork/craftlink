@@ -1,0 +1,9 @@
+name: CraftLink
+version: "${version}"
+main: com.minecraftcitiesnetwork.craftlink.paper.CraftLinkPlugin
+api-version: "26.3"
+description: Links Minecraft accounts to XenForo forum accounts.
+website: https://github.com/MCCitiesNetwork/craftlink
+
+# Every permission is declared here with a description and a default.
+permissions: {}

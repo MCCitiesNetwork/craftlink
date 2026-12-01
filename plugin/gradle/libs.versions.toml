@@ -1,0 +1,27 @@
+[versions]
+java = "25"
+minecraft = "26.3"
+paper-api = "26.3.build.244-stable"
+annotations = "24.1.0"
+configurate = "4.2.0"
+plugin-infrastructure = "1.0.0-SNAPSHOT"
+# The Gson version Paper 26.3 ships; core compiles against it but does not bundle it.
+gson = "2.14.0"
+junit = "5.14.3"
+checkstyle = "14.4.0"
+shadow = "9.4.1"
+run-paper = "3.1.0"
+
+[libraries]
+shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
+annotations = { module = "org.jetbrains:annotations", version.ref = "annotations" }
+configurate-yaml = { module = "org.spongepowered:configurate-yaml", version.ref = "configurate" }
+plugin-infrastructure = { module = "com.minecraftcitiesnetwork:plugin-infrastructure", version.ref = "plugin-infrastructure" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }

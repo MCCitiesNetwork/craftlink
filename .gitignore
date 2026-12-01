@@ -1,5 +1,5 @@
 .DS_Store
-plugin/.gradle/
+plugin/**/.gradle/
 plugin/**/build/
 plugin/run/
 .idea/

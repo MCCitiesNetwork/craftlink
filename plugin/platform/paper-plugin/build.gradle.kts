@@ -1,0 +1,50 @@
+plugins {
+    `java-library`
+    id("craftlink-conventions")
+    id("com.gradleup.shadow")
+    id("craftlink-shared-relocation")
+    alias(libs.plugins.run.paper)
+}
+
+// The distributable is craftlink-paper-<version>.jar.
+base {
+    archivesName = "craftlink-paper"
+}
+
+dependencies {
+    api(projects.api)
+    api(projects.core)
+    compileOnlyApi(libs.paper.api)
+    implementation(libs.configurate.yaml)
+    implementation(libs.plugin.infrastructure)
+    // The tests compile against Adventure and Bukkit types, so Paper is on the test classpath too.
+    testImplementation(libs.paper.api)
+}
+
+tasks {
+    build {
+        dependsOn(shadowJar)
+    }
+
+    jar {
+        archiveClassifier = "unshaded"
+    }
+
+    shadowJar {
+        archiveClassifier = ""
+        // Relocations live in craftlink-shared-relocation.
+        mergeServiceFiles()
+    }
+
+    processResources {
+        val projectVersion = version
+        inputs.property("version", projectVersion)
+        filesMatching("paper-plugin.yml") {
+            expand("version" to projectVersion)
+        }
+    }
+
+    runServer {
+        minecraftVersion(libs.versions.minecraft.get())
+    }
+}
