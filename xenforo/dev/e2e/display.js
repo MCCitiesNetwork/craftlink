@@ -1,16 +1,13 @@
 // The Minecraft name and head beside posts, on profiles and in hover cards, and the image source option.
-const { execFileSync } = require('child_process');
-const { sql, php, check, done, D, E, launch, openPage, login, pub, userId, phrase, errorLogCount, text, shots } = require('./lib');
-const NOTCH = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
+const { D, sql, check, done, launch, pub, userId, phrase, errorLogCount, text, openPage, login, shots, NOTCH, reset, dev, withOptions } = require('./lib');
 const NOTCH_HEX = NOTCH.replace(/-/g, '');
-const setOption = (name, value) => php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::setOption', name, value);
 
 (async () => {
-  execFileSync('zsh', [`${E}/reset.sh`], { env: { ...process.env, DF: D } });
+  reset();
   const errorsBefore = errorLogCount();
   const player = userId('cl_player'), other = userId('cl_other');
   sql(`INSERT INTO xf_mcn_craftlink_link VALUES (${player}, '${NOTCH}', 'Notch', UNIX_TIMESTAMP())`);
-  const threadId = php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::makeThread', 'cl_player', 'CraftLink display test');
+  const threadId = dev('makeThread', 'cl_player', 'CraftLink display test');
   const threadUrl = `${pub}threads/${threadId}/`;
   const browser = await launch();
   try {
@@ -47,27 +44,24 @@ const setOption = (name, value) => php('call.php', 'MinecraftCitiesNetwork\\craf
     check('a blank name shows "Minecraft account"', (await page.textContent('.message-userDetails')).includes(phrase('mcn_craftlink_minecraft_account')), true);
     sql(`UPDATE xf_mcn_craftlink_link SET minecraft_name='Notch' WHERE user_id=${player}`);
 
-    try {
-      setOption('mcnCraftlinkHeadSource', 'crafatar');
+    await withOptions({ mcnCraftlinkHeadSource: 'crafatar' }, async () => {
       await page.goto(threadUrl);
       check('Crafatar can be chosen', await heads('.message-userDetails'), [`https://crafatar.com/avatars/${NOTCH_HEX}?size=32&overlay`]);
-      setOption('mcnCraftlinkHeadSource', 'custom');
-      setOption('mcnCraftlinkHeadCustom', 'https://heads.example/{uuid_dashed}/{size}.png');
+    });
+    await withOptions({ mcnCraftlinkHeadSource: 'custom', mcnCraftlinkHeadCustom: 'https://heads.example/{uuid_dashed}/{size}.png' }, async () => {
       await page.goto(threadUrl);
       check('a custom pattern fills in the UUID and size', await heads('.message-userDetails'), [`https://heads.example/${NOTCH}/32.png`]);
-      setOption('mcnCraftlinkHeadCustom', '');
+    });
+    await withOptions({ mcnCraftlinkHeadSource: 'custom', mcnCraftlinkHeadCustom: '' }, async () => {
       await page.goto(threadUrl);
       check('an empty custom pattern falls back to mc-heads.net', await heads('.message-userDetails'), [`https://mc-heads.net/avatar/${NOTCH_HEX}/32`]);
-    } finally {
-      setOption('mcnCraftlinkHeadSource', 'mcheads');
-      setOption('mcnCraftlinkHeadCustom', '');
-    }
+    });
 
     check('no JavaScript errors', page.errors, []);
     check('no new server errors', errorLogCount(), errorsBefore);
   } finally {
     await browser.close();
-    php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::deleteThread', threadId);
+    dev('deleteThread', threadId);
     sql('DELETE FROM xf_mcn_craftlink_link');
   }
   done();

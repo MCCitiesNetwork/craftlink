@@ -6,9 +6,8 @@ use MinecraftCitiesNetwork\craftlink\Service\GroupSync;
 use XF\Job\AbstractJob;
 
 /**
- * Re-applies forum groups to every linked member from their stored report, after a mapping changed.
- * 'released' lists forum groups a mapping used before the change that no mapping uses now, so they
- * are taken away too.
+ * Re-applies forum groups to every linked member from their stored report, after the mappings changed.
+ * Works in batches: one query each for the users and their reports, and the mappings once.
  */
 class RecomputeGroups extends AbstractJob
 {
@@ -16,7 +15,6 @@ class RecomputeGroups extends AbstractJob
 
 	protected $defaultData = [
 		'last_user_id' => 0,
-		'released' => [],
 	];
 
 	public function run($maxRunTime)
@@ -35,15 +33,14 @@ class RecomputeGroups extends AbstractJob
 			{
 				return $this->complete();
 			}
-			foreach ($userIds AS $userId)
+
+			$users = $this->app->finder('XF:User')->where('user_id', $userIds)->fetch();
+			$rows = $sync->storedRows($userIds);
+			foreach ($users AS $userId => $user)
 			{
-				$this->data['last_user_id'] = (int) $userId;
-				$user = $this->app->em()->find('XF:User', $userId);
-				if ($user)
-				{
-					$sync->syncStored($user, $this->data['released']);
-				}
+				$sync->syncStored($user, $rows[$userId] ?? null);
 			}
+			$this->data['last_user_id'] = (int) end($userIds);
 		}
 		while (microtime(true) - $start < $maxRunTime);
 

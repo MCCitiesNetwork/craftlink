@@ -3,9 +3,11 @@
 namespace MinecraftCitiesNetwork\craftlink\Service;
 
 use MinecraftCitiesNetwork\craftlink\Entity\Link;
+use MinecraftCitiesNetwork\craftlink\Entity\LinkCode;
 use MinecraftCitiesNetwork\craftlink\Repository\JobRepository;
-
+use MinecraftCitiesNetwork\craftlink\Repository\LinkRepository;
 use XF\Entity\User;
+use XF\PrintableException;
 use XF\Service\AbstractService;
 
 /**
@@ -14,6 +16,28 @@ use XF\Service\AbstractService;
  */
 class Linker extends AbstractService
 {
+	/**
+	 * Uses a /link code: links the user to its Minecraft account and uses the code up, in one step.
+	 *
+	 * @throws PrintableException when the code can't be used by this user
+	 */
+	public function redeem(User $user, LinkCode $code): Link
+	{
+		$problem = $this->getLinkRepo()->codeProblem($code, $user->user_id);
+		if ($problem)
+		{
+			throw new PrintableException(\XF::phrase($problem));
+		}
+
+		$db = $this->db();
+		$db->beginTransaction();
+		$link = $this->link($user, $code->minecraft_uuid, $code->minecraft_name, $code->api_key_id);
+		$code->delete(true, false);
+		$db->commit();
+
+		return $link;
+	}
+
 	/**
 	 * @param int $originApiKeyId the game server that issued the code; 0 lets any server run the job
 	 */
@@ -31,30 +55,50 @@ class Linker extends AbstractService
 			'link_date' => \XF::$time,
 		]);
 		$link->save(true, false);
+		$user->hydrateRelation('CraftLink', $link);
 		$this->getJobRepo()->queue('linked', $uuid, $name, $this->payload($user), $originApiKeyId);
 
 		$db->commit();
 		return $link;
 	}
 
+	/** A member, or an admin for them, unlinks: frees the Minecraft account and removes their synced groups. */
 	public function unlink(User $user): void
 	{
-		/** @var Link|null $link */
-		$link = $this->em()->find('MinecraftCitiesNetwork\craftlink:Link', $user->user_id);
-		if (!$link)
+		if (!$user->CraftLink)
 		{
 			return;
 		}
 
 		$db = $this->db();
 		$db->beginTransaction();
-		$link->delete(true, false);
-		$this->getJobRepo()->queue('unlinked', $link->minecraft_uuid, $link->minecraft_name, $this->payload($user));
-		// Removes every mapped forum group the link gave them.
-		/** @var GroupSync $groupSync */
-		$groupSync = $this->service('MinecraftCitiesNetwork\\craftlink:GroupSync');
-		$groupSync->forget($user);
+		// Groups first: forget() reads which groups sync applied before release() deletes that record.
+		$this->getGroupSync()->forget($user);
+		$this->release($user);
 		$db->commit();
+	}
+
+	/**
+	 * Frees the user's Minecraft account and tells the game servers, without touching their groups.
+	 * Used directly when the user itself is deleted. Returns whether they were linked.
+	 */
+	public function release(User $user): bool
+	{
+		$link = $user->CraftLink;
+		if (!$link)
+		{
+			return false;
+		}
+
+		$db = $this->db();
+		$db->beginTransaction();
+		$link->delete(true, false);
+		$user->hydrateRelation('CraftLink', null);
+		$this->getJobRepo()->queue('unlinked', $link->minecraft_uuid, $link->minecraft_name, $this->payload($user));
+		$db->delete(GroupSync::REPORTED_TABLE, 'user_id = ?', $user->user_id);
+		$db->commit();
+
+		return true;
 	}
 
 	protected function payload(User $user): array
@@ -62,8 +106,18 @@ class Linker extends AbstractService
 		return ['forum_user_id' => $user->user_id, 'forum_username' => $user->username];
 	}
 
+	protected function getGroupSync(): GroupSync
+	{
+		return $this->service('MinecraftCitiesNetwork\craftlink:GroupSync');
+	}
+
 	protected function getJobRepo(): JobRepository
 	{
 		return $this->repository('MinecraftCitiesNetwork\craftlink:JobRepository');
+	}
+
+	protected function getLinkRepo(): LinkRepository
+	{
+		return $this->repository('MinecraftCitiesNetwork\craftlink:LinkRepository');
 	}
 }

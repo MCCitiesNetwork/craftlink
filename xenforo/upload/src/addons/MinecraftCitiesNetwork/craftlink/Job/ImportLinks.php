@@ -5,15 +5,20 @@ namespace MinecraftCitiesNetwork\craftlink\Job;
 use MinecraftCitiesNetwork\craftlink\Service\LinkImporter;
 use XF\Job\AbstractJob;
 
-/** Imports the mappings, then the links in batches of 500 users, then saves the report to the data registry. */
+/**
+ * Imports the mappings, then the links in batches of 500 users, then saves the report to the data
+ * registry. Only the first problems are listed in the report; the total is counted.
+ */
 class ImportLinks extends AbstractJob
 {
 	public const BATCH_SIZE = 500;
+	public const MAX_LISTED_PROBLEMS = 500;
 
 	protected $defaultData = [
 		'last_user_id' => 0,
 		'imported' => 0,
 		'already' => 0,
+		'problem_count' => 0,
 		'problems' => [],
 		'duplicates' => null,
 		'mappings' => null,
@@ -41,17 +46,24 @@ class ImportLinks extends AbstractJob
 
 		do
 		{
-			$result = $importer->importBatch(
-				$this->data['last_user_id'], self::BATCH_SIZE, $this->data['duplicates'], $this->data
-			);
-			$this->data['last_user_id'] = $result['last_user_id'];
+			$batch = $importer->importBatch($this->data['last_user_id'], self::BATCH_SIZE, $this->data['duplicates']);
+			$this->data['last_user_id'] = $batch['last_user_id'];
+			$this->data['imported'] += $batch['imported'];
+			$this->data['already'] += $batch['already'];
+			$this->data['problem_count'] += count($batch['problems']);
+			$room = self::MAX_LISTED_PROBLEMS - count($this->data['problems']);
+			if ($room > 0)
+			{
+				$this->data['problems'] = array_merge($this->data['problems'], array_slice($batch['problems'], 0, $room));
+			}
 
-			if ($result['done'])
+			if ($batch['done'])
 			{
 				\XF::registry()->set(LinkImporter::REPORT_KEY, [
 					'imported' => $this->data['imported'],
 					'already' => $this->data['already'],
 					'mappings' => $this->data['mappings'],
+					'problem_count' => $this->data['problem_count'],
 					'problems' => $this->data['problems'],
 					'date' => \XF::$time,
 				]);

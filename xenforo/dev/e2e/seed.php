@@ -5,19 +5,11 @@ require $dir . '/src/XF.php';
 XF::start($dir);
 XF::setupApp('XF\Cli\App');
 XF::setVisitor(XF::em()->find('XF:User', 1));
+require __DIR__ . '/Dev.php';
 
 foreach (['cl_player', 'cl_other'] as $name)
 {
-	if (!XF::em()->findOne('XF:User', ['username' => $name]))
-	{
-		$user = XF::repository('XF:User')->setupBaseUser();
-		$user->username = $name;
-		$user->email = $name . '@example.test';
-		$user->user_group_id = 2;
-		$user->user_state = 'valid';
-		$user->Auth->setPassword('devforum-local');
-		$user->save();
-	}
+	\MinecraftCitiesNetwork\craftlink\Dev::makeUser($name);
 }
 
 $keys = ['CraftLink test A' => ['craftlink:server'], 'CraftLink test B' => ['craftlink:server'], 'CraftLink test no scope' => []];

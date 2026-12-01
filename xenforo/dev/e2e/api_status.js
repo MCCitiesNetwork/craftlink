@@ -1,9 +1,8 @@
 // The server status endpoint: stores the latest report per API key.
-const { execFileSync } = require('child_process');
-const { sql, check, done, D, E, apiCall: call, keyOf, idOf } = require('./lib');
+const { sql, check, done, keyOf, idOf, reset, apiCall: call } = require('./lib');
 
 (async () => {
-  execFileSync('zsh', [`${E}/reset.sh`], { env: { ...process.env, DF: D } });
+  reset();
   const A = keyOf('CraftLink test A'), aId = idOf('CraftLink test A');
   const row = () => sql(`SELECT CONCAT(players_online, '/', players_max, ' ', version, ' ', report_date >= UNIX_TIMESTAMP() - 5) FROM xf_mcn_craftlink_server WHERE api_key_id=${aId}`);
   let r;

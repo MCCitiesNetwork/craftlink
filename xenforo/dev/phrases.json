@@ -26,7 +26,6 @@
   "mcn_craftlink_admin_link_explain": "Fill both to link this member, or clear both to unlink.",
   "mcn_craftlink_not_linked": "Not linked. Type /link in game to link your account.",
   "mcn_craftlink_linked_on": "Linked {date}",
-  "mcn_craftlink_unlink": "Unlink",
   "mcn_craftlink_unlink_question": "Unlink Minecraft account <b>{name}</b> from your forum account?",
   "admin_navigation.mcnCraftlinkImport": "Import from MineSync",
   "mcn_craftlink_import_title": "Import from MineSync",
@@ -74,9 +73,8 @@
   "mcn_craftlink_head_custom": "Custom address",
   "widget_def.mcn_craftlink_status": "CraftLink server status",
   "widget_def_desc.mcn_craftlink_status": "Each game server, whether it is online, and how many players are on it.",
-  "mcn_craftlink_servers": "Servers",
   "mcn_craftlink_players_count": "{online} / {max} players",
-  "mcn_craftlink_offline": "Offline",
   "mcn_craftlink_players_total": "{count} players online",
-  "mcn_craftlink_invalid_status": "Player counts must be whole numbers of 0 or more, and the version a short text."
+  "mcn_craftlink_invalid_status": "Player counts must be whole numbers of 0 or more, and the version a short text.",
+  "mcn_craftlink_import_more_problems": "…and {count} more"
 }

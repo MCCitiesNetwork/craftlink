@@ -9,7 +9,7 @@
 				<xf:inforow>{{ phrase('mcn_craftlink_import_explain') }}</xf:inforow>
 				<xf:if is="$report">
 					<xf:formrow label="{{ phrase('mcn_craftlink_import_last_run') }}">
-						{{ phrase('mcn_craftlink_import_counts', {'imported': $report.imported, 'already': $report.already, 'mappings': $report.mappings ?: 0}) }}
+						{{ phrase('mcn_craftlink_import_counts', {'imported': $report.imported, 'already': $report.already, 'mappings': $report.mappings}) }}
 					</xf:formrow>
 					<xf:if is="$report.problems">
 						<xf:formrow label="{{ phrase('mcn_craftlink_import_problems') }}">
@@ -17,6 +17,9 @@
 								<xf:foreach loop="$report.problems" value="$problem">
 									<li><a href="{{ link('users/edit', {'user_id': $problem.user_id}) }}">{$problem.username}</a>: {$problem.value} ({{ phrase_dynamic('mcn_craftlink_import_reason_' . $problem.reason) }})</li>
 								</xf:foreach>
+								<xf:if is="$report.problem_count > count($report.problems)">
+									<li>{{ phrase('mcn_craftlink_import_more_problems', {'count': $report.problem_count - count($report.problems)}) }}</li>
+								</xf:if>
 							</ul>
 						</xf:formrow>
 					</xf:if>

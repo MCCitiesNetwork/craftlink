@@ -7,17 +7,11 @@
 				{{ phrase('mcn_craftlink_link_guest_question', {'name': $code.minecraft_name}) }}
 			</xf:inforow>
 		</div>
-		<dl class="formRow formSubmitRow formSubmitRow--simple">
-			<dt></dt>
-			<dd>
-				<div class="formSubmitRow-main">
-					<div class="formSubmitRow-bar"></div>
-					<div class="formSubmitRow-controls">
-						<xf:button href="{{ link('login', null, {'_xfRedirect': link('canonical:craftlink/link', $code)}) }}">{{ phrase('log_in') }}</xf:button>
-						<xf:button href="{{ link('craftlink/link/register', $code) }}" class="button--primary">{{ phrase('mcn_craftlink_sign_up') }}</xf:button>
-					</div>
-				</div>
-			</dd>
-		</dl>
+		<xf:submitrow rowtype="simple">
+			<xf:html>
+				<xf:button href="{{ link('login', null, {'_xfRedirect': link('canonical:craftlink/link', $code)}) }}">{{ phrase('log_in') }}</xf:button>
+				<xf:button href="{{ link('craftlink/link/register', $code) }}" class="button--primary">{{ phrase('mcn_craftlink_sign_up') }}</xf:button>
+			</xf:html>
+		</xf:submitrow>
 	</div>
 </div>

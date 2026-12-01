@@ -4,13 +4,37 @@ namespace MinecraftCitiesNetwork\craftlink\Repository;
 
 use XF\Mvc\Entity\Repository;
 
-/** LuckPerms group or track -> forum group mappings. One row per forum group. */
+/**
+ * LuckPerms group or track -> forum group mappings, one row per forum group. The only writer of the
+ * mapping table: every change queues a recompute of linked members' forum groups.
+ */
 class MappingRepository extends Repository
 {
 	public const TABLE = 'xf_mcn_craftlink_mapping';
 	public const TYPES = ['group', 'track'];
+	public const MAX_NAME_LENGTH = 64;
 
-	/** Every mapping, as [type, name, user_group_ids], ordered by type then name. */
+	/** @var array|null The mappings to existing forum groups, loaded once per request; see index(). */
+	protected $index;
+
+	/** LuckPerms stores names in lower case; every name is compared that way. */
+	public static function normaliseName(string $name): string
+	{
+		return strtolower(trim($name));
+	}
+
+	/** @return string[] the names normalised, without blanks or repeats, sorted */
+	public static function normaliseNames(array $names): array
+	{
+		$names = array_filter(array_unique(array_map(function ($name)
+		{
+			return self::normaliseName((string) $name);
+		}, $names)), 'strlen');
+		sort($names);
+		return array_values($names);
+	}
+
+	/** Every mapping, as [type, name, user_group_ids], ordered by type then name. For the ACP list. */
 	public function all(): array
 	{
 		$mappings = [];
@@ -32,43 +56,104 @@ class MappingRepository extends Repository
 		));
 	}
 
-	/** @return int[] every forum group any mapping uses, whether or not it still exists */
-	public function usedGroupIds(): array
+	/**
+	 * Every forum group mappings use (the "managed" groups), and which ones each group or track maps to.
+	 * Mappings to deleted forum groups are left out. One query, cached until the mappings change.
+	 *
+	 * @return array{managed: int[], group: array<string, int[]>, track: array<string, int[]>}
+	 */
+	public function index(): array
 	{
-		return array_map('intval', $this->db()->fetchAllColumn('SELECT DISTINCT user_group_id FROM ' . self::TABLE));
+		if ($this->index === null)
+		{
+			$index = ['managed' => [], 'group' => [], 'track' => []];
+			$rows = $this->db()->fetchAll('
+				SELECT mapping.source_type, mapping.source_name, mapping.user_group_id
+				FROM ' . self::TABLE . ' AS mapping
+				INNER JOIN xf_user_group AS user_group ON (user_group.user_group_id = mapping.user_group_id)
+			');
+			foreach ($rows AS $row)
+			{
+				$userGroupId = (int) $row['user_group_id'];
+				$index['managed'][$userGroupId] = $userGroupId;
+				$index[$row['source_type']][$row['source_name']][] = $userGroupId;
+			}
+			$index['managed'] = array_values($index['managed']);
+			$this->index = $index;
+		}
+		return $this->index;
 	}
 
-	/** Replaces one source's forum groups. Returns the groups no mapping uses any more. */
-	public function replace(string $type, string $name, array $userGroupIds, ?array $original = null): array
+	/** @return int[] the forum groups these normalised groups and tracks map to */
+	public function targetGroupIds(array $groups, array $tracks): array
+	{
+		$index = $this->index();
+		$target = [];
+		foreach ($groups AS $group)
+		{
+			$target = array_merge($target, $index['group'][$group] ?? []);
+		}
+		foreach ($tracks AS $track)
+		{
+			$target = array_merge($target, $index['track'][$track] ?? []);
+		}
+		return array_values(array_unique($target));
+	}
+
+	/** Replaces one source's forum groups (and renames it, when $original differs). */
+	public function replace(string $type, string $name, array $userGroupIds, ?array $original = null): void
 	{
 		$db = $this->db();
-		$before = $this->usedGroupIds();
 		$db->beginTransaction();
 		if ($original)
 		{
 			$db->delete(self::TABLE, 'source_type = ? AND source_name = ?', [$original['type'], $original['name']]);
 		}
 		$db->delete(self::TABLE, 'source_type = ? AND source_name = ?', [$type, $name]);
-		foreach (array_unique(array_map('intval', $userGroupIds)) AS $userGroupId)
+		$db->insertBulk(self::TABLE, array_map(function ($userGroupId) use ($type, $name)
 		{
-			$db->insert(self::TABLE, ['source_type' => $type, 'source_name' => $name, 'user_group_id' => $userGroupId]);
-		}
+			return ['source_type' => $type, 'source_name' => $name, 'user_group_id' => $userGroupId];
+		}, array_values(array_unique(array_map('intval', $userGroupIds)))));
 		$db->commit();
 
-		return array_values(array_diff($before, $this->usedGroupIds()));
+		$this->changed();
 	}
 
-	/** Deletes one source's mapping. Returns the groups no mapping uses any more. */
-	public function remove(string $type, string $name): array
+	public function remove(string $type, string $name): void
 	{
-		$before = $this->usedGroupIds();
 		$this->db()->delete(self::TABLE, 'source_type = ? AND source_name = ?', [$type, $name]);
-		return array_values(array_diff($before, $this->usedGroupIds()));
+		$this->changed();
 	}
 
-	/** Re-applies forum groups to every linked member in the background. */
-	public function recomputeAll(array $released = []): void
+	/**
+	 * Adds mappings that don't exist yet, skipping blank or over-long names.
+	 *
+	 * @param array $rows each [type, name, user_group_id]
+	 * @return int how many were added
+	 */
+	public function addMany(array $rows): int
 	{
-		\XF::app()->jobManager()->enqueue('MinecraftCitiesNetwork\craftlink:RecomputeGroups', ['released' => $released], false);
+		$values = [];
+		foreach ($rows AS [$type, $name, $userGroupId])
+		{
+			$name = self::normaliseName($name);
+			if (in_array($type, self::TYPES, true) && $name !== '' && strlen($name) <= self::MAX_NAME_LENGTH)
+			{
+				$values[] = ['source_type' => $type, 'source_name' => $name, 'user_group_id' => (int) $userGroupId];
+			}
+		}
+		$added = $values ? $this->db()->insertBulk(self::TABLE, $values, false, false, 'IGNORE') : 0;
+		if ($added)
+		{
+			$this->changed();
+		}
+		return $added;
+	}
+
+	/** Mappings changed: forget the cached index and re-apply every linked member's forum groups. */
+	protected function changed(): void
+	{
+		$this->index = null;
+		\XF::app()->jobManager()->enqueueUnique('mcnCraftlinkRecompute', 'MinecraftCitiesNetwork\craftlink:RecomputeGroups', [], false);
 	}
 }

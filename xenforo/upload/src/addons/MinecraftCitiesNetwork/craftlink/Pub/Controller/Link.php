@@ -3,7 +3,7 @@
 namespace MinecraftCitiesNetwork\craftlink\Pub\Controller;
 
 use MinecraftCitiesNetwork\craftlink\Entity\LinkCode;
-use MinecraftCitiesNetwork\craftlink\Helper\LinkCodeCheck;
+use MinecraftCitiesNetwork\craftlink\Repository\LinkRepository;
 use MinecraftCitiesNetwork\craftlink\Service\Linker;
 use XF\Mvc\ParameterBag;
 use XF\Pub\Controller\AbstractController;
@@ -33,16 +33,9 @@ class Link extends AbstractController
 	{
 		$code = $this->assertUsableCode($params->code);
 
-		if (!\XF::visitor()->user_id)
-		{
-			return $this->view('MinecraftCitiesNetwork\craftlink:Link\Guest', 'mcn_craftlink_link_guest', [
-				'code' => $code,
-			]);
-		}
-
-		return $this->view('MinecraftCitiesNetwork\craftlink:Link\Confirm', 'mcn_craftlink_link_confirm', [
-			'code' => $code,
-		]);
+		return $this->view('MinecraftCitiesNetwork\craftlink:Link', \XF::visitor()->user_id
+			? 'mcn_craftlink_link_confirm'
+			: 'mcn_craftlink_link_guest', ['code' => $code]);
 	}
 
 	/** Sign up: keeps the code in the session and opens the registration form, which links on success. */
@@ -62,29 +55,30 @@ class Link extends AbstractController
 	public function actionConfirm(ParameterBag $params)
 	{
 		$this->assertPostOnly();
-		// The same checks again: someone may have linked this Minecraft account since the page loaded.
-		$code = $this->assertUsableCode($params->code);
 
-		$db = $this->app()->db();
-		$db->beginTransaction();
 		/** @var Linker $linker */
 		$linker = $this->service('MinecraftCitiesNetwork\craftlink:Linker');
-		$linker->link(\XF::visitor(), $code->minecraft_uuid, $code->minecraft_name, $code->api_key_id);
-		$code->delete(true, false);
-		$db->commit();
+		// Checks the code again: someone may have linked this Minecraft account since the page loaded.
+		$linker->redeem(\XF::visitor(), $this->assertUsableCode($params->code));
 
 		return $this->message(\XF::phrase('mcn_craftlink_linked_message'));
 	}
 
 	protected function assertUsableCode($codeValue): LinkCode
 	{
-		$code = LinkCodeCheck::find((string) $codeValue);
-		$problem = LinkCodeCheck::problem($code, \XF::visitor()->user_id);
+		$links = $this->getLinkRepo();
+		$code = $links->findCode((string) $codeValue);
+		$problem = $links->codeProblem($code, \XF::visitor()->user_id);
 		if ($problem)
 		{
 			throw $this->exception($this->error(\XF::phrase($problem)));
 		}
 
 		return $code;
+	}
+
+	protected function getLinkRepo(): LinkRepository
+	{
+		return $this->repository('MinecraftCitiesNetwork\craftlink:LinkRepository');
 	}
 }

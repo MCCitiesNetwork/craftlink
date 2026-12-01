@@ -1,31 +1,25 @@
 // The ACP group sync page: adding, editing and deleting mappings re-applies forum groups, and
 // "Resync all linked players" queues a resync job per link.
 const { execFileSync } = require('child_process');
-const { sql, php, check, done, D, E, launch, openPage, acpLogin, acp, userId, phrase, errorLogCount, text } = require('./lib');
-const NOTCH = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
-const JEB = '853c80ef-3c37-49fd-aa49-938b674adae6';
-const group = title => Number(php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::makeGroup', title));
-const secondary = name => sql(`SELECT secondary_group_ids FROM xf_user WHERE username='${name}'`).split(',').filter(Boolean).map(Number).sort((a, b) => a - b);
+const { D, sql, check, done, launch, acp, userId, phrase, errorLogCount, text, openPage, acpLogin, NOTCH, JEB, reset, group, secondary, submitForm } = require('./lib');
 const runJobs = () => execFileSync('php', ['cmd.php', 'xf:run-jobs'], { cwd: `${D}/www` });
 
 (async () => {
-  execFileSync('zsh', [`${E}/reset.sh`], { env: { ...process.env, DF: D } });
+  reset();
   const errorsBefore = errorLogCount();
   const vip = group('CL VIP'), donor = group('CL Donor');
   const player = userId('cl_player'), other = userId('cl_other');
   sql('DELETE FROM xf_mcn_craftlink_mapping; DELETE FROM xf_mcn_craftlink_reported');
   sql(`UPDATE xf_user SET secondary_group_ids='' WHERE user_id IN (${player}, ${other})`);
   sql(`INSERT INTO xf_mcn_craftlink_link VALUES (${player}, '${NOTCH}', 'Notch', UNIX_TIMESTAMP()), (${other}, '${JEB}', 'jeb_', UNIX_TIMESTAMP())`);
-  sql(`INSERT INTO xf_mcn_craftlink_reported VALUES (${player}, '["vip"]', '[]', UNIX_TIMESTAMP())`);
+  sql(`INSERT INTO xf_mcn_craftlink_reported (user_id, minecraft_groups, minecraft_tracks, applied_group_ids, report_date) VALUES (${player}, '["vip"]', '[]', '[]', UNIX_TIMESTAMP())`);
 
   const browser = await launch();
   try {
     const page = await openPage(browser);
     await acpLogin(page);
     const save = async () => {
-      await page.click('.formSubmitRow button[type=submit]');
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(500);
+      await submitForm(page, 'form[action*="craftlink-groups/save"]');
       runJobs();
     };
     const confirm = async url => {

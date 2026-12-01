@@ -1,15 +1,12 @@
 // Checks the handshake and link-code endpoints against the real XenForo API.
-const { execFileSync } = require('child_process');
-const { sql, php, check, done, D, E, apiCall: call, keyOf, idOf } = require('./lib');
-const NOTCH = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
-const setOption = (name, value) => php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::setOption', name, value);
+const { sql, php, check, done, keyOf, idOf, NOTCH, reset, withOptions, apiCall: call } = require('./lib');
 const setGuestView = value => {
   sql(`UPDATE xf_permission_entry SET permission_value='${value}' WHERE user_group_id=1 AND user_id=0 AND permission_group_id='general' AND permission_id='view'`);
   php('rebuild.php');
 };
 
 (async () => {
-  execFileSync('zsh', [`${E}/reset.sh`], { env: { ...process.env, DF: D } });
+  reset();
   const A = keyOf('CraftLink test A');
   let r;
 
@@ -29,13 +26,10 @@ const setGuestView = value => {
   } finally {
     setGuestView('allow');
   }
-  setOption('boardActive', '0');
-  try {
+  await withOptions({ boardActive: '0' }, async () => {
     r = await call('GET', 'handshake', A);
     check('a closed board still answers the game server', r.status, 200);
-  } finally {
-    setOption('boardActive', '1');
-  }
+  });
 
   const before = Math.floor(Date.now() / 1000);
   r = await call('POST', 'link-codes', A, { uuid: NOTCH, name: 'Notch' });

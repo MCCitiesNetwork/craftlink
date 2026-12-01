@@ -17,6 +17,12 @@ use XF\Mvc\Entity\Structure;
  */
 class Link extends Entity
 {
+	/** The Minecraft name, or "Minecraft account" while it isn't known yet (an imported link before its first report). */
+	public function getDisplayName()
+	{
+		return $this->minecraft_name !== '' ? $this->minecraft_name : \XF::phrase('mcn_craftlink_minecraft_account');
+	}
+
 	/** The head image address for templates, at the displayed size in pixels. */
 	public function getHeadUrl(int $size = 16): string
 	{

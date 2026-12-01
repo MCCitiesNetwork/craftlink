@@ -1,13 +1,10 @@
 // The ACP user editor's Minecraft account section: link, unlink, and validation.
-const { execFileSync } = require('child_process');
-const { sql, check, done, D, E, launch, openPage, acpLogin, acp, userId, phrase, errorLogCount, text } = require('./lib');
-const NOTCH = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
-const JEB = '853c80ef-3c37-49fd-aa49-938b674adae6';
+const { D, sql, check, done, launch, acp, userId, phrase, errorLogCount, text, openPage, acpLogin, NOTCH, JEB, reset, submitForm } = require('./lib');
 const jobs = () => sql('SELECT GROUP_CONCAT(CONCAT(job_type, \',\', target_api_key_id) ORDER BY job_id SEPARATOR \' | \') FROM xf_mcn_craftlink_job');
 const linkOf = id => sql(`SELECT CONCAT(minecraft_uuid, ',', minecraft_name) FROM xf_mcn_craftlink_link WHERE user_id=${id}`);
 
 (async () => {
-  execFileSync('zsh', [`${E}/reset.sh`], { env: { ...process.env, DF: D } });
+  reset();
   const errorsBefore = errorLogCount();
   const other = userId('cl_other');
   const browser = await launch();
@@ -19,9 +16,7 @@ const linkOf = id => sql(`SELECT CONCAT(minecraft_uuid, ',', minecraft_name) FRO
       await edit();
       await page.fill('input[name=mcn_craftlink_uuid]', uuid);
       await page.fill('input[name=mcn_craftlink_name]', name);
-      await page.click('.formSubmitRow button[type=submit]');
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(500);
+      await submitForm(page, 'form:has(input[name=mcn_craftlink_uuid])');
     };
 
     await edit();

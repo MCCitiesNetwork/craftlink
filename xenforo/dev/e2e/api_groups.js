@@ -1,14 +1,10 @@
 // The group report endpoint and the rules for applying mapped forum groups.
-const { execFileSync } = require('child_process');
-const { sql, php, check, done, D, E, apiCall: call, keyOf, userId } = require('./lib');
-const NOTCH = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
-const group = title => Number(php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::makeGroup', title));
-const secondary = name => sql(`SELECT secondary_group_ids FROM xf_user WHERE username='${name}'`).split(',').filter(Boolean).map(Number).sort((a, b) => a - b);
+const { sql, check, done, keyOf, userId, NOTCH, reset, dev, group, secondary, apiCall: call } = require('./lib');
 const sorted = ids => [...ids].sort((a, b) => a - b);
 const map = (type, source, groupId) => sql(`INSERT INTO xf_mcn_craftlink_mapping VALUES ('${type}', '${source}', ${groupId})`);
 
 (async () => {
-  execFileSync('zsh', [`${E}/reset.sh`], { env: { ...process.env, DF: D } });
+  reset();
   const A = keyOf('CraftLink test A');
   const vip = group('CL VIP'), donor = group('CL Donor'), staff = group('CL Staff'), unmapped = group('CL Unmapped');
   const player = userId('cl_player');
@@ -49,7 +45,7 @@ const map = (type, source, groupId) => sql(`INSERT INTO xf_mcn_craftlink_mapping
   r = await call('POST', 'players/groups', A, { uuid: NOTCH, name: 'bad name', groups: [], tracks: [] });
   check('an invalid name is refused', [r.status, r.code], [400, 'craftlink_invalid_name']);
 
-  php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::unlink', 'cl_player');
+  dev('unlink', 'cl_player');
   check('unlinking removes every mapped group and keeps the rest', secondary('cl_player'), [unmapped]);
   check('unlinking forgets the reported groups', sql(`SELECT COUNT(*) FROM xf_mcn_craftlink_reported WHERE user_id=${player}`), '0');
 

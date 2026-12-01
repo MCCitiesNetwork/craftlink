@@ -3,6 +3,7 @@
 namespace MinecraftCitiesNetwork\craftlink\XF\Admin\Controller;
 
 use MinecraftCitiesNetwork\craftlink\Helper\MinecraftId;
+use MinecraftCitiesNetwork\craftlink\Repository\LinkRepository;
 use MinecraftCitiesNetwork\craftlink\Service\Linker;
 use XF\Mvc\FormAction;
 
@@ -23,55 +24,52 @@ class UserController extends XFCP_UserController
 
 		$rawUuid = trim($this->filter('mcn_craftlink_uuid', 'str'));
 		$rawName = trim($this->filter('mcn_craftlink_name', 'str'));
-		$uuid = $rawUuid === '' ? '' : MinecraftId::uuid($rawUuid);
-		$name = $rawName === '' ? '' : MinecraftId::name($rawName);
+		$unlink = $rawUuid === '' && $rawName === '';
+		$uuid = MinecraftId::uuid($rawUuid);
+		$name = MinecraftId::name($rawName);
 
-		$form->validate(function (FormAction $form) use ($user, $rawUuid, $rawName, $uuid, $name)
+		$form->validate(function (FormAction $form) use ($user, $unlink, $uuid, $name)
 		{
-			if ($rawUuid === '' && $rawName === '')
+			if ($unlink)
 			{
 				return;
 			}
-			if ($uuid === null || $uuid === '')
+			if ($uuid === null)
 			{
 				$form->logError(\XF::phrase('mcn_craftlink_invalid_uuid'), 'mcn_craftlink_uuid');
 				return;
 			}
-			if ($name === null || $name === '')
+			if ($name === null)
 			{
 				$form->logError(\XF::phrase('mcn_craftlink_invalid_name'), 'mcn_craftlink_name');
 				return;
 			}
-			$other = $this->em()->findOne('MinecraftCitiesNetwork\craftlink:Link', ['minecraft_uuid' => $uuid]);
+			/** @var LinkRepository $links */
+			$links = $this->repository('MinecraftCitiesNetwork\craftlink:LinkRepository');
+			$other = $links->findByUuid($uuid);
 			if ($other && $other->user_id !== $user->user_id)
 			{
 				$form->logError(\XF::phrase('mcn_craftlink_already_linked_other'), 'mcn_craftlink_uuid');
 			}
 		});
 
-		$form->complete(function () use ($user, $uuid, $name)
+		$form->complete(function () use ($user, $unlink, $uuid, $name)
 		{
-			$current = $this->em()->find('MinecraftCitiesNetwork\craftlink:Link', $user->user_id);
+			$current = $user->CraftLink;
+			if ($current && !$unlink && $current->minecraft_uuid === $uuid && $current->minecraft_name === $name)
+			{
+				return;
+			}
 			/** @var Linker $linker */
 			$linker = $this->service('MinecraftCitiesNetwork\craftlink:Linker');
-
-			if ($uuid === '')
-			{
-				if ($current)
-				{
-					$linker->unlink($user);
-				}
-				return;
-			}
-			if ($current && $current->minecraft_uuid === $uuid && $current->minecraft_name === $name)
-			{
-				return;
-			}
 			if ($current)
 			{
 				$linker->unlink($user);
 			}
-			$linker->link($user, $uuid, $name, 0);
+			if (!$unlink)
+			{
+				$linker->link($user, $uuid, $name, 0);
+			}
 		});
 
 		return $form;

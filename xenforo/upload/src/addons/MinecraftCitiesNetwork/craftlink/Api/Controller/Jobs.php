@@ -3,29 +3,14 @@
 namespace MinecraftCitiesNetwork\craftlink\Api\Controller;
 
 use MinecraftCitiesNetwork\craftlink\Repository\JobRepository;
-use XF\Api\Controller\AbstractController;
 use XF\Mvc\ParameterBag;
 
 /** api/craftlink/jobs/claim, jobs/{id}/complete and jobs/{id}/fail. See contract/v1. */
-class Jobs extends AbstractController
+class Jobs extends AbstractServerController
 {
 	public const LEASE_SECONDS = 60;
 	public const DEFAULT_LIMIT = 20;
 	public const MAX_LIMIT = 50;
-
-	protected function preDispatchController($action, ParameterBag $params)
-	{
-		$this->assertApiScope('craftlink:server');
-	}
-
-	// See CraftLink::assertViewingPermissions: game servers must get through on private or closed boards.
-	public function assertViewingPermissions($action)
-	{
-	}
-
-	public function assertBoardActive($action)
-	{
-	}
 
 	public function actionPostClaim()
 	{

@@ -68,6 +68,8 @@ class Setup extends AbstractSetup
 			$table->addColumn('user_id', 'int');
 			$table->addColumn('minecraft_groups', 'blob');
 			$table->addColumn('minecraft_tracks', 'blob');
+			// The forum groups sync applied from this report, so it can take them away again later.
+			$table->addColumn('applied_group_ids', 'blob');
 			$table->addColumn('report_date', 'int');
 			$table->addPrimaryKey('user_id');
 		});

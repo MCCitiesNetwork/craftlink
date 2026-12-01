@@ -24,9 +24,7 @@
 .mcnCraftlinkPlayer-name
 {
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	.m-overflowEllipsis();
 }
 
 @media (max-width: @xf-messageSingleColumnWidth)
@@ -63,9 +61,7 @@
 {
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	.m-overflowEllipsis();
 }
 
 .mcnCraftlinkServer-players

@@ -1,11 +1,10 @@
 // Checks the job queue endpoints: claiming, leases, completing, failing, and cleanup.
-const { execFileSync } = require('child_process');
-const { sql, php, check, done, D, E, apiCall: call, keyOf, idOf } = require('./lib');
+const { sql, php, check, done, keyOf, idOf, reset, apiCall: call } = require('./lib');
 const job = (type, target = 0, created = 'UNIX_TIMESTAMP()') => sql(`INSERT INTO xf_mcn_craftlink_job (job_type, minecraft_uuid, minecraft_name, payload, target_api_key_id, create_date) VALUES ('${type}', UUID(), 'p', '{"forum_user_id":1,"forum_username":"admin"}', ${target}, ${created}); SELECT LAST_INSERT_ID();`);
 const ids = r => (r.json && r.json.jobs ? r.json.jobs.map(j => j.id) : [r.status, r.text.slice(0, 200)]).sort((a, b) => a - b);
 
 (async () => {
-  execFileSync('zsh', [`${E}/reset.sh`], { env: { ...process.env, DF: D } });
+  reset();
   const A = keyOf('CraftLink test A'), B = keyOf('CraftLink test B');
   const aId = idOf('CraftLink test A'), bId = idOf('CraftLink test B');
   const any = +job('linked'), forB = +job('linked', bId), forA = +job('unlinked', aId);

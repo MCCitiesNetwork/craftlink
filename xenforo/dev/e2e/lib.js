@@ -74,6 +74,52 @@ const shots = async (page, name, url, username) => {
   await shot('dark');
   sql(`UPDATE xf_user SET style_variation='' WHERE username='${username}'`);
 };
+const NOTCH = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
+const JEB = '853c80ef-3c37-49fd-aa49-938b674adae6';
+// Clears and reseeds this add-on's test data.
+const reset = () => execFileSync('zsh', [`${E}/reset.sh`], { env: { ...process.env, DF: D } });
+// Calls a test helper in Dev.php: dev('makeUser', 'cl_temp').
+const dev = (method, ...args) => php('call.php', `MinecraftCitiesNetwork\\craftlink\\Dev::${method}`, ...args);
+const setOption = (name, value) => dev('setOption', name, value);
+// Sets options for the length of fn, then puts back the values they had before.
+const withOptions = async (options, fn) => {
+  const before = {};
+  for (const [name, value] of Object.entries(options)) {
+    before[name] = sql(`SELECT option_value FROM xf_option WHERE option_id='${name}'`);
+    setOption(name, value);
+  }
+  try {
+    return await fn();
+  } finally {
+    for (const [name, value] of Object.entries(before)) setOption(name, value);
+  }
+};
+const group = title => Number(dev('makeGroup', title));
+const secondary = name => sql(`SELECT secondary_group_ids FROM xf_user WHERE username='${name}'`).split(',').filter(Boolean).map(Number).sort((a, b) => a - b);
+const linkPlayer = (userIdValue, uuid, name) => sql(`INSERT INTO xf_mcn_craftlink_link (user_id, minecraft_uuid, minecraft_name, link_date) VALUES (${userIdValue}, '${uuid}', '${name}', UNIX_TIMESTAMP())`);
+// A fresh /link code made by test server A, replacing any code for the same player.
+const newCode = (uuid, name, expires = 'UNIX_TIMESTAMP()+600') => {
+  const code = require('crypto').randomBytes(16).toString('hex');
+  sql(`DELETE FROM xf_mcn_craftlink_link_code WHERE minecraft_uuid='${uuid}'`);
+  sql(`INSERT INTO xf_mcn_craftlink_link_code VALUES ('${code}', '${uuid}', '${name}', ${idOf('CraftLink test A')}, ${expires})`);
+  return code;
+};
+const linkUrl = code => `${pub}craftlink/link/${code}/`;
+const shows = async (page, title) => (await text(page)).includes(phrase(title));
+// Submits a form that XenForo sends in the background, and waits for its reply to be acted on:
+// a navigation on success, or the error overlay.
+const submitForm = async (page, formSelector) => {
+  await Promise.all([
+    page.waitForResponse(r => r.request().method() === 'POST' && r.request().postData() !== null),
+    page.click(`${formSelector} button[type=submit]`),
+  ]);
+  await Promise.race([
+    page.waitForNavigation({ timeout: 10000 }),
+    page.waitForSelector('.overlay-container.is-active', { timeout: 10000 }),
+  ]).catch(() => {});
+  await page.waitForLoadState('networkidle');
+};
 const done = () => { console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0); };
 module.exports = { D, E, sql, php, check, done, apiCall, keyOf, idOf, launch, pub, acp, userId, phrase,
-  errorLogCount, text, openPage, login, acpLogin, shots };
+  errorLogCount, text, openPage, login, acpLogin, shots, NOTCH, JEB, reset, dev, setOption, withOptions, group,
+  secondary, linkPlayer, newCode, linkUrl, shows, submitForm };

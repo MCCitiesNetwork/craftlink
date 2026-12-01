@@ -1,7 +1,6 @@
 // The import from the old add-on, against a fixture of its two xf_user columns. Installing the old
 // add-on itself would need its third-party vendor folder and touch a forum other add-ons share.
-const { execFileSync } = require('child_process');
-const { sql, php, check, done, D, E, launch, openPage, acpLogin, acp, userId, phrase, errorLogCount, text } = require('./lib');
+const { D, sql, check, done, launch, acp, userId, phrase, errorLogCount, text, openPage, acpLogin, reset, dev } = require('./lib');
 const U = { ok: 'aaaaaaaa-0000-4000-8000-000000000001', flat: 'AAAAAAAA000040008000000000000002',
   dup: 'aaaaaaaa-0000-4000-8000-000000000003', taken: 'aaaaaaaa-0000-4000-8000-000000000004',
   noname: 'aaaaaaaa-0000-4000-8000-000000000005' };
@@ -31,10 +30,10 @@ const addMappingFixture = (vipGroup, staffGroup) => {
 const mappings = () => sql("SELECT GROUP_CONCAT(CONCAT(source_type, ':', source_name, ':', user_group_id) ORDER BY source_type, source_name) FROM xf_mcn_craftlink_mapping");
 const oldData = () => sql("SELECT GROUP_CONCAT(CONCAT(user_id, ':', ncms_uuid, ':', ncms_username) ORDER BY user_id) FROM xf_user WHERE ncms_uuid <> ''");
 const links = () => sql("SELECT GROUP_CONCAT(CONCAT(u.username, ':', l.minecraft_uuid, ':', l.minecraft_name) ORDER BY u.username) FROM xf_mcn_craftlink_link l JOIN xf_user u USING (user_id) WHERE u.username LIKE 'cl\\_imp\\_%'");
-const report = () => JSON.parse(php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::importReport') || 'null') || {};
+const report = () => JSON.parse(dev('importReport') || 'null') || {};
 
 (async () => {
-  execFileSync('zsh', [`${E}/reset.sh`], { env: { ...process.env, DF: D } });
+  reset();
   dropFixture();
   sql("DELETE FROM xf_data_registry WHERE data_key='mcnCraftlinkImport'");
   const errorsBefore = errorLogCount();
@@ -47,11 +46,11 @@ const report = () => JSON.parse(php('call.php', 'MinecraftCitiesNetwork\\craftli
     check('with no old data the page says so', (await text(page)).includes(phrase('mcn_craftlink_import_nothing')), true);
 
     addFixture();
-    const vipGroup = Number(php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::makeGroup', 'CL VIP'));
-    const staffGroup = Number(php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::makeGroup', 'CL Staff'));
+    const vipGroup = Number(dev('makeGroup', 'CL VIP'));
+    const staffGroup = Number(dev('makeGroup', 'CL Staff'));
     sql('DELETE FROM xf_mcn_craftlink_mapping');
     addMappingFixture(vipGroup, staffGroup);
-    for (const [name] of PEOPLE) php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::makeUser', name);
+    for (const [name] of PEOPLE) dev('makeUser', name);
     for (const [name, uuid, mcName] of PEOPLE) sql(`UPDATE xf_user SET ncms_uuid='${uuid}', ncms_username='${mcName}' WHERE username='${name}'`);
     sql(`INSERT INTO xf_mcn_craftlink_link VALUES (${userId('cl_player')}, '${U.taken}', 'Echo', UNIX_TIMESTAMP())`);
     const before = oldData();
@@ -94,7 +93,7 @@ const report = () => JSON.parse(php('call.php', 'MinecraftCitiesNetwork\\craftli
     dropFixture();
     sql("DELETE FROM xf_mcn_craftlink_link WHERE user_id IN (SELECT user_id FROM xf_user WHERE username LIKE 'cl\\_imp\\_%')");
     sql('DELETE FROM xf_mcn_craftlink_mapping');
-    for (const [name] of PEOPLE) php('call.php', 'MinecraftCitiesNetwork\\craftlink\\Dev::deleteUser', name);
+    for (const [name] of PEOPLE) dev('deleteUser', name);
   }
   done();
 })().catch(e => { console.error(e); process.exit(2); });

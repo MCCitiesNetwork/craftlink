@@ -30,7 +30,7 @@ A linked member's Minecraft name and head show beside their posts, on their prof
 | Custom | The pattern in **Custom head image address** (`mcnCraftlinkHeadCustom`). It may use `{uuid}` (no hyphens), `{uuid_dashed}` and `{size}`. If it's left empty, mc-heads.net is used. |
 
   Images are requested at twice the displayed size, for sharp high-density screens. They're drawn with pixelated scaling, so heads stay crisp.
-- **Loading:** `XF\Entity\User` loads its `CraftLink` relation in the same query (`defaultWith`), so a thread page doesn't run one extra query per poster.
+- **Loading:** posts and conversation messages load each poster's `CraftLink` relation with the page's `full` alias (`User.CraftLink`), so a thread doesn't run one query per poster. A profile or hover card loads one user's link on demand.
 
 ## Files (add-on)
 

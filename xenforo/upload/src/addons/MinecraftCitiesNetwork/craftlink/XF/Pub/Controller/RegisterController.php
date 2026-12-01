@@ -3,12 +3,13 @@
 namespace MinecraftCitiesNetwork\craftlink\XF\Pub\Controller;
 
 use MinecraftCitiesNetwork\craftlink\Entity\LinkCode;
-use MinecraftCitiesNetwork\craftlink\Helper\LinkCodeCheck;
 use MinecraftCitiesNetwork\craftlink\Pub\Controller\Link;
+use MinecraftCitiesNetwork\craftlink\Repository\LinkRepository;
 use MinecraftCitiesNetwork\craftlink\Service\Linker;
 use XF\ConnectedAccount\ProviderData\AbstractProviderData;
 use XF\Entity\User;
 use XF\Mvc\Reply\View;
+use XF\PrintableException;
 
 /**
  * Links a new account to the Minecraft account whose /link code the visitor opened, and, when the
@@ -19,7 +20,8 @@ class RegisterController extends XFCP_RegisterController
 {
 	public function actionIndex()
 	{
-		if (!\XF::visitor()->user_id && !$this->pendingCode() && $this->options()->mcnCraftlinkRequireLink)
+		$code = $this->pendingCode();
+		if (!\XF::visitor()->user_id && !$code && $this->options()->mcnCraftlinkRequireLink)
 		{
 			return $this->message(\XF::phrase('mcn_craftlink_register_needs_link'));
 		}
@@ -27,7 +29,7 @@ class RegisterController extends XFCP_RegisterController
 		$reply = parent::actionIndex();
 		if ($reply instanceof View)
 		{
-			$reply->setParam('mcnCraftlinkCode', $this->pendingCode());
+			$reply->setParam('mcnCraftlinkCode', $code);
 		}
 		return $reply;
 	}
@@ -51,15 +53,19 @@ class RegisterController extends XFCP_RegisterController
 
 		parent::finalizeRegistration($user);
 
-		if ($code && !LinkCodeCheck::problem($code, $user->user_id))
+		if ($code)
 		{
-			$db = $this->app()->db();
-			$db->beginTransaction();
 			/** @var Linker $linker */
 			$linker = $this->service('MinecraftCitiesNetwork\craftlink:Linker');
-			$linker->link($user, $code->minecraft_uuid, $code->minecraft_name, $code->api_key_id);
-			$code->delete(true, false);
-			$db->commit();
+			try
+			{
+				$linker->redeem($user, $code);
+			}
+			catch (PrintableException $e)
+			{
+				// The account exists now; a code that went bad in this instant leaves it unlinked.
+				// The member can type /link again.
+			}
 		}
 	}
 
@@ -67,25 +73,32 @@ class RegisterController extends XFCP_RegisterController
 	protected function assertCraftlinkCode(): void
 	{
 		$value = (string) $this->session()->get(Link::SESSION_KEY);
-		if ($value !== '')
+		if ($value === '')
 		{
-			$problem = LinkCodeCheck::problem(LinkCodeCheck::find($value), 0);
-			if ($problem)
+			if ($this->options()->mcnCraftlinkRequireLink)
 			{
-				$this->session()->remove(Link::SESSION_KEY);
-				throw $this->exception($this->error(\XF::phrase($problem)));
+				throw $this->exception($this->error(\XF::phrase('mcn_craftlink_register_needs_link')));
 			}
+			return;
 		}
-		else if ($this->options()->mcnCraftlinkRequireLink)
+
+		$links = $this->getLinkRepo();
+		$problem = $links->codeProblem($links->findCode($value), 0);
+		if ($problem)
 		{
-			throw $this->exception($this->error(\XF::phrase('mcn_craftlink_register_needs_link')));
+			$this->session()->remove(Link::SESSION_KEY);
+			throw $this->exception($this->error(\XF::phrase($problem)));
 		}
 	}
 
 	/** The code in the session, if it can still be used. */
 	protected function pendingCode(): ?LinkCode
 	{
-		$code = LinkCodeCheck::find((string) $this->session()->get(Link::SESSION_KEY));
-		return LinkCodeCheck::problem($code, 0) ? null : $code;
+		return $this->getLinkRepo()->usableCodeForGuest((string) $this->session()->get(Link::SESSION_KEY));
+	}
+
+	protected function getLinkRepo(): LinkRepository
+	{
+		return $this->repository('MinecraftCitiesNetwork\craftlink:LinkRepository');
 	}
 }

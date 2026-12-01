@@ -15,8 +15,6 @@ class User extends XFCP_User
 	{
 		$structure = parent::getStructure($structure);
 
-		// Loaded with the user, so a page of posts doesn't run one query per poster.
-		$structure->defaultWith[] = 'CraftLink';
 		$structure->relations['CraftLink'] = [
 			'entity' => 'MinecraftCitiesNetwork\craftlink:Link',
 			'type' => self::TO_ONE,
@@ -31,10 +29,11 @@ class User extends XFCP_User
 	{
 		parent::_postDelete();
 
-		// Links live in their own table, so they don't go with the user row. Unlinking frees the
-		// Minecraft account and tells the game servers. A merged user is deleted the same way.
+		// Links live in their own table, so they don't go with the user row. Releasing frees the
+		// Minecraft account and tells the game servers; the user's groups went with the user.
+		// A merged user is deleted the same way.
 		/** @var \MinecraftCitiesNetwork\craftlink\Service\Linker $linker */
 		$linker = $this->app()->service('MinecraftCitiesNetwork\craftlink:Linker');
-		$linker->unlink($this);
+		$linker->release($this);
 	}
 }

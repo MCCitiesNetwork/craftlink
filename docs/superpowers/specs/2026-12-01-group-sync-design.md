@@ -24,7 +24,7 @@ A report is the player's UUID, their Minecraft name if LuckPerms knows it, their
 
 - **Groups:** the player's inherited groups that apply with no server or world context. Groups granted only on one server or world are ignored.
 - **Tracks:** every LuckPerms track that contains at least one of those groups.
-- **Name:** LuckPerms' stored username. When LuckPerms has none, the name is left out and the forum keeps the one it has. The plugin never sends a placeholder name.
+- **Name:** the name the player joined under, or the name on their link code. A report caused by a LuckPerms change or a resync has no name, and the forum keeps the one it has. The plugin never sends a placeholder name, and never uses LuckPerms' stored name, which may be in lower case.
 
 ### When it reports
 
@@ -51,7 +51,7 @@ Join, change and post-link reports are batched. The plugin collects changed play
 3. Their new secondary groups are their current ones minus the managed groups, plus the target groups.
 4. Saved only if that changes anything.
 
-**Storing reports** (in their own table) makes mapping edits instant. When an admin saves or deletes a mapping, a background job re-applies groups to every linked member from what is stored, without asking the game servers.
+**Storing reports** (in their own table) makes mapping edits instant. Each stored report also records which forum groups sync applied from it. Sync owns those as well as every currently mapped group, so when a mapping is deleted, the groups it gave are still removed. When an admin saves or deletes a mapping, a background job re-applies groups to every linked member from what is stored, without asking the game servers.
 
 **Unlinking** (by the member, an admin, or deleting the user) re-applies with no groups, which removes every managed group.
 
@@ -96,7 +96,7 @@ Join, change and post-link reports are batched. The plugin collects changed play
 | The forum is unreachable during a flush | Changed players stay marked and are retried on the next flush. The poller's backoff already covers the outage. |
 | `craftlink_not_linked` | Done. The player is unmarked. |
 | A mapping names a deleted forum group | Ignored when applying. The ACP list shows it as missing. |
-| A mapping is deleted or loses a forum group | The background job also removes that forum group from linked members, because no mapping manages it any more. |
+| A mapping is deleted or loses a forum group | The background job re-applies every linked member's stored report. Sync still owns the groups it applied earlier, so those are removed. |
 
 ## Testing
 

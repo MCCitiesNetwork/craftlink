@@ -83,7 +83,7 @@
 				<xf:inforow>{{ phrase('mcn_craftlink_import_explain') }}</xf:inforow>
 				<xf:if is="$report">
 					<xf:formrow label="{{ phrase('mcn_craftlink_import_last_run') }}">
-						{{ phrase('mcn_craftlink_import_counts', {'imported': $report.imported, 'already': $report.already, 'mappings': $report.mappings ?: 0}) }}
+						{{ phrase('mcn_craftlink_import_counts', {'imported': $report.imported, 'already': $report.already, 'mappings': $report.mappings}) }}
 					</xf:formrow>
 					<xf:if is="$report.problems">
 						<xf:formrow label="{{ phrase('mcn_craftlink_import_problems') }}">
@@ -91,6 +91,9 @@
 								<xf:foreach loop="$report.problems" value="$problem">
 									<li><a href="{{ link('users/edit', {'user_id': $problem.user_id}) }}">{$problem.username}</a>: {$problem.value} ({{ phrase_dynamic('mcn_craftlink_import_reason_' . $problem.reason) }})</li>
 								</xf:foreach>
+								<xf:if is="$report.problem_count > count($report.problems)">
+									<li>{{ phrase('mcn_craftlink_import_more_problems', {'count': $report.problem_count - count($report.problems)}) }}</li>
+								</xf:if>
 							</ul>
 						</xf:formrow>
 					</xf:if>
@@ -138,9 +141,7 @@
 .mcnCraftlinkPlayer-name
 {
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	.m-overflowEllipsis();
 }
 
 @media (max-width: @xf-messageSingleColumnWidth)
@@ -177,9 +178,7 @@
 {
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	.m-overflowEllipsis();
 }
 
 .mcnCraftlinkServer-players
@@ -201,10 +200,10 @@
 						<div class="contentRow-main">
 							<xf:if is="$canUnlink">
 								<div class="contentRow-extra">
-									<xf:button href="{{ link('account/minecraft/unlink') }}" class="button--link">{{ phrase('mcn_craftlink_unlink') }}</xf:button>
+									<xf:button href="{{ link('account/minecraft/unlink') }}" class="button--link">{{ phrase('unlink') }}</xf:button>
 								</div>
 							</xf:if>
-							<h3 class="contentRow-header">{{ $link.minecraft_name ?: $link.minecraft_uuid }}</h3>
+							<h3 class="contentRow-header">{{ $link.getDisplayName() }}</h3>
 							<div class="contentRow-lesser">{{ phrase('mcn_craftlink_linked_on', {'date': date($link.link_date)}) }}</div>
 						</div>
 					</div>
@@ -236,18 +235,12 @@
 				{{ phrase('mcn_craftlink_link_guest_question', {'name': $code.minecraft_name}) }}
 			</xf:inforow>
 		</div>
-		<dl class="formRow formSubmitRow formSubmitRow--simple">
-			<dt></dt>
-			<dd>
-				<div class="formSubmitRow-main">
-					<div class="formSubmitRow-bar"></div>
-					<div class="formSubmitRow-controls">
-						<xf:button href="{{ link('login', null, {'_xfRedirect': link('canonical:craftlink/link', $code)}) }}">{{ phrase('log_in') }}</xf:button>
-						<xf:button href="{{ link('craftlink/link/register', $code) }}" class="button--primary">{{ phrase('mcn_craftlink_sign_up') }}</xf:button>
-					</div>
-				</div>
-			</dd>
-		</dl>
+		<xf:submitrow rowtype="simple">
+			<xf:html>
+				<xf:button href="{{ link('login', null, {'_xfRedirect': link('canonical:craftlink/link', $code)}) }}">{{ phrase('log_in') }}</xf:button>
+				<xf:button href="{{ link('craftlink/link/register', $code) }}" class="button--primary">{{ phrase('mcn_craftlink_sign_up') }}</xf:button>
+			</xf:html>
+		</xf:submitrow>
 	</div>
 </div>]]></template>
   <template type="public" title="mcn_craftlink_player_macros" version_id="10070" version_string="0.1.0"><![CDATA[<xf:macro id="player" arg-user="!" arg-size="16" arg-class="">
@@ -256,11 +249,11 @@
 		<div class="mcnCraftlinkPlayer {$class}">
 			<img class="mcnCraftlinkPlayer-head" src="{{ $user.CraftLink.getHeadUrl($size) }}"
 				width="{$size}" height="{$size}" alt="" loading="lazy" />
-			<span class="mcnCraftlinkPlayer-name">{{ $user.CraftLink.minecraft_name ?: phrase('mcn_craftlink_minecraft_account') }}</span>
+			<span class="mcnCraftlinkPlayer-name">{{ $user.CraftLink.getDisplayName() }}</span>
 		</div>
 	</xf:if>
 </xf:macro>]]></template>
-  <template type="public" title="mcn_craftlink_unlink" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_unlink') }}</xf:title>
+  <template type="public" title="mcn_craftlink_unlink" version_id="10070" version_string="0.1.0"><![CDATA[<xf:title>{{ phrase('unlink') }}</xf:title>
 
 <xf:wrap template="account_wrapper" />
 
@@ -268,10 +261,10 @@
 	<div class="block-container">
 		<div class="block-body">
 			<xf:inforow rowtype="confirm">
-				{{ phrase('mcn_craftlink_unlink_question', {'name': ($link.minecraft_name ?: $link.minecraft_uuid)}) }}
+				{{ phrase('mcn_craftlink_unlink_question', {'name': $link.getDisplayName()}) }}
 			</xf:inforow>
 		</div>
-		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_unlink') }}" icon="delete" />
+		<xf:submitrow rowtype="simple" submit="{{ phrase('unlink') }}" icon="delete" />
 	</div>
 </xf:form>]]></template>
   <template type="public" title="mcn_craftlink_widget_server_status" version_id="10070" version_string="0.1.0"><![CDATA[<xf:if is="$servers is not empty">
@@ -288,7 +281,7 @@
 							<xf:if is="$server.online">
 								{{ phrase('mcn_craftlink_players_count', {'online': $server.players_online, 'max': $server.players_max}) }}
 							<xf:else />
-								{{ phrase('mcn_craftlink_offline') }}
+								{{ phrase('offline') }}
 							</xf:if>
 						</span>
 					</li>

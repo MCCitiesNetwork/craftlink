@@ -1,15 +1,14 @@
 // Fails when a real API response drifts from contract/v1. Compares key sets and JSON types, not values.
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
-const { sql, check, done, D, E, apiCall: call, keyOf } = require('./lib');
+const { E, sql, check, done, keyOf, NOTCH, reset, apiCall: call } = require('./lib');
 const sample = n => JSON.parse(fs.readFileSync(path.resolve(E, '../../../contract/v1', n), 'utf8'));
 const shape = v => Array.isArray(v) ? (v.length ? [shape(v[0])] : []) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).sort().map(k => [k, shape(v[k])])) : typeof v;
 const same = (n, real, file) => check(n, shape(real), shape(sample(file)));
 
 (async () => {
-  execFileSync('zsh', [`${E}/reset.sh`], { env: { ...process.env, DF: D } });
+  reset();
   const A = keyOf('CraftLink test A');
   const NOTCH = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
   same('handshake', (await call('GET', 'handshake', A)).json, 'handshake.response.json');

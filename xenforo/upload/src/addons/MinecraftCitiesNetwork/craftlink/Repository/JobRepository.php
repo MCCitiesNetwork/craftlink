@@ -29,11 +29,22 @@ class JobRepository extends Repository
 		return (int) $this->db()->lastInsertId();
 	}
 
+	/** Queues a job of this type for every linked player, in one statement. */
+	public function queueForAllLinks(string $type): void
+	{
+		$this->db()->query('
+			INSERT INTO ' . self::TABLE . ' (job_type, minecraft_uuid, minecraft_name, payload, target_api_key_id, create_date)
+			SELECT ?, minecraft_uuid, minecraft_name, ?, 0, ?
+			FROM xf_mcn_craftlink_link
+		', [$type, '{}', \XF::$time]);
+	}
+
 	/** Claims up to $limit jobs for the key and returns their rows. */
-	public function claim(int $apiKeyId, int $limit, int $leaseSeconds = 60): array
+	public function claim(int $apiKeyId, int $limit, int $leaseSeconds): array
 	{
 		$db = $this->db();
 		$now = \XF::$time;
+		$until = $now + $leaseSeconds;
 		$candidates = $db->fetchAllColumn(
 			'SELECT job_id FROM ' . self::TABLE . '
 			WHERE failed = 0 AND claimed_until < ? AND target_api_key_id IN (0, ?)
@@ -41,29 +52,22 @@ class JobRepository extends Repository
 			LIMIT ' . $limit,
 			[$now, $apiKeyId]
 		);
-
-		$claimed = [];
-		foreach ($candidates AS $jobId)
-		{
-			// The condition repeats the check, so of two servers racing for a job only one update changes a row.
-			$changed = $db->update(self::TABLE,
-				['claimed_by' => $apiKeyId, 'claimed_until' => $now + $leaseSeconds],
-				'job_id = ? AND failed = 0 AND claimed_until < ?',
-				[$jobId, $now]
-			);
-			if ($changed === 1)
-			{
-				$claimed[] = $jobId;
-			}
-		}
-
-		if (!$claimed)
+		if (!$candidates)
 		{
 			return [];
 		}
 
+		// The update repeats the check, so of two servers racing for a job only one takes it.
+		$ids = $db->quote($candidates);
+		$db->query(
+			'UPDATE ' . self::TABLE . ' SET claimed_by = ?, claimed_until = ?
+			WHERE job_id IN (' . $ids . ') AND failed = 0 AND claimed_until < ?',
+			[$apiKeyId, $until, $now]
+		);
+
 		return $db->fetchAll(
-			'SELECT * FROM ' . self::TABLE . ' WHERE job_id IN (' . $db->quote($claimed) . ') ORDER BY job_id'
+			'SELECT * FROM ' . self::TABLE . ' WHERE job_id IN (' . $ids . ') AND claimed_by = ? AND claimed_until = ? ORDER BY job_id',
+			[$apiKeyId, $until]
 		);
 	}
 

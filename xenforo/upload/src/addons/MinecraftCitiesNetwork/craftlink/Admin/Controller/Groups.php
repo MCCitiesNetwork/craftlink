@@ -48,9 +48,9 @@ class Groups extends AbstractController
 		$this->assertPostOnly();
 
 		$type = $this->filter('source_type', 'str');
-		$name = strtolower(trim($this->filter('source_name', 'str')));
+		$name = MappingRepository::normaliseName($this->filter('source_name', 'str'));
 		$userGroupIds = $this->filter('user_group_ids', 'array-uint');
-		if (!in_array($type, MappingRepository::TYPES, true) || $name === '' || strlen($name) > 64)
+		if (!in_array($type, MappingRepository::TYPES, true) || $name === '' || strlen($name) > MappingRepository::MAX_NAME_LENGTH)
 		{
 			return $this->error(\XF::phrase('mcn_craftlink_mapping_needs_name'));
 		}
@@ -63,9 +63,7 @@ class Groups extends AbstractController
 		$originalName = $this->filter('original_name', 'str');
 		$original = $originalName !== '' ? ['type' => $originalType, 'name' => $originalName] : null;
 
-		$repo = $this->getMappingRepo();
-		$released = $repo->replace($type, $name, $userGroupIds, $original);
-		$repo->recomputeAll($released);
+		$this->getMappingRepo()->replace($type, $name, $userGroupIds, $original);
 
 		return $this->redirect($this->buildLink('craftlink-groups'));
 	}
@@ -81,8 +79,7 @@ class Groups extends AbstractController
 			]);
 		}
 
-		$repo = $this->getMappingRepo();
-		$repo->recomputeAll($repo->remove($type, $name));
+		$this->getMappingRepo()->remove($type, $name);
 
 		return $this->redirect($this->buildLink('craftlink-groups'));
 	}
@@ -98,10 +95,7 @@ class Groups extends AbstractController
 
 		/** @var JobRepository $jobs */
 		$jobs = $this->repository('MinecraftCitiesNetwork\craftlink:JobRepository');
-		foreach ($this->app()->db()->fetchAll('SELECT minecraft_uuid, minecraft_name FROM xf_mcn_craftlink_link') AS $link)
-		{
-			$jobs->queue('resync', $link['minecraft_uuid'], $link['minecraft_name'], []);
-		}
+		$jobs->queueForAllLinks('resync');
 
 		return $this->redirect($this->buildLink('craftlink-groups'));
 	}
@@ -129,7 +123,7 @@ class Groups extends AbstractController
 
 	protected function userGroupTitles(): array
 	{
-		return $this->finder('XF:UserGroup')->order('title')->fetch()->pluckNamed('title', 'user_group_id');
+		return $this->repository('XF:UserGroup')->getUserGroupTitlePairs();
 	}
 
 	protected function getMappingRepo(): MappingRepository

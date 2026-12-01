@@ -9,12 +9,12 @@ A forum widget shows each game server, whether it's online, and how many players
 
 ## How it works
 
-- **The plugin reports its status on every poll,** after claiming jobs and reporting groups:
+- **The plugin reports its status as part of each poll cycle,** after claiming jobs and reporting groups, but only when it changed or every 30 seconds, well inside the 60-second offline threshold:
   - players online
   - the player limit
   - the Minecraft version
   
-  It reads these on the main thread and sends them from the background thread. A failed report is ignored; the poller's backoff already handles an outage. Reports are sent only while connected.
+  It reads these on the main thread and sends them from the background thread. A failed report fails the cycle, so the poller backs off as for any outage. Reports are sent only while connected.
 - **The forum stores the last report per API key.** The key's title is the server's name.
 - **The widget "CraftLink server status"** lists every server that reported in the last 24 hours, ordered by name. Each row shows:
   - an online or offline dot

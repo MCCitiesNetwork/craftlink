@@ -36,7 +36,7 @@ The add-on tests are: `install`, `api_link_codes`, `api_jobs`, `api_groups`, `ap
 - **Test-only PHP** (`dev/e2e/Dev.php`, `call.php`, `seed.php`) lives outside the add-on folder, so it never ships.
 - **Nothing from the old add-on.** Never copy code, text or images from the add-on this replaces. Its names may appear only in the import code, its phrases and the design docs. `scripts/scrub-check.sh` enforces this, because the git history will be published.
 - **Commits.** Commit only when the user asks. Use git's configured author. Never commit a personal name, an email address or a `/Users/...` path.
-- **Versions.** `plugin/gradle.properties` holds the version. The add-on's `addon.json` must match it, without `-SNAPSHOT`. `build.py` checks this.
+- **Versions.** `plugin/gradle.properties` holds the version. `build.py` writes it into the add-on's `addon.json` (without `-SNAPSHOT`, with XenForo's version_id), so there is one place to bump.
 - **XenForo template pitfalls found here:**
   - `ajax="false"` on `<xf:form>` still makes an AJAX form. Leave the attribute out for a plain form.
   - `<xf:inforow>` ignores `label`. Use `<xf:formrow>` for a labelled row.

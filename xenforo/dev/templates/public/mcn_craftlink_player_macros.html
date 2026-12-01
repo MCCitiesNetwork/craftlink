@@ -4,7 +4,7 @@
 		<div class="mcnCraftlinkPlayer {$class}">
 			<img class="mcnCraftlinkPlayer-head" src="{{ $user.CraftLink.getHeadUrl($size) }}"
 				width="{$size}" height="{$size}" alt="" loading="lazy" />
-			<span class="mcnCraftlinkPlayer-name">{{ $user.CraftLink.minecraft_name ?: phrase('mcn_craftlink_minecraft_account') }}</span>
+			<span class="mcnCraftlinkPlayer-name">{{ $user.CraftLink.getDisplayName() }}</span>
 		</div>
 	</xf:if>
 </xf:macro>

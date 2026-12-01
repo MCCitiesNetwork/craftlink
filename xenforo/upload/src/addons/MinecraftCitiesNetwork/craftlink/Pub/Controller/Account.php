@@ -18,7 +18,7 @@ class Account extends AbstractController
 	public function actionIndex()
 	{
 		return $this->wrapView($this->view('MinecraftCitiesNetwork\craftlink:Account', 'mcn_craftlink_account', [
-			'link' => $this->em()->find('MinecraftCitiesNetwork\craftlink:Link', \XF::visitor()->user_id),
+			'link' => \XF::visitor()->CraftLink,
 			'canUnlink' => $this->canUnlink(),
 		]));
 	}
@@ -30,7 +30,7 @@ class Account extends AbstractController
 			return $this->noPermission();
 		}
 
-		$link = $this->em()->find('MinecraftCitiesNetwork\craftlink:Link', \XF::visitor()->user_id);
+		$link = \XF::visitor()->CraftLink;
 		if (!$link)
 		{
 			return $this->redirect($this->buildLink('account/minecraft'));

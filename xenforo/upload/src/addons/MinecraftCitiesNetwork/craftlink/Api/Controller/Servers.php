@@ -2,26 +2,9 @@
 
 namespace MinecraftCitiesNetwork\craftlink\Api\Controller;
 
-use XF\Api\Controller\AbstractController;
-use XF\Mvc\ParameterBag;
-
 /** api/craftlink/servers/status: a game server reports its players and version. See contract/v1. */
-class Servers extends AbstractController
+class Servers extends AbstractServerController
 {
-	protected function preDispatchController($action, ParameterBag $params)
-	{
-		$this->assertApiScope('craftlink:server');
-	}
-
-	// See CraftLink::assertViewingPermissions: game servers must get through on private or closed boards.
-	public function assertViewingPermissions($action)
-	{
-	}
-
-	public function assertBoardActive($action)
-	{
-	}
-
 	public function actionPostStatus()
 	{
 		$online = $this->request->get('players_online');

@@ -11,10 +11,10 @@
 						<div class="contentRow-main">
 							<xf:if is="$canUnlink">
 								<div class="contentRow-extra">
-									<xf:button href="{{ link('account/minecraft/unlink') }}" class="button--link">{{ phrase('mcn_craftlink_unlink') }}</xf:button>
+									<xf:button href="{{ link('account/minecraft/unlink') }}" class="button--link">{{ phrase('unlink') }}</xf:button>
 								</div>
 							</xf:if>
-							<h3 class="contentRow-header">{{ $link.minecraft_name ?: $link.minecraft_uuid }}</h3>
+							<h3 class="contentRow-header">{{ $link.getDisplayName() }}</h3>
 							<div class="contentRow-lesser">{{ phrase('mcn_craftlink_linked_on', {'date': date($link.link_date)}) }}</div>
 						</div>
 					</div>
