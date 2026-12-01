@@ -5,7 +5,7 @@ namespace MinecraftCitiesNetwork\craftlink\XF\Entity;
 use XF\Mvc\Entity\Structure;
 
 /**
- * Adds the user's Minecraft link.
+ * Adds the user's Minecraft link, and removes it when the user is deleted.
  *
  * @property-read \MinecraftCitiesNetwork\craftlink\Entity\Link|null $CraftLink
  */
@@ -23,5 +23,16 @@ class User extends XFCP_User
 		];
 
 		return $structure;
+	}
+
+	protected function _postDelete()
+	{
+		parent::_postDelete();
+
+		// Links live in their own table, so they don't go with the user row. Unlinking frees the
+		// Minecraft account and tells the game servers. A merged user is deleted the same way.
+		/** @var \MinecraftCitiesNetwork\craftlink\Service\Linker $linker */
+		$linker = $this->app()->service('MinecraftCitiesNetwork\craftlink:Linker');
+		$linker->unlink($this);
 	}
 }
