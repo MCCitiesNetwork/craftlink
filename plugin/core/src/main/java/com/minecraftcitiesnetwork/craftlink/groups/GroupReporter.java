@@ -3,7 +3,6 @@ package com.minecraftcitiesnetwork.craftlink.groups;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumFailures;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,8 +19,13 @@ import org.jetbrains.annotations.Nullable;
  * connection failure and leaves the rest marked, so an outage costs one request, not one per player.
  * A failure that concerns only one player (the forum turns the report down, or LuckPerms can't load
  * them) is logged and that player dropped, so it can't hold up everyone else.
+ *
+ * <p>A flush reports at most {@link #FLUSH_LIMIT} players, so a backlog built up during an outage is
+ * worked off over several cycles instead of holding up one cycle's jobs.
  */
 public final class GroupReporter {
+
+    public static final int FLUSH_LIMIT = 50;
 
     private final ForumApi forum;
     private final GroupSource source;
@@ -45,9 +49,12 @@ public final class GroupReporter {
         this.marked.merge(player, Optional.ofNullable(name), GroupReporter::newerName);
     }
 
-    /** Reports every marked player, one at a time. Fails, leaving the rest marked, if the connection does. */
+    /**
+     * Reports up to {@link #FLUSH_LIMIT} marked players, one at a time. Fails, leaving the rest marked,
+     * if the connection does.
+     */
     public @NotNull CompletableFuture<Void> flush() {
-        List<UUID> players = new ArrayList<>(this.marked.keySet());
+        List<UUID> players = this.marked.keySet().stream().limit(FLUSH_LIMIT).toList();
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
         for (UUID player : players) {
             chain = chain.thenCompose(ignored -> flushOne(player));

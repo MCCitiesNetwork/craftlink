@@ -33,7 +33,7 @@ A report is the player's UUID, their Minecraft name when the server knows it for
 - **After a `linked` job,** so a member gets their forum groups as soon as they link.
 - **On a `resync` job** from the forum. Any server loads the player from LuckPerms, even if they're offline, and reports them.
 
-Join, change and post-link reports are batched. The plugin collects changed players and reports them on its next poll, so a burst of changes to one player sends one report. A `resync` job reports at once and completes only when the forum has the report.
+Join, change and post-link reports are batched. The plugin collects changed players and reports them on its next poll, so a burst of changes to one player sends one report. A poll reports at most 50 players, so a backlog after an outage is worked off over several polls. A `resync` job reports at once and completes only when the forum has the report.
 
 ### The forum
 

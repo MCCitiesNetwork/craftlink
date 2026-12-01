@@ -39,6 +39,22 @@ class GroupReporterTest {
     }
 
     @Test
+    void aFlushReportsAtMostTheLimitAndLeavesTheRestForTheNext() {
+        GroupReporter everyone = new GroupReporter(this.forum,
+                player -> CompletableFuture.completedFuture(Optional.of(new PlayerGroups(Set.of("default"), Set.of()))),
+                this.log.logger);
+        for (int i = 0; i < GroupReporter.FLUSH_LIMIT + 5; i++) {
+            everyone.mark(UUID.randomUUID(), null);
+        }
+
+        everyone.flush().join();
+        Assertions.assertEquals(GroupReporter.FLUSH_LIMIT, this.forum.reports.size());
+
+        everyone.flush().join();
+        Assertions.assertEquals(GroupReporter.FLUSH_LIMIT + 5, this.forum.reports.size());
+    }
+
+    @Test
     void aPlayerMarkedWithoutANameIsReportedWithoutOne() {
         this.reporter.mark(JEB, null);
 
