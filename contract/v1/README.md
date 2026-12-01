@@ -72,6 +72,15 @@ Reports a player's LuckPerms groups and tracks. The forum stores them on the pla
 - When the player isn't linked: 404 with code `craftlink_not_linked`. Nothing is stored, and the plugin treats it as done. Sample: `players-groups.not-linked.response.json`
 - Invalid input: 400 with code `craftlink_invalid_uuid`, `craftlink_invalid_name` or `craftlink_invalid_groups`.
 
+### `POST servers/status`
+
+Reports this server's status. The plugin sends it on every poll. The forum keeps the latest report per API key, and its status widget treats a server as offline when the last report is more than 60 seconds old.
+
+- `players_online` and `players_max` are integers of 0 or more. `version` is the Minecraft version, up to 32 characters.
+- Request: `servers-status.request.json`
+- Response: `servers-status.response.json`
+- Invalid input: 400 with code `craftlink_invalid_status`.
+
 ### Any endpoint
 
 - A key without the `craftlink:server` scope gets 403 with code `missing_scope`. Sample: `error.missing-scope.response.json`
