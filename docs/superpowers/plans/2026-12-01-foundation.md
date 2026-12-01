@@ -112,7 +112,7 @@ sys.exit(1 if errors else 0)
 ```
 `link-codes.response.json`
 ```json
-{"url": "https://forum.example.com/craftlink/link/0123456789abcdef0123456789abcdef/", "expires_at": 1767225600}
+{"url": "https://forum.example.com/index.php?craftlink/link/0123456789abcdef0123456789abcdef/", "expires_at": 1767225600}
 ```
 `link-codes.already-linked.response.json`
 ```json
@@ -447,7 +447,7 @@ class ForumJsonTest {
     @Test
     void theLinkCodeSampleParses() {
         Assertions.assertEquals(
-                new LinkCode("https://forum.example.com/craftlink/link/0123456789abcdef0123456789abcdef/", 1767225600L),
+                new LinkCode("https://forum.example.com/index.php?craftlink/link/0123456789abcdef0123456789abcdef/", 1767225600L),
                 ForumJson.linkCode(ContractSamples.read("link-codes.response.json")));
     }
 

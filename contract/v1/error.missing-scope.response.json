@@ -1,0 +1,1 @@
+{"errors": [{"code": "missing_scope", "message": "The API key provided does not have the scope required for this request (craftlink:server).", "params": {"scope": "craftlink:server"}}]}
