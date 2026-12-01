@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -39,7 +40,10 @@ public final class PluginFiles {
         Path live = dataFolder.resolve(fileName);
         Path reference = dataFolder.resolve("defaults").resolve(fileName);
         Files.createDirectories(reference.getParent());
-        Files.write(reference, bundledBytes);
+        // Rewritten only when it differs, so a normal start writes nothing.
+        if (Files.notExists(reference) || !Arrays.equals(Files.readAllBytes(reference), bundledBytes)) {
+            Files.write(reference, bundledBytes);
+        }
         if (Files.notExists(live)) {
             Files.write(live, bundledBytes);
         }

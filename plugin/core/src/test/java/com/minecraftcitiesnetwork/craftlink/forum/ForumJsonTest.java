@@ -1,6 +1,8 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
+import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.ContractSamples;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -9,37 +11,32 @@ class ForumJsonTest {
 
     @Test
     void theHandshakeSampleParses() {
-        Assertions.assertEquals(new Handshake(1, "0.1.0", "Survival"),
+        Assertions.assertEquals(new Handshake(1, "Survival"),
                 ForumJson.handshake(ContractSamples.read("handshake.response.json")));
     }
 
     @Test
     void theLinkCodeSampleParses() {
-        Assertions.assertEquals(
-                new LinkCode("https://forum.example.com/index.php?craftlink/link/0123456789abcdef0123456789abcdef/",
-                        1767225600L),
-                ForumJson.linkCode(ContractSamples.read("link-codes.response.json")));
+        Assertions.assertEquals("https://forum.example.com/index.php?craftlink/link/0123456789abcdef0123456789abcdef/",
+                ForumJson.linkCodeUrl(ContractSamples.read("link-codes.response.json")));
     }
 
     @Test
     void theClaimSampleParsesBothJobs() {
-        ClaimedJobs claimed = ForumJson.claimedJobs(ContractSamples.read("jobs-claim.response.json"));
+        List<Job> jobs = ForumJson.jobs(ContractSamples.read("jobs-claim.response.json"));
 
-        Assertions.assertEquals(60, claimed.leaseSeconds());
-        Assertions.assertEquals(2, claimed.jobs().size());
-        Job first = claimed.jobs().get(0);
+        Assertions.assertEquals(2, jobs.size());
+        Job first = jobs.get(0);
         Assertions.assertEquals(12L, first.id());
         Assertions.assertEquals("linked", first.type());
         Assertions.assertEquals(UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5"), first.player());
         Assertions.assertEquals("Notch", first.playerName());
-        Assertions.assertEquals("Steve", first.payload().get("forum_username").getAsString());
-        Assertions.assertEquals(3, first.payload().get("forum_user_id").getAsInt());
+        Assertions.assertEquals(new ForumUser(3, "Steve"), ForumJson.forumUser(first.payload()));
     }
 
     @Test
     void anEmptyClaimParses() {
-        Assertions.assertTrue(ForumJson.claimedJobs(ContractSamples.read("jobs-claim.empty.response.json"))
-                .jobs().isEmpty());
+        Assertions.assertTrue(ForumJson.jobs(ContractSamples.read("jobs-claim.empty.response.json")).isEmpty());
     }
 
     @Test
@@ -76,7 +73,14 @@ class ForumJsonTest {
         String body = "{\"jobs\":[{\"id\":1,\"type\":\"linked\",\"uuid\":\"nope\",\"name\":\"x\",\"payload\":{}}],"
                 + "\"lease_seconds\":60}";
 
-        ForumException ex = Assertions.assertThrows(ForumException.class, () -> ForumJson.claimedJobs(body));
+        ForumException ex = Assertions.assertThrows(ForumException.class, () -> ForumJson.jobs(body));
+
+        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, ex.kind());
+    }
+
+    @Test
+    void aPayloadWithoutTheForumAccountIsABadResponse() {
+        ForumException ex = Assertions.assertThrows(ForumException.class, () -> ForumJson.forumUser(new JsonObject()));
 
         Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, ex.kind());
     }

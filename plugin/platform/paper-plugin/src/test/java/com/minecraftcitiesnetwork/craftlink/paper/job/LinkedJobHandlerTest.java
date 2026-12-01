@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.paper.job;
 
 import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.api.event.PlayerLinkedEvent;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.paper.TestFiles;
 import com.minecraftcitiesnetwork.craftlink.paper.config.CraftLinkSettings;
@@ -11,7 +12,6 @@ import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContai
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicReference;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
@@ -38,7 +38,7 @@ class LinkedJobHandlerTest {
     private final RecordingAudience audience = new RecordingAudience();
     private final List<String> console = new ArrayList<>();
     private final List<Event> events = new ArrayList<>();
-    private final List<UUID> markedForGroups = new ArrayList<>();
+    private final List<String> markedForGroups = new ArrayList<>();
 
     @Test
     void everyOnLinkCommandRunsWithItsPlaceholdersFilled() {
@@ -74,18 +74,16 @@ class LinkedJobHandlerTest {
     }
 
     @Test
-    void aLinkedPlayerIsMarkedSoTheirGroupsAreReported() {
+    void aLinkedPlayerIsMarkedWithTheirNameSoTheirGroupsAreReported() {
         handler(this.audience, List.of()).handle(job(true)).join();
 
-        Assertions.assertEquals(List.of(PLAYER), this.markedForGroups);
+        Assertions.assertEquals(List.of(PLAYER + " Notch"), this.markedForGroups);
     }
 
     @Test
     void aJobWithoutTheForumAccountFailsAndRunsNothing() {
-        CompletionException ex = Assertions.assertThrows(CompletionException.class,
-                () -> handler(this.audience, List.of("say hi")).handle(job(false)).join());
-
-        Assertions.assertInstanceOf(IllegalArgumentException.class, ex.getCause());
+        // The dispatcher turns the throw into a failed job.
+        Assertions.assertThrows(ForumException.class, () -> handler(this.audience, List.of("say hi")).handle(job(false)));
         Assertions.assertTrue(this.console.isEmpty());
     }
 
@@ -93,7 +91,7 @@ class LinkedJobHandlerTest {
         AtomicReference<CraftLinkSettings> settings = new AtomicReference<>(
                 new CraftLinkSettings("https://f", "k", 10, new OnLinkSettings(commands)));
         return new LinkedJobHandler(settings, this.messages, id -> online, this.console::add, this.events::add,
-                this.markedForGroups::add, Runnable::run);
+                (player, name) -> this.markedForGroups.add(player + " " + name), Runnable::run);
     }
 
     private static @NotNull Job job(boolean withForumUser) {

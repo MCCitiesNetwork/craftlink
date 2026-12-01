@@ -2,11 +2,11 @@ package com.minecraftcitiesnetwork.craftlink.paper.job;
 
 import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.api.event.PlayerUnlinkedEvent;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CompletionException;
 import org.bukkit.event.Event;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -35,8 +35,8 @@ class UnlinkedJobHandlerTest {
 
     @Test
     void aJobWithoutTheForumAccountFails() {
-        Assertions.assertThrows(CompletionException.class,
-                () -> this.handler.handle(new Job(13, "unlinked", PLAYER, "jeb_", new JsonObject())).join());
+        Assertions.assertThrows(ForumException.class,
+                () -> this.handler.handle(new Job(13, "unlinked", PLAYER, "jeb_", new JsonObject())));
         Assertions.assertTrue(this.events.isEmpty());
     }
 }

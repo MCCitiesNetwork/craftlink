@@ -1,10 +1,10 @@
 package com.minecraftcitiesnetwork.craftlink.job;
 
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumFailures;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -40,7 +40,7 @@ public final class JobDispatcher {
     }
 
     private static @NotNull String reasonOf(@NotNull Throwable failure) {
-        Throwable cause = failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
+        Throwable cause = ForumFailures.cause(failure);
         String message = cause.getMessage();
         return message != null ? message : cause.getClass().getSimpleName();
     }

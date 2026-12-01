@@ -1,10 +1,9 @@
 package com.minecraftcitiesnetwork.craftlink;
 
-import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
-import com.minecraftcitiesnetwork.craftlink.forum.GroupReportOutcome;
 import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
+import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
 import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
 import java.util.ArrayList;
@@ -23,13 +22,12 @@ import org.jetbrains.annotations.Nullable;
 public final class FakeForumApi implements ForumApi {
 
     public Supplier<CompletableFuture<Handshake>> handshake =
-            () -> CompletableFuture.completedFuture(new Handshake(1, "0.1.0", "Survival"));
-    public Supplier<CompletableFuture<ClaimedJobs>> claim =
-            () -> CompletableFuture.completedFuture(new ClaimedJobs(List.of(), 60));
+            () -> CompletableFuture.completedFuture(new Handshake(1, "Survival"));
+    public Supplier<CompletableFuture<List<Job>>> claim = () -> CompletableFuture.completedFuture(List.of());
     public Supplier<CompletableFuture<LinkCodeOutcome>> linkCode = () -> failing(ForumException.Kind.SERVER_ERROR);
     public Supplier<CompletableFuture<Void>> completeReply = () -> CompletableFuture.completedFuture(null);
-    public Supplier<CompletableFuture<GroupReportOutcome>> groupReply =
-            () -> CompletableFuture.completedFuture(new GroupReportOutcome.Applied());
+    public Supplier<CompletableFuture<Void>> groupReply = () -> CompletableFuture.completedFuture(null);
+    public Supplier<CompletableFuture<Void>> statusReply = () -> CompletableFuture.completedFuture(null);
     /** One entry per report: the player, name, sorted groups and sorted tracks. */
     public final List<String> reports = new ArrayList<>();
     public final List<ServerStatus> statuses = new ArrayList<>();
@@ -56,15 +54,14 @@ public final class FakeForumApi implements ForumApi {
     }
 
     @Override
-    public @NotNull CompletableFuture<ClaimedJobs> claimJobs(int limit) {
+    public @NotNull CompletableFuture<List<Job>> claimJobs(int limit) {
         this.claimCalls++;
         return this.claim.get();
     }
 
     @Override
-    public @NotNull CompletableFuture<GroupReportOutcome> reportGroups(@NotNull UUID player, @Nullable String name,
-                                                                     @NotNull Set<String> groups,
-                                                                     @NotNull Set<String> tracks) {
+    public @NotNull CompletableFuture<Void> reportGroups(@NotNull UUID player, @Nullable String name,
+                                                       @NotNull Set<String> groups, @NotNull Set<String> tracks) {
         this.reports.add(player + " " + name + " " + new TreeSet<>(groups) + " " + new TreeSet<>(tracks));
         return this.groupReply.get();
     }
@@ -72,7 +69,7 @@ public final class FakeForumApi implements ForumApi {
     @Override
     public @NotNull CompletableFuture<Void> reportStatus(@NotNull ServerStatus status) {
         this.statuses.add(status);
-        return CompletableFuture.completedFuture(null);
+        return this.statusReply.get();
     }
 
     @Override

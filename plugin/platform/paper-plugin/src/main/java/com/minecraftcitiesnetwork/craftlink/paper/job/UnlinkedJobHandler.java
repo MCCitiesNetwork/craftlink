@@ -1,6 +1,8 @@
 package com.minecraftcitiesnetwork.craftlink.paper.job;
 
 import com.minecraftcitiesnetwork.craftlink.api.event.PlayerUnlinkedEvent;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumJson;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumUser;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.job.JobHandler;
 import java.util.concurrent.CompletableFuture;
@@ -20,14 +22,10 @@ public final class UnlinkedJobHandler implements JobHandler {
         this.mainThread = mainThread;
     }
 
+    /** Throws when the payload lacks the forum account; the dispatcher fails the job. */
     @Override
     public @NotNull CompletableFuture<Void> handle(@NotNull Job job) {
-        ForumUser forumUser;
-        try {
-            forumUser = ForumUser.from(job);
-        } catch (IllegalArgumentException ex) {
-            return CompletableFuture.failedFuture(ex);
-        }
+        ForumUser forumUser = ForumJson.forumUser(job.payload());
         return CompletableFuture.runAsync(() -> this.events.accept(
                 new PlayerUnlinkedEvent(job.player(), job.playerName(), forumUser.id(), forumUser.username())),
                 this.mainThread);

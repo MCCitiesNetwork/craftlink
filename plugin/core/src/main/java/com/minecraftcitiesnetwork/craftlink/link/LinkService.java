@@ -36,7 +36,7 @@ public final class LinkService {
                         : new LinkResult.Unavailable();
             }
             return switch (outcome) {
-                case LinkCodeOutcome.Issued issued -> new LinkResult.Issued(issued.code().url());
+                case LinkCodeOutcome.Issued issued -> new LinkResult.Issued(issued.url());
                 case LinkCodeOutcome.AlreadyLinked linked -> new LinkResult.AlreadyLinked(linked.forumUsername());
             };
         });

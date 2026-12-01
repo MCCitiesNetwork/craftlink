@@ -2,7 +2,6 @@ package com.minecraftcitiesnetwork.craftlink.link;
 
 import com.minecraftcitiesnetwork.craftlink.FakeForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
-import com.minecraftcitiesnetwork.craftlink.forum.LinkCode;
 import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
 import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
 import java.util.UUID;
@@ -20,7 +19,7 @@ class LinkServiceTest {
     @Test
     void aConnectedServerGetsTheLinkUrl() {
         this.forum.linkCode = () -> CompletableFuture.completedFuture(
-                new LinkCodeOutcome.Issued(new LinkCode("https://forum/craftlink/link/abc/", 1L)));
+                new LinkCodeOutcome.Issued("https://forum/craftlink/link/abc/"));
 
         LinkResult result = service(ConnectionStatus.State.CONNECTED).requestLink(PLAYER, "Notch").join();
 

@@ -3,14 +3,20 @@ package com.minecraftcitiesnetwork.craftlink.forum;
 import java.util.concurrent.CompletionException;
 import org.jetbrains.annotations.NotNull;
 
-/** Turns whatever a forum future failed with into a {@link ForumException}. */
+/** Unwraps what a future failed with. */
 public final class ForumFailures {
 
     private ForumFailures() {
     }
 
+    /** The real cause, without the {@link CompletionException} a chained future wraps it in. */
+    public static @NotNull Throwable cause(@NotNull Throwable failure) {
+        return failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
+    }
+
+    /** The failure as a {@link ForumException}; anything else counts as a bad response. */
     public static @NotNull ForumException unwrap(@NotNull Throwable failure) {
-        Throwable cause = failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
+        Throwable cause = cause(failure);
         if (cause instanceof ForumException forumException) {
             return forumException;
         }

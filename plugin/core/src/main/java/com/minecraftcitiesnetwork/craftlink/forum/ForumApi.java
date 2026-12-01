@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -16,11 +17,15 @@ public interface ForumApi {
 
     @NotNull CompletableFuture<LinkCodeOutcome> requestLinkCode(@NotNull UUID player, @NotNull String name);
 
-    @NotNull CompletableFuture<ClaimedJobs> claimJobs(int limit);
+    /** Claims queued work for this server; the forum holds it for this server for a lease. */
+    @NotNull CompletableFuture<List<Job>> claimJobs(int limit);
 
-    /** Reports a player's LuckPerms groups and tracks. A null name leaves the forum's stored name as it is. */
-    @NotNull CompletableFuture<GroupReportOutcome> reportGroups(@NotNull UUID player, @Nullable String name,
-                                                              @NotNull Set<String> groups, @NotNull Set<String> tracks);
+    /**
+     * Reports a player's LuckPerms groups and tracks. A null name leaves the forum's stored name as it is.
+     * Succeeds too when the player isn't linked: there is nothing for the forum to store.
+     */
+    @NotNull CompletableFuture<Void> reportGroups(@NotNull UUID player, @Nullable String name,
+                                                @NotNull Set<String> groups, @NotNull Set<String> tracks);
 
     /** Reports this server's players and version for the forum's status widget. */
     @NotNull CompletableFuture<Void> reportStatus(@NotNull ServerStatus status);

@@ -125,9 +125,7 @@ class HttpForumApiTest {
     void claimingSendsTheLimitAndReadsTheJobs() throws Exception {
         this.server.respond(200, ContractSamples.read("jobs-claim.response.json"));
 
-        ClaimedJobs claimed = this.api.claimJobs(20).get(5, TimeUnit.SECONDS);
-
-        Assertions.assertEquals(2, claimed.jobs().size());
+        Assertions.assertEquals(2, this.api.claimJobs(20).get(5, TimeUnit.SECONDS).size());
         FakeForumServer.Request request = this.server.onlyRequest();
         Assertions.assertEquals("api/craftlink/jobs/claim", request.route());
         Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("jobs-claim.request.json")),
@@ -168,10 +166,8 @@ class HttpForumApiTest {
     void aGroupReportSendsTheContractBody() throws Exception {
         this.server.respond(200, ContractSamples.read("players-groups.response.json"));
 
-        GroupReportOutcome outcome = this.api.reportGroups(NOTCH, "Notch", Set.of("vip", "default"), Set.of("donor"))
-                .get(5, TimeUnit.SECONDS);
+        this.api.reportGroups(NOTCH, "Notch", Set.of("vip", "default"), Set.of("donor")).get(5, TimeUnit.SECONDS);
 
-        Assertions.assertEquals(new GroupReportOutcome.Applied(), outcome);
         FakeForumServer.Request request = this.server.onlyRequest();
         Assertions.assertEquals("api/craftlink/players/groups", request.route());
         Assertions.assertEquals("application/json", request.contentType());
@@ -189,11 +185,19 @@ class HttpForumApiTest {
     }
 
     @Test
-    void aGroupReportForAnUnlinkedPlayerIsNotLinked() throws Exception {
+    void aGroupReportForAnUnlinkedPlayerIsNotAnError() {
         this.server.respond(404, ContractSamples.read("players-groups.not-linked.response.json"));
 
-        Assertions.assertEquals(new GroupReportOutcome.NotLinked(),
-                this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of()).get(5, TimeUnit.SECONDS));
+        // Nothing for the forum to store; the report is done.
+        Assertions.assertDoesNotThrow(() -> this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of()).get(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void anotherNotFoundErrorIsStillABadResponse() {
+        this.server.respond(404, "{\"errors\":[{\"code\":\"endpoint_not_found\",\"message\":\"x\",\"params\":[]}]}");
+
+        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE,
+                failureKind(this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of())));
     }
 
     @Test

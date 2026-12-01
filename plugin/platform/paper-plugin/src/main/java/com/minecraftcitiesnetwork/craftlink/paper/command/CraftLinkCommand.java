@@ -52,7 +52,8 @@ public final class CraftLinkCommand {
                             CommandSender sender = context.getSource().getSender();
                             reload.get()
                                     .thenCompose(loaded -> loaded
-                                            ? poller.handshake().thenApply(result -> true)
+                                            // The files loaded; an unreachable forum is shown by /craftlink status.
+                                            ? poller.handshake().handle((state, ex) -> true)
                                             : CompletableFuture.completedFuture(false))
                                     .exceptionally(ex -> false)
                                     .thenAcceptAsync(loaded -> sender.sendMessage(messages.messageFor(

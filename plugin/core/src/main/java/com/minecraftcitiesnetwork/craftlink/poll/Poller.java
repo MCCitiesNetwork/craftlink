@@ -7,15 +7,20 @@ import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Asks the forum for work and keeps track of the connection. Polls must not overlap: the caller
- * schedules the next poll only after {@link #pollOnce()} completes, after the delay it returns.
- * The status is read from other threads, so the fields it reads are volatile.
+ * Runs one sync cycle with the forum and keeps track of the connection. A cycle claims and runs jobs,
+ * then the follow-up work (group reports, server status), all while connected. Any forum failure in
+ * the cycle backs off; a rejected key stops cycles until the next handshake.
+ *
+ * <p>Cycles must not overlap: the caller schedules the next one only after {@link #pollOnce()}
+ * completes, after the delay it returns. The status is read from other threads, so its fields are volatile.
  */
 public final class Poller {
 
@@ -24,6 +29,7 @@ public final class Poller {
 
     private final ForumApi forum;
     private final JobDispatcher dispatcher;
+    private final List<Supplier<CompletableFuture<Void>>> followUps;
     private final Backoff backoff;
     private final Clock clock;
     private final Logger logger;
@@ -32,60 +38,68 @@ public final class Poller {
     private volatile @Nullable String serverName;
     private volatile @Nullable Instant lastSuccess;
 
-    public Poller(@NotNull ForumApi forum, @NotNull JobDispatcher dispatcher, @NotNull Backoff backoff,
+    /** @param followUps work run in order after the jobs of each connected cycle */
+    public Poller(@NotNull ForumApi forum, @NotNull JobDispatcher dispatcher,
+                  @NotNull List<Supplier<CompletableFuture<Void>>> followUps, @NotNull Backoff backoff,
                   @NotNull Clock clock, @NotNull Logger logger) {
         this.forum = forum;
         this.dispatcher = dispatcher;
+        this.followUps = List.copyOf(followUps);
         this.backoff = backoff;
         this.clock = clock;
         this.logger = logger;
     }
 
-    /** Checks the key and the API version. Also the way back from a rejected key, after a reload. */
-    public @NotNull CompletableFuture<HandshakeResult> handshake() {
+    /**
+     * Checks the key and the API version, and returns the resulting state. Fails when the forum can't
+     * be reached. Also the way back from a rejected key, after a reload.
+     */
+    public @NotNull CompletableFuture<ConnectionStatus.State> handshake() {
         return this.forum.handshake().handle((handshake, ex) -> {
             if (ex != null) {
                 ForumException failure = ForumFailures.unwrap(ex);
                 if (failure.kind() == ForumException.Kind.KEY_REJECTED) {
                     rejectKey(failure);
-                    return new HandshakeResult.KeyRejected();
+                    return this.state;
                 }
                 this.state = ConnectionStatus.State.NOT_CONNECTED;
-                return new HandshakeResult.Unreachable(failure);
+                throw failure;
             }
             if (handshake.apiVersion() != API_VERSION) {
                 this.state = ConnectionStatus.State.VERSION_MISMATCH;
                 this.logger.severe("The forum uses CraftLink API version " + handshake.apiVersion()
                         + ", but this plugin needs version " + API_VERSION + ". Update the plugin or the add-on, "
                         + "then run /craftlink reload.");
-                return new HandshakeResult.VersionMismatch(handshake.apiVersion());
+                return this.state;
             }
-            this.state = ConnectionStatus.State.CONNECTED;
             this.serverName = handshake.serverName();
-            return new HandshakeResult.Connected(handshake.serverName());
+            this.state = ConnectionStatus.State.CONNECTED;
+            return this.state;
         });
     }
 
-    /** Polls once and returns how many seconds to wait before the next poll. Never fails. */
+    /** Runs one cycle and returns how many seconds to wait before the next. Never fails. */
     public @NotNull CompletableFuture<Long> pollOnce() {
-        CompletableFuture<Void> work = switch (this.state) {
-            case CONNECTED -> claimAndDispatch();
-            case NOT_CONNECTED -> handshake().thenCompose(result -> switch (result) {
-                case HandshakeResult.Connected connected -> claimAndDispatch();
-                case HandshakeResult.Unreachable unreachable -> CompletableFuture.<Void>failedFuture(unreachable.cause());
-                case HandshakeResult.KeyRejected rejected -> CompletableFuture.<Void>completedFuture(null);
-                case HandshakeResult.VersionMismatch mismatch -> CompletableFuture.<Void>completedFuture(null);
-            });
-            case KEY_REJECTED, VERSION_MISMATCH -> CompletableFuture.completedFuture(null);
+        CompletableFuture<Integer> claimed = switch (this.state) {
+            case CONNECTED -> cycle();
+            case NOT_CONNECTED -> handshake().thenCompose(result -> result == ConnectionStatus.State.CONNECTED
+                    ? cycle()
+                    : CompletableFuture.completedFuture(0));
+            case KEY_REJECTED, VERSION_MISMATCH -> CompletableFuture.completedFuture(0);
         };
-        return work.handle((ignored, ex) -> {
-            if (ex == null) {
-                recordSuccess();
-            } else {
+        return claimed.handle((jobCount, ex) -> {
+            if (ex != null) {
                 recordFailure(ForumFailures.unwrap(ex));
+                return this.backoff.delaySeconds();
             }
-            return this.backoff.delaySeconds();
+            recordSuccess();
+            // A full batch means more work is likely waiting: poll again at once.
+            return jobCount >= CLAIM_LIMIT ? 0L : this.backoff.delaySeconds();
         });
+    }
+
+    public @NotNull ConnectionStatus.State state() {
+        return this.state;
     }
 
     public @NotNull ConnectionStatus status() {
@@ -93,14 +107,17 @@ public final class Poller {
                 this.backoff.backingOff());
     }
 
-    private @NotNull CompletableFuture<Void> claimAndDispatch() {
-        return this.forum.claimJobs(CLAIM_LIMIT).thenCompose(claimed -> {
-            // One job at a time, in the order the forum queued them.
+    /** Claims and runs jobs one at a time, then runs the follow-ups. Completes with the number of jobs. */
+    private @NotNull CompletableFuture<Integer> cycle() {
+        return this.forum.claimJobs(CLAIM_LIMIT).thenCompose(jobs -> {
             CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
-            for (Job job : claimed.jobs()) {
+            for (Job job : jobs) {
                 chain = chain.thenCompose(ignored -> this.dispatcher.dispatch(job));
             }
-            return chain;
+            for (Supplier<CompletableFuture<Void>> followUp : this.followUps) {
+                chain = chain.thenCompose(ignored -> followUp.get());
+            }
+            return chain.thenApply(ignored -> jobs.size());
         });
     }
 
@@ -120,8 +137,8 @@ public final class Poller {
             return;
         }
         if (this.backoff.recordFailure()) {
-            this.logger.warning("Can't reach the forum: " + failure.getMessage()
-                    + ". Retrying with a growing delay, up to 5 minutes.");
+            this.logger.warning("Can't reach the forum: " + failure.getMessage() + ". Retrying with a growing delay, "
+                    + "up to " + Backoff.MAX_SECONDS + " seconds.");
         }
     }
 

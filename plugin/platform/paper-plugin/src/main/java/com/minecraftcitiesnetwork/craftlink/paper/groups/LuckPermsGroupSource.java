@@ -9,8 +9,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.context.ImmutableContextSet;
@@ -18,11 +16,10 @@ import net.luckperms.api.model.group.Group;
 import net.luckperms.api.query.QueryOptions;
 import net.luckperms.api.track.Track;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads a player's groups from LuckPerms, loading offline players from its database. Runs only on a
- * server, so it is verified live; the rules it uses are unit tested.
+ * Reads a player's groups from LuckPerms, loading offline players from its database. LuckPerms' API
+ * is thread-safe, so this runs off the main thread. Verified live; the rules it uses are unit tested.
  */
 public final class LuckPermsGroupSource implements GroupSource {
 
@@ -30,30 +27,21 @@ public final class LuckPermsGroupSource implements GroupSource {
     private static final QueryOptions GLOBAL = QueryOptions.contextual(ImmutableContextSet.empty());
 
     private final LuckPerms luckPerms;
-    private final Executor mainThread;
-    private final Function<UUID, @Nullable String> names;
 
-    /**
-     * @param names the player's name as this server knows it, or null. LuckPerms may store names in
-     *              lower case, so the server's own player cache is used instead.
-     */
-    public LuckPermsGroupSource(@NotNull LuckPerms luckPerms, @NotNull Executor mainThread,
-                                @NotNull Function<UUID, @Nullable String> names) {
+    public LuckPermsGroupSource(@NotNull LuckPerms luckPerms) {
         this.luckPerms = luckPerms;
-        this.mainThread = mainThread;
-        this.names = names;
     }
 
     @Override
     public @NotNull CompletableFuture<Optional<PlayerGroups>> load(@NotNull UUID player) {
-        return this.luckPerms.getUserManager().loadUser(player).thenApplyAsync(user -> {
+        return this.luckPerms.getUserManager().loadUser(player).thenApply(user -> {
             if (user == null) {
-                return Optional.<PlayerGroups>empty();
+                return Optional.empty();
             }
             Set<String> groups = user.getInheritedGroups(GLOBAL).stream().map(Group::getName).collect(Collectors.toSet());
             Map<String, List<String>> tracks = this.luckPerms.getTrackManager().getLoadedTracks().stream()
                     .collect(Collectors.toMap(Track::getName, Track::getGroups));
-            return Optional.of(new PlayerGroups(this.names.apply(player), groups, TrackRule.tracksHolding(groups, tracks)));
-        }, this.mainThread);
+            return Optional.of(new PlayerGroups(groups, TrackRule.tracksHolding(groups, tracks)));
+        });
     }
 }

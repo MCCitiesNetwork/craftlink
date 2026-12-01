@@ -23,17 +23,17 @@ public final class ForumJson {
 
     public static @NotNull Handshake handshake(@NotNull String body) {
         JsonObject root = object(body);
-        return new Handshake(integer(root, "api_version"), string(root, "addon_version"), string(root, "server_name"));
+        return new Handshake(integer(root, "api_version"), string(root, "server_name"));
     }
 
-    public static @NotNull LinkCode linkCode(@NotNull String body) {
-        JsonObject root = object(body);
-        return new LinkCode(string(root, "url"), longValue(root, "expires_at"));
+    /** The address of a new link code. */
+    public static @NotNull String linkCodeUrl(@NotNull String body) {
+        return string(object(body), "url");
     }
 
-    public static @NotNull ClaimedJobs claimedJobs(@NotNull String body) {
-        JsonObject root = object(body);
-        JsonElement jobsElement = root.get("jobs");
+    /** The jobs in a claim reply. */
+    public static @NotNull List<Job> jobs(@NotNull String body) {
+        JsonElement jobsElement = object(body).get("jobs");
         if (jobsElement == null || !jobsElement.isJsonArray()) {
             throw missing("jobs");
         }
@@ -44,7 +44,12 @@ public final class ForumJson {
             }
             jobs.add(job(element.getAsJsonObject()));
         }
-        return new ClaimedJobs(jobs, integer(root, "lease_seconds"));
+        return List.copyOf(jobs);
+    }
+
+    /** The forum account in a linked or unlinked job's payload. */
+    public static @NotNull ForumUser forumUser(@NotNull JsonObject payload) {
+        return new ForumUser(integer(payload, "forum_user_id"), string(payload, "forum_username"));
     }
 
     /** The first error in the body, or empty when the body carries no errors. */

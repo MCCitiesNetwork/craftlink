@@ -3,8 +3,6 @@ package com.minecraftcitiesnetwork.craftlink.groups;
 import com.minecraftcitiesnetwork.craftlink.FakeForumApi;
 import com.minecraftcitiesnetwork.craftlink.RecordingLog;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
-import com.minecraftcitiesnetwork.craftlink.forum.GroupReportOutcome;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,17 +21,17 @@ class GroupReporterTest {
 
     private final FakeForumApi forum = new FakeForumApi();
     private final RecordingLog log = new RecordingLog();
-    private final Map<UUID, PlayerGroups> players = new HashMap<>(Map.of(
-            NOTCH, new PlayerGroups("Notch", Set.of("vip"), Set.of("donor")),
-            JEB, new PlayerGroups(null, Set.of("default"), Set.of())));
+    private final Map<UUID, PlayerGroups> players = Map.of(
+            NOTCH, new PlayerGroups(Set.of("vip"), Set.of("donor")),
+            JEB, new PlayerGroups(Set.of("default"), Set.of()));
     private final GroupSource source = player -> CompletableFuture.completedFuture(Optional.ofNullable(this.players.get(player)));
     private final GroupReporter reporter = new GroupReporter(this.forum, this.source, this.log.logger);
 
     @Test
     void severalChangesToOnePlayerSendOneReport() {
-        this.reporter.mark(NOTCH);
-        this.reporter.mark(NOTCH);
-        this.reporter.mark(NOTCH);
+        this.reporter.mark(NOTCH, "Notch");
+        this.reporter.mark(NOTCH, null);
+        this.reporter.mark(NOTCH, null);
 
         this.reporter.flush().join();
 
@@ -41,45 +39,44 @@ class GroupReporterTest {
     }
 
     @Test
+    void aPlayerMarkedWithoutANameIsReportedWithoutOne() {
+        this.reporter.mark(JEB, null);
+
+        this.reporter.flush().join();
+
+        Assertions.assertEquals(List.of(JEB + " null [default] []"), this.forum.reports);
+    }
+
+    @Test
     void eachMarkedPlayerIsReportedOnceAndThenUnmarked() {
-        this.reporter.mark(NOTCH);
-        this.reporter.mark(JEB);
+        this.reporter.mark(NOTCH, "Notch");
+        this.reporter.mark(JEB, null);
 
         this.reporter.flush().join();
         this.reporter.flush().join();
 
         Assertions.assertEquals(2, this.forum.reports.size());
-        Assertions.assertTrue(this.forum.reports.contains(JEB + " null [default] []"));
     }
 
     @Test
-    void anUnlinkedPlayerIsUnmarked() {
-        this.forum.groupReply = () -> CompletableFuture.completedFuture(new GroupReportOutcome.NotLinked());
-        this.reporter.mark(NOTCH);
-
-        this.reporter.flush().join();
-        this.reporter.flush().join();
-
-        Assertions.assertEquals(1, this.forum.reports.size());
-    }
-
-    @Test
-    void aForumFailureKeepsThePlayerMarkedForTheNextFlush() {
+    void aForumFailureStopsTheFlushAndKeepsEveryoneMarked() {
         this.forum.groupReply = () -> FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
-        this.reporter.mark(NOTCH);
+        this.reporter.mark(NOTCH, "Notch");
+        this.reporter.mark(JEB, null);
+
+        Assertions.assertThrows(CompletionException.class, () -> this.reporter.flush().join());
+        Assertions.assertEquals(1, this.forum.reports.size());
+
+        this.forum.groupReply = () -> CompletableFuture.completedFuture(null);
         this.reporter.flush().join();
 
-        this.forum.groupReply = () -> CompletableFuture.completedFuture(new GroupReportOutcome.Applied());
-        this.reporter.flush().join();
-        this.reporter.flush().join();
-
-        Assertions.assertEquals(2, this.forum.reports.size());
+        Assertions.assertEquals(3, this.forum.reports.size());
+        Assertions.assertTrue(this.forum.reports.contains(NOTCH + " Notch [vip] [donor]"));
     }
 
     @Test
     void aPlayerLuckPermsDoesNotKnowIsUnmarkedWithOneWarning() {
-        UUID stranger = UUID.randomUUID();
-        this.reporter.mark(stranger);
+        this.reporter.mark(UUID.randomUUID(), null);
 
         this.reporter.flush().join();
         this.reporter.flush().join();
@@ -89,10 +86,10 @@ class GroupReporterTest {
     }
 
     @Test
-    void aResyncReportsAtOnce() {
+    void aResyncReportsAtOnceWithoutAName() {
         this.reporter.resync(NOTCH).join();
 
-        Assertions.assertEquals(List.of(NOTCH + " Notch [vip] [donor]"), this.forum.reports);
+        Assertions.assertEquals(List.of(NOTCH + " null [vip] [donor]"), this.forum.reports);
     }
 
     @Test

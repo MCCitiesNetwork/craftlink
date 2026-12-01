@@ -1,7 +1,7 @@
 package com.minecraftcitiesnetwork.craftlink.paper.groups;
 
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -9,24 +9,19 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Marks players whose groups should be reported: on join here, and (wired in the plugin class) on
- * LuckPerms node changes made on this server.
+ * Marks joining players so their groups are reported, with the name they joined under: the one name
+ * the server knows for certain. LuckPerms node changes are marked in the plugin class.
  */
 public final class GroupChangeListener implements Listener {
 
-    private final Consumer<UUID> markChanged;
+    private final BiConsumer<UUID, String> mark;
 
-    public GroupChangeListener(@NotNull Consumer<UUID> markChanged) {
-        this.markChanged = markChanged;
+    public GroupChangeListener(@NotNull BiConsumer<UUID, String> mark) {
+        this.mark = mark;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(@NotNull PlayerJoinEvent event) {
-        onChange(event.getPlayer().getUniqueId());
-    }
-
-    /** Called with plain values so a test needs no event. */
-    public void onChange(@NotNull UUID player) {
-        this.markChanged.accept(player);
+        this.mark.accept(event.getPlayer().getUniqueId(), event.getPlayer().getName());
     }
 }

@@ -15,11 +15,10 @@ import com.minecraftcitiesnetwork.craftlink.paper.config.PluginFiles;
 import com.minecraftcitiesnetwork.craftlink.paper.groups.GroupChangeListener;
 import com.minecraftcitiesnetwork.craftlink.paper.groups.LuckPermsGroupSource;
 import com.minecraftcitiesnetwork.craftlink.paper.job.LinkedJobHandler;
-import com.minecraftcitiesnetwork.craftlink.paper.job.ResyncJobHandler;
 import com.minecraftcitiesnetwork.craftlink.paper.job.UnlinkedJobHandler;
 import com.minecraftcitiesnetwork.craftlink.poll.Backoff;
-import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
 import com.minecraftcitiesnetwork.craftlink.poll.Poller;
+import com.minecraftcitiesnetwork.craftlink.status.StatusReporter;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
@@ -28,6 +27,7 @@ import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
 import net.luckperms.api.event.node.NodeMutateEvent;
@@ -56,11 +57,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
     private final AtomicReference<CraftLinkSettings> settings = new AtomicReference<>();
     private final MessageContainer messages = new MessageContainer();
+    // The one background thread: polling, HTTP replies and file reloads. Shut down in onDisable.
     private @Nullable ScheduledExecutorService executor;
-    private @Nullable Poller poller;
-    private @Nullable GroupReporter reporter;
-    private @Nullable ForumApi forumApi;
-    private @Nullable Executor mainThreadExecutor;
 
     @Override
     public void onEnable() {
@@ -89,47 +87,44 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 .executor(pool)
                 .build();
         ForumApi forum = new HttpForumApi(http, () -> this.settings.get().connection());
-        this.forumApi = forum;
-        this.mainThreadExecutor = mainThread;
-        Backoff backoff = new Backoff(() -> this.settings.get().pollIntervalSeconds());
-        Consumer<Event> events = event -> getServer().getPluginManager().callEvent(event);
+
         // LuckPerms is a required dependency, so it is loaded before this plugin enables.
         LuckPerms luckPerms = LuckPermsProvider.get();
-        GroupReporter groupReporter = new GroupReporter(forum,
-                new LuckPermsGroupSource(luckPerms, mainThread, id -> getServer().getOfflinePlayer(id).getName()),
-                getLogger());
-        this.reporter = groupReporter;
+        GroupReporter groups = new GroupReporter(forum, new LuckPermsGroupSource(luckPerms), getLogger());
+        Consumer<Event> events = event -> getServer().getPluginManager().callEvent(event);
         JobDispatcher dispatcher = new JobDispatcher(forum, Map.of(
                 "linked", new LinkedJobHandler(this.settings, this.messages, id -> getServer().getPlayer(id),
                         command -> getServer().dispatchCommand(getServer().getConsoleSender(), command), events,
-                        groupReporter::mark, mainThread),
+                        groups::mark, mainThread),
                 "unlinked", new UnlinkedJobHandler(events, mainThread),
-                "resync", new ResyncJobHandler(groupReporter::resync)));
+                "resync", job -> groups.resync(job.player())));
+        StatusReporter status = new StatusReporter(forum, () -> CompletableFuture.supplyAsync(() -> new ServerStatus(
+                getServer().getOnlinePlayers().size(), getServer().getMaxPlayers(), getServer().getMinecraftVersion()),
+                mainThread), Clock.systemUTC());
+        Poller poller = new Poller(forum, dispatcher, List.of(groups::flush, status::report),
+                new Backoff(() -> this.settings.get().pollIntervalSeconds()), Clock.systemDefaultZone(), getLogger());
 
-        GroupChangeListener groupChanges = new GroupChangeListener(groupReporter::mark);
-        getServer().getPluginManager().registerEvents(groupChanges, this);
+        getServer().getPluginManager().registerEvents(new GroupChangeListener(groups::mark), this);
         // Fires only on the server where the change was made, so one server reports it.
         luckPerms.getEventBus().subscribe(this, NodeMutateEvent.class, event -> {
             if (event.isUser()) {
-                groupChanges.onChange(((User) event.getTarget()).getUniqueId());
+                groups.mark(((User) event.getTarget()).getUniqueId(), null);
             }
         });
-        Poller activePoller = new Poller(forum, dispatcher, backoff, Clock.systemDefaultZone(), getLogger());
-        this.poller = activePoller;
-        LinkService links = new LinkService(forum, () -> activePoller.status().state());
+
+        LinkService links = new LinkService(forum, poller::state);
         LinkReplies linkReplies = new LinkReplies(this.messages);
         StatusReplies statusReplies = new StatusReplies(this.messages, ZoneId.systemDefault());
-
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(LinkCommand.create(links, linkReplies, this.messages, mainThread),
                     LinkCommand.DESCRIPTION);
-            event.registrar().register(CraftLinkCommand.create(activePoller, statusReplies,
-                    () -> this.settings.get().forumUrl(), () -> reload(mainThread), this.messages, mainThread),
+            event.registrar().register(CraftLinkCommand.create(poller, statusReplies,
+                    () -> this.settings.get().forumUrl(), () -> reload(pool, mainThread), this.messages, mainThread),
                     CraftLinkCommand.DESCRIPTION);
         });
 
-        // The first poll runs the handshake.
-        pool.execute(this::pollLoop);
+        // The first cycle runs the handshake.
+        pool.execute(new PollLoop(pool, poller, getLogger())::run);
     }
 
     @Override
@@ -149,59 +144,26 @@ public final class CraftLinkPlugin extends JavaPlugin {
         }
     }
 
-    /**
-     * Polls, reports changed players' groups, then schedules the next poll after the delay the poller
-     * asks for. Polls never overlap.
-     */
-    private void pollLoop() {
-        ScheduledExecutorService pool = this.executor;
-        Poller activePoller = this.poller;
-        if (pool == null || activePoller == null) {
-            return;
-        }
-        GroupReporter activeReporter = this.reporter;
-        activePoller.pollOnce()
-                .thenCompose(delay -> activeReporter != null
-                        && activePoller.status().state() == ConnectionStatus.State.CONNECTED
-                        ? activeReporter.flush().thenCompose(ignored -> reportStatus()).thenApply(ignored -> delay)
-                        : CompletableFuture.completedFuture(delay))
-                .whenComplete((delay, ex) -> {
-                    if (pool.isShutdown()) {
-                        return;
-                    }
-                    long next = delay != null ? delay : this.settings.get().pollIntervalSeconds();
-                    try {
-                        pool.schedule(this::pollLoop, next, TimeUnit.SECONDS);
-                    } catch (RejectedExecutionException stopping) {
-                        // The plugin is shutting down between the check above and this call; nothing to schedule.
-                        getLogger().fine("Not scheduling another poll: CraftLink is stopping.");
-                    }
-                });
-    }
+    /** Runs a cycle, then schedules the next after the delay the poller asks for. Cycles never overlap. */
+    private record PollLoop(@NotNull ScheduledExecutorService pool, @NotNull Poller poller, @NotNull Logger logger) {
 
-    /** Reports players and version for the forum's status widget. Never fails: the poller handles outages. */
-    private @NotNull CompletableFuture<Void> reportStatus() {
-        ForumApi forum = this.forumApi;
-        Executor mainThread = this.mainThreadExecutor;
-        if (forum == null || mainThread == null) {
-            return CompletableFuture.completedFuture(null);
+        void run() {
+            this.poller.pollOnce().thenAccept(delay -> {
+                try {
+                    this.pool.schedule(this::run, delay, TimeUnit.SECONDS);
+                } catch (RejectedExecutionException stopping) {
+                    // The plugin is shutting down; there is nothing to schedule.
+                    this.logger.fine("Not scheduling another poll: CraftLink is stopping.");
+                }
+            });
         }
-        return CompletableFuture
-                .supplyAsync(() -> new ServerStatus(getServer().getOnlinePlayers().size(), getServer().getMaxPlayers(),
-                        getServer().getMinecraftVersion()), mainThread)
-                .thenCompose(forum::reportStatus)
-                .exceptionally(ex -> null);
     }
 
     /**
      * Reads both files off the main thread and swaps them in on it, only when both loaded. A broken
      * file leaves the previous settings in force.
      */
-    private @NotNull CompletableFuture<Boolean> reload(@NotNull Executor mainThread) {
-        ScheduledExecutorService pool = this.executor;
-        if (pool == null) {
-            return CompletableFuture.completedFuture(false);
-        }
+    private @NotNull CompletableFuture<Boolean> reload(@NotNull Executor io, @NotNull Executor mainThread) {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 return new Loaded(loadSettings(), loadMessages());
@@ -209,7 +171,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 getLogger().log(Level.WARNING, "Reload failed; keeping the previous settings.", ex);
                 return null;
             }
-        }, pool).thenApplyAsync(loaded -> {
+        }, io).thenApplyAsync(loaded -> {
             if (loaded == null) {
                 return false;
             }
