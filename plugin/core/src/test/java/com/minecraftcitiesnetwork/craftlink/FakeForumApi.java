@@ -1,0 +1,65 @@
+package com.minecraftcitiesnetwork.craftlink;
+
+import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
+import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
+import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+import org.jetbrains.annotations.NotNull;
+
+/** A scripted ForumApi that records what was sent to it. */
+public final class FakeForumApi implements ForumApi {
+
+    public Supplier<CompletableFuture<Handshake>> handshake =
+            () -> CompletableFuture.completedFuture(new Handshake(1, "0.1.0", "Survival"));
+    public Supplier<CompletableFuture<ClaimedJobs>> claim =
+            () -> CompletableFuture.completedFuture(new ClaimedJobs(List.of(), 60));
+    public Supplier<CompletableFuture<LinkCodeOutcome>> linkCode = () -> failing(ForumException.Kind.SERVER_ERROR);
+    public Supplier<CompletableFuture<Void>> completeReply = () -> CompletableFuture.completedFuture(null);
+    public final List<Long> completed = new ArrayList<>();
+    public final Map<Long, String> failed = new LinkedHashMap<>();
+    public int handshakeCalls;
+    public int claimCalls;
+    public int linkCodeCalls;
+
+    public static <T> @NotNull CompletableFuture<T> failing(ForumException.@NotNull Kind kind) {
+        return CompletableFuture.failedFuture(new ForumException(kind, kind.name()));
+    }
+
+    @Override
+    public @NotNull CompletableFuture<Handshake> handshake() {
+        this.handshakeCalls++;
+        return this.handshake.get();
+    }
+
+    @Override
+    public @NotNull CompletableFuture<LinkCodeOutcome> requestLinkCode(@NotNull UUID player, @NotNull String name) {
+        this.linkCodeCalls++;
+        return this.linkCode.get();
+    }
+
+    @Override
+    public @NotNull CompletableFuture<ClaimedJobs> claimJobs(int limit) {
+        this.claimCalls++;
+        return this.claim.get();
+    }
+
+    @Override
+    public @NotNull CompletableFuture<Void> complete(long jobId) {
+        this.completed.add(jobId);
+        return this.completeReply.get();
+    }
+
+    @Override
+    public @NotNull CompletableFuture<Void> fail(long jobId, @NotNull String reason) {
+        this.failed.put(jobId, reason);
+        return CompletableFuture.completedFuture(null);
+    }
+}
