@@ -1,0 +1,32 @@
+# <green> happened  <red> did not  <yellow> a state  <gold> the subject
+# <white> a live value or a command  <gray> a hint  <dark_gray> structure only
+# <prefix> is on lines that stand alone.
+prefix: '<gradient:#5BC0EB:#9BC53D><b>CraftLink</b></gradient> <dark_gray>»<reset>'
+
+link:
+  # <url>. Clicking the line opens the link.
+  open: '<prefix> <green>Click here to link your forum account: <white><u><url></u></white>'
+  # <forum_user>
+  already-linked: '<prefix> <yellow>Your account is already linked to <gold><forum_user></gold>.'
+  unavailable: '<prefix> <red>Linking is unavailable right now. Please tell a staff member.'
+  forum-unreachable: '<prefix> <red>The forum can''t be reached right now. Try again in a minute.'
+  players-only: '<prefix> <red>Only players can link an account.'
+  # <forum_user>
+  linked: '<prefix> <green>Your account is now linked to <gold><forum_user></gold>.'
+
+status:
+  # <url> <server>
+  connected: '<prefix> <green>Connected to <white><url></white> as <gold><server></gold>.'
+  # <url>
+  not-connected: '<prefix> <yellow>Not connected to <white><url></white> yet.'
+  key-rejected: '<prefix> <red>The forum rejected the API key. Check <white>api-key</white> in config.yml.'
+  version-mismatch: '<prefix> <red>The forum and this plugin use different API versions. Update one of them.'
+  # <time>
+  last-poll: '<gray>Last successful poll: <white><time></white>.'
+  never-polled: '<gray>No successful poll yet.'
+  # <seconds>
+  backing-off: '<gray>The forum is unreachable. Next try in <white><seconds></white> seconds.'
+
+reload:
+  success: '<prefix> <green>CraftLink reloaded.'
+  failed: '<prefix> <red>Reload failed, so the previous settings are still in use. See the console.'

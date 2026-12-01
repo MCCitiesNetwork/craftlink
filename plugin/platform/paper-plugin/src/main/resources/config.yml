@@ -1,0 +1,15 @@
+# The forum's address, without a trailing slash. Example: https://forum.example.com
+forum-url: https://forum.example.com
+
+# A XenForo API key for this server. In the ACP go to Setup > API keys, add a "Guest" key,
+# and give it only the craftlink:server scope. Use a separate key for each server.
+api-key: ''
+
+# How often this server asks the forum for new work, in seconds. Minimum 2.
+poll-interval-seconds: 10
+
+on-link:
+  # Console commands run on this server when a player links their account here.
+  # Placeholders: <player> (Minecraft name), <uuid>, <forum_user> (forum username).
+  # Example: - 'lp user <player> parent add linked'
+  commands: []
