@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<template_modifications>
+  <modification type="public" template="account_wrapper" modification_key="mcn_craftlink_account_link" description="Adds the Minecraft account link to the account menu" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<a class="blockLink {{ $pageSelected == 'following' ? 'is-selected' : '' }}" href="{{ link('account/following') }}">]]></find>
+    <replace><![CDATA[<a class="blockLink {{ $pageSelected == 'mcn_craftlink_minecraft' ? 'is-selected' : '' }}" href="{{ link('account/minecraft') }}">
+					{{ phrase('mcn_craftlink_minecraft_account') }}
+				</a>
+				$0]]></replace>
+  </modification>
+  <modification type="public" template="account_visitor_menu" modification_key="mcn_craftlink_visitor_menu_link" description="Adds the Minecraft account link to the visitor menu" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<li><a href="{{ link('account/following') }}" class="menu-linkRow">]]></find>
+    <replace><![CDATA[<li><a href="{{ link('account/minecraft') }}" class="menu-linkRow">{{ phrase('mcn_craftlink_minecraft_account') }}</a></li>
+		$0]]></replace>
+  </modification>
+  <modification type="admin" template="user_edit" modification_key="mcn_craftlink_user_edit" description="Adds the Minecraft account fields above the user editor's Save button" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<xf:submitrow icon="save" sticky="true" />]]></find>
+    <replace><![CDATA[<xf:if is="$user.user_id">
+					<h3 class="block-formSectionHeader">
+						<span class="collapseTrigger collapseTrigger--block is-active" data-xf-click="toggle" data-target="< :up:next">
+							<span class="block-formSectionHeader-aligner">{{ phrase('mcn_craftlink_minecraft_account') }}</span>
+						</span>
+					</h3>
+					<div class="block-body block-body--collapsible is-active">
+						<xf:textboxrow name="mcn_craftlink_uuid" value="{$user.CraftLink.minecraft_uuid}"
+							label="{{ phrase('mcn_craftlink_minecraft_uuid') }}"
+							explain="{{ phrase('mcn_craftlink_admin_link_explain') }}" />
+						<xf:textboxrow name="mcn_craftlink_name" value="{$user.CraftLink.minecraft_name}"
+							label="{{ phrase('mcn_craftlink_minecraft_name') }}" maxlength="17" />
+					</div>
+				</xf:if>
+
+				$0]]></replace>
+  </modification>
+</template_modifications>

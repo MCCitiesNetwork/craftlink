@@ -19,5 +19,13 @@
   "mcn_craftlink_linked_message": "Your Minecraft account is linked.",
   "mcn_craftlink_code_invalid": "This link has expired or was already used. Type /link in game for a new one.",
   "mcn_craftlink_already_linked_you": "Your forum account is already linked to a Minecraft account.",
-  "mcn_craftlink_already_linked_other": "That Minecraft account is already linked to another forum account."
+  "mcn_craftlink_already_linked_other": "That Minecraft account is already linked to another forum account.",
+  "mcn_craftlink_minecraft_account": "Minecraft account",
+  "mcn_craftlink_minecraft_uuid": "Minecraft UUID",
+  "mcn_craftlink_minecraft_name": "Minecraft name",
+  "mcn_craftlink_admin_link_explain": "Fill both to link this member, or clear both to unlink.",
+  "mcn_craftlink_not_linked": "Not linked. Type /link in game to link your account.",
+  "mcn_craftlink_linked_on": "Linked {date}",
+  "mcn_craftlink_unlink": "Unlink",
+  "mcn_craftlink_unlink_question": "Unlink Minecraft account <b>{name}</b> from your forum account?"
 }
