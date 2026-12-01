@@ -1,0 +1,99 @@
+package com.minecraftcitiesnetwork.craftlink.paper.job;
+
+import com.google.gson.JsonObject;
+import com.minecraftcitiesnetwork.craftlink.api.event.PlayerLinkedEvent;
+import com.minecraftcitiesnetwork.craftlink.forum.Job;
+import com.minecraftcitiesnetwork.craftlink.paper.TestFiles;
+import com.minecraftcitiesnetwork.craftlink.paper.config.CraftLinkSettings;
+import com.minecraftcitiesnetwork.craftlink.paper.config.OnLinkSettings;
+import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
+import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicReference;
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
+import org.bukkit.event.Event;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+class LinkedJobHandlerTest {
+
+    private static final UUID PLAYER = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
+
+    private static final class RecordingAudience implements Audience {
+        final List<Component> received = new ArrayList<>();
+
+        @Override
+        public void sendMessage(@NotNull Component message) {
+            this.received.add(message);
+        }
+    }
+
+    private final MessageContainer messages = TestFiles.shippedMessages();
+    private final RecordingAudience audience = new RecordingAudience();
+    private final List<String> console = new ArrayList<>();
+    private final List<Event> events = new ArrayList<>();
+
+    @Test
+    void everyOnLinkCommandRunsWithItsPlaceholdersFilled() {
+        handler(this.audience, List.of("lp user <player> parent add linked", "say <forum_user>"))
+                .handle(job(true)).join();
+
+        Assertions.assertEquals(List.of("lp user Notch parent add linked", "say Steve"), this.console);
+    }
+
+    @Test
+    void anOnlinePlayerIsToldTheirAccountIsLinked() {
+        handler(this.audience, List.of()).handle(job(true)).join();
+
+        Assertions.assertEquals(List.of(this.messages.messageFor(MessageKeys.LINK_LINKED,
+                MessageContainer.value("forum_user", "Steve"))), this.audience.received);
+    }
+
+    @Test
+    void anOfflinePlayerGetsNoMessageButCommandsStillRun() {
+        handler(null, List.of("say <player>")).handle(job(true)).join();
+
+        Assertions.assertEquals(List.of("say Notch"), this.console);
+    }
+
+    @Test
+    void theLinkedEventCarriesTheForumAccount() {
+        handler(this.audience, List.of()).handle(job(true)).join();
+
+        PlayerLinkedEvent event = Assertions.assertInstanceOf(PlayerLinkedEvent.class, this.events.get(0));
+        Assertions.assertEquals(PLAYER, event.player());
+        Assertions.assertEquals(3, event.forumUserId());
+        Assertions.assertEquals("Steve", event.forumUsername());
+    }
+
+    @Test
+    void aJobWithoutTheForumAccountFailsAndRunsNothing() {
+        CompletionException ex = Assertions.assertThrows(CompletionException.class,
+                () -> handler(this.audience, List.of("say hi")).handle(job(false)).join());
+
+        Assertions.assertInstanceOf(IllegalArgumentException.class, ex.getCause());
+        Assertions.assertTrue(this.console.isEmpty());
+    }
+
+    private @NotNull LinkedJobHandler handler(@Nullable Audience online, @NotNull List<String> commands) {
+        AtomicReference<CraftLinkSettings> settings = new AtomicReference<>(
+                new CraftLinkSettings("https://f", "k", 10, new OnLinkSettings(commands)));
+        return new LinkedJobHandler(settings, this.messages, id -> online, this.console::add, this.events::add,
+                Runnable::run);
+    }
+
+    private static @NotNull Job job(boolean withForumUser) {
+        JsonObject payload = new JsonObject();
+        if (withForumUser) {
+            payload.addProperty("forum_user_id", 3);
+            payload.addProperty("forum_username", "Steve");
+        }
+        return new Job(12, "linked", PLAYER, "Notch", payload);
+    }
+}
