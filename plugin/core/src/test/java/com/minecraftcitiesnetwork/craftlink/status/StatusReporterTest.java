@@ -8,8 +8,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
+import java.util.Optional;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -43,49 +42,58 @@ class StatusReporterTest {
     private final SteppedClock clock = new SteppedClock();
     private ServerStatus current = FIVE;
     private final StatusReporter reporter = new StatusReporter(this.forum,
-            () -> CompletableFuture.completedFuture(this.current), this.clock);
+            () -> Optional.of(this.current), this.clock);
 
     @Test
     void theFirstReportIsSent() {
-        this.reporter.report().join();
+        this.reporter.report();
 
         Assertions.assertEquals(List.of(FIVE), this.forum.statuses);
     }
 
     @Test
     void anUnchangedStatusIsNotSentAgainWithinTheHeartbeat() {
-        this.reporter.report().join();
+        this.reporter.report();
         this.clock.now = this.clock.now.plusSeconds(29);
-        this.reporter.report().join();
+        this.reporter.report();
 
         Assertions.assertEquals(List.of(FIVE), this.forum.statuses);
     }
 
     @Test
     void anUnchangedStatusIsSentAgainAtTheHeartbeat() {
-        this.reporter.report().join();
+        this.reporter.report();
         this.clock.now = this.clock.now.plus(StatusReporter.HEARTBEAT);
-        this.reporter.report().join();
+        this.reporter.report();
 
         Assertions.assertEquals(List.of(FIVE, FIVE), this.forum.statuses);
     }
 
     @Test
     void aChangedStatusIsSentAtOnce() {
-        this.reporter.report().join();
+        this.reporter.report();
         this.current = SIX;
-        this.reporter.report().join();
+        this.reporter.report();
 
         Assertions.assertEquals(List.of(FIVE, SIX), this.forum.statuses);
     }
 
     @Test
-    void aFailedReportIsSentAgainNextTime() {
-        this.forum.statusReply = () -> FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
-        Assertions.assertThrows(CompletionException.class, () -> this.reporter.report().join());
+    void aBusyMainThreadSkipsTheReport() {
+        StatusReporter busy = new StatusReporter(this.forum, Optional::empty, this.clock);
 
-        this.forum.statusReply = () -> CompletableFuture.completedFuture(null);
-        this.reporter.report().join();
+        busy.report();
+
+        Assertions.assertTrue(this.forum.statuses.isEmpty());
+    }
+
+    @Test
+    void aFailedReportIsSentAgainNextTime() {
+        this.forum.statusReply = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
+        Assertions.assertThrows(ForumException.class, this.reporter::report);
+
+        this.forum.statusReply = () -> null;
+        this.reporter.report();
 
         Assertions.assertEquals(List.of(FIVE, FIVE), this.forum.statuses);
     }

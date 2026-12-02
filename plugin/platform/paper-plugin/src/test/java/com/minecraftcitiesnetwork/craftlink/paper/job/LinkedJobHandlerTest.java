@@ -9,9 +9,14 @@ import com.minecraftcitiesnetwork.craftlink.paper.config.CraftLinkSettings;
 import com.minecraftcitiesnetwork.craftlink.paper.config.OnLinkSettings;
 import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
@@ -24,6 +29,8 @@ import org.junit.jupiter.api.Test;
 class LinkedJobHandlerTest {
 
     private static final UUID PLAYER = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
+    private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
+    private static final Instant DEADLINE = NOW.plusSeconds(50);
 
     private static final class RecordingAudience implements Audience {
         final List<Component> received = new ArrayList<>();
@@ -41,31 +48,31 @@ class LinkedJobHandlerTest {
     private final List<String> markedForGroups = new ArrayList<>();
 
     @Test
-    void everyOnLinkCommandRunsWithItsPlaceholdersFilled() {
+    void everyOnLinkCommandRunsWithItsPlaceholdersFilled() throws Exception {
         handler(this.audience, List.of("lp user <player> parent add linked", "say <forum_user>"))
-                .handle(job(true)).join();
+                .handle(job(true), DEADLINE);
 
         Assertions.assertEquals(List.of("lp user Notch parent add linked", "say Steve"), this.console);
     }
 
     @Test
-    void anOnlinePlayerIsToldTheirAccountIsLinked() {
-        handler(this.audience, List.of()).handle(job(true)).join();
+    void anOnlinePlayerIsToldTheirAccountIsLinked() throws Exception {
+        handler(this.audience, List.of()).handle(job(true), DEADLINE);
 
         Assertions.assertEquals(List.of(this.messages.messageFor(MessageKeys.LINK_LINKED,
                 MessageContainer.value("forum_user", "Steve"))), this.audience.received);
     }
 
     @Test
-    void anOfflinePlayerGetsNoMessageButCommandsStillRun() {
-        handler(null, List.of("say <player>")).handle(job(true)).join();
+    void anOfflinePlayerGetsNoMessageButCommandsStillRun() throws Exception {
+        handler(null, List.of("say <player>")).handle(job(true), DEADLINE);
 
         Assertions.assertEquals(List.of("say Notch"), this.console);
     }
 
     @Test
-    void theLinkedEventCarriesTheForumAccount() {
-        handler(this.audience, List.of()).handle(job(true)).join();
+    void theLinkedEventCarriesTheForumAccount() throws Exception {
+        handler(this.audience, List.of()).handle(job(true), DEADLINE);
 
         PlayerLinkedEvent event = Assertions.assertInstanceOf(PlayerLinkedEvent.class, this.events.get(0));
         Assertions.assertEquals(PLAYER, event.player());
@@ -74,24 +81,43 @@ class LinkedJobHandlerTest {
     }
 
     @Test
-    void aLinkedPlayerIsMarkedWithTheirNameSoTheirGroupsAreReported() {
-        handler(this.audience, List.of()).handle(job(true)).join();
+    void aLinkedPlayerIsMarkedWithTheirNameSoTheirGroupsAreReported() throws Exception {
+        handler(this.audience, List.of()).handle(job(true), DEADLINE);
 
         Assertions.assertEquals(List.of(PLAYER + " Notch"), this.markedForGroups);
     }
 
     @Test
-    void aJobWithoutTheForumAccountFailsAndRunsNothing() {
+    void aMainThreadThatMissesTheDeadlineFailsTheJobAndNeverRunsTheCommands() {
+        // A frozen main thread: the task waits in a queue that only runs after the deadline.
+        List<Runnable> queued = new ArrayList<>();
+        LinkedJobHandler handler = handler(this.audience, List.of("say <player>"), queued::add);
+
+        Assertions.assertThrows(TimeoutException.class, () -> handler.handle(job(true), NOW));
+        queued.forEach(Runnable::run);
+
+        Assertions.assertTrue(this.console.isEmpty(), "another server may have taken the job; it must not run twice");
+        Assertions.assertTrue(this.events.isEmpty());
+    }
+
+    @Test
+    void aJobWithoutTheForumAccountFailsAndRunsNothing() throws Exception {
         // The dispatcher turns the throw into a failed job.
-        Assertions.assertThrows(ForumException.class, () -> handler(this.audience, List.of("say hi")).handle(job(false)));
+        Assertions.assertThrows(ForumException.class, () -> handler(this.audience, List.of("say hi")).handle(job(false), DEADLINE));
         Assertions.assertTrue(this.console.isEmpty());
     }
 
     private @NotNull LinkedJobHandler handler(@Nullable Audience online, @NotNull List<String> commands) {
+        return handler(online, commands, Runnable::run);
+    }
+
+    private @NotNull LinkedJobHandler handler(@Nullable Audience online, @NotNull List<String> commands,
+                                              @NotNull Executor mainThread) {
         AtomicReference<CraftLinkSettings> settings = new AtomicReference<>(
                 new CraftLinkSettings("https://f", "k", 10, new OnLinkSettings(commands)));
         return new LinkedJobHandler(settings, this.messages, id -> online, this.console::add, this.events::add,
-                (player, name) -> this.markedForGroups.add(player + " " + name), Runnable::run);
+                (player, name) -> this.markedForGroups.add(player + " " + name), mainThread,
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static @NotNull Job job(boolean withForumUser) {

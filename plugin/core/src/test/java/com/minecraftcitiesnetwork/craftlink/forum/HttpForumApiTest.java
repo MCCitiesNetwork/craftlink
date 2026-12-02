@@ -7,14 +7,13 @@ import java.net.ServerSocket;
 import java.net.http.HttpClient;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CancellationException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class HttpForumApiTest {
 
@@ -35,10 +34,19 @@ class HttpForumApiTest {
     }
 
     @Test
+    void anInterruptedRequestMeansStoppingNotAForumFailure() {
+        this.server.respond(200, ContractSamples.read("handshake.response.json"));
+        Thread.currentThread().interrupt();
+
+        Assertions.assertThrows(CancellationException.class, () -> this.api.handshake());
+        Assertions.assertTrue(Thread.interrupted(), "the interrupt is kept for the caller");
+    }
+
+    @Test
     void theHandshakeSendsTheKeyAndReadsTheReply() throws Exception {
         this.server.respond(200, ContractSamples.read("handshake.response.json"));
 
-        Handshake handshake = this.api.handshake().get(5, TimeUnit.SECONDS);
+        Handshake handshake = this.api.handshake();
 
         Assertions.assertEquals("Survival", handshake.serverName());
         FakeForumServer.Request request = this.server.onlyRequest();
@@ -52,7 +60,7 @@ class HttpForumApiTest {
     void aLinkCodeRequestSendsTheContractBodyWithAnExactContentType() throws Exception {
         this.server.respond(200, ContractSamples.read("link-codes.response.json"));
 
-        LinkCodeOutcome outcome = this.api.requestLinkCode(NOTCH, "Notch").get(5, TimeUnit.SECONDS);
+        LinkCodeOutcome outcome = this.api.requestLinkCode(NOTCH, "Notch");
 
         Assertions.assertInstanceOf(LinkCodeOutcome.Issued.class, outcome);
         FakeForumServer.Request request = this.server.onlyRequest();
@@ -68,7 +76,7 @@ class HttpForumApiTest {
     void anAlreadyLinkedConflictNamesTheForumUser() throws Exception {
         this.server.respond(409, ContractSamples.read("link-codes.already-linked.response.json"));
 
-        LinkCodeOutcome outcome = this.api.requestLinkCode(NOTCH, "Notch").get(5, TimeUnit.SECONDS);
+        LinkCodeOutcome outcome = this.api.requestLinkCode(NOTCH, "Notch");
 
         Assertions.assertEquals(new LinkCodeOutcome.AlreadyLinked("Steve"), outcome);
     }
@@ -77,14 +85,14 @@ class HttpForumApiTest {
     void aMissingScopeIsARejectedKey() {
         this.server.respond(403, ContractSamples.read("error.missing-scope.response.json"));
 
-        Assertions.assertEquals(ForumException.Kind.KEY_REJECTED, failureKind(this.api.handshake()));
+        Assertions.assertEquals(ForumException.Kind.KEY_REJECTED, failureKind(() -> this.api.handshake()));
     }
 
     @Test
     void anUnauthorisedReplyIsARejectedKey() {
         this.server.respond(401, "{\"errors\":[{\"code\":\"api_key_not_found\",\"message\":\"x\",\"params\":[]}]}");
 
-        Assertions.assertEquals(ForumException.Kind.KEY_REJECTED, failureKind(this.api.handshake()));
+        Assertions.assertEquals(ForumException.Kind.KEY_REJECTED, failureKind(() -> this.api.handshake()));
     }
 
     @Test
@@ -92,14 +100,14 @@ class HttpForumApiTest {
         // XenForo answers 400, not 401, when the key header is empty, as with a blank api-key.
         this.server.respond(400, "{\"errors\":[{\"code\":\"no_api_key_in_request\",\"message\":\"x\",\"params\":[]}]}");
 
-        Assertions.assertEquals(ForumException.Kind.KEY_REJECTED, failureKind(this.api.handshake()));
+        Assertions.assertEquals(ForumException.Kind.KEY_REJECTED, failureKind(() -> this.api.handshake()));
     }
 
     @Test
     void aServerErrorIsAServerError() {
         this.server.respond(500, "oops");
 
-        Assertions.assertEquals(ForumException.Kind.SERVER_ERROR, failureKind(this.api.handshake()));
+        Assertions.assertEquals(ForumException.Kind.SERVER_ERROR, failureKind(() -> this.api.handshake()));
     }
 
     @Test
@@ -107,7 +115,7 @@ class HttpForumApiTest {
         this.server.respond(400, "{\"errors\":[{\"code\":\"craftlink_invalid_uuid\",\"message\":\"x\",\"params\":[]}]}");
 
         Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE,
-                failureKind(this.api.requestLinkCode(NOTCH, "Notch")));
+                failureKind(() -> this.api.requestLinkCode(NOTCH, "Notch")));
     }
 
     @Test
@@ -118,14 +126,14 @@ class HttpForumApiTest {
         }
         HttpForumApi unreachable = apiFor("http://127.0.0.1:" + closedPort);
 
-        Assertions.assertEquals(ForumException.Kind.UNREACHABLE, failureKind(unreachable.handshake()));
+        Assertions.assertEquals(ForumException.Kind.UNREACHABLE, failureKind(() -> unreachable.handshake()));
     }
 
     @Test
     void claimingSendsTheLimitAndReadsTheJobs() throws Exception {
         this.server.respond(200, ContractSamples.read("jobs-claim.response.json"));
 
-        Assertions.assertEquals(2, this.api.claimJobs(20).get(5, TimeUnit.SECONDS).size());
+        Assertions.assertEquals(2, this.api.claimJobs(20).jobs().size());
         FakeForumServer.Request request = this.server.onlyRequest();
         Assertions.assertEquals("api/craftlink/jobs/claim", request.route());
         Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("jobs-claim.request.json")),
@@ -136,7 +144,7 @@ class HttpForumApiTest {
     void completingPostsToTheJobsPath() throws Exception {
         this.server.respond(200, ContractSamples.read("job-complete.response.json"));
 
-        this.api.complete(12).get(5, TimeUnit.SECONDS);
+        this.api.complete(12);
 
         Assertions.assertEquals("api/craftlink/jobs/12/complete", this.server.onlyRequest().route());
     }
@@ -146,15 +154,15 @@ class HttpForumApiTest {
         this.server.respond(404, "{\"errors\":[{\"code\":\"craftlink_job_not_held\",\"message\":\"x\",\"params\":[]}]}");
 
         // Its lease ran out and another server claimed it; that server will finish it.
-        Assertions.assertDoesNotThrow(() -> this.api.complete(12).get(5, TimeUnit.SECONDS));
-        Assertions.assertDoesNotThrow(() -> this.api.fail(12, "x").get(5, TimeUnit.SECONDS));
+        Assertions.assertDoesNotThrow(() -> this.api.complete(12));
+        Assertions.assertDoesNotThrow(() -> this.api.fail(12, "x"));
     }
 
     @Test
     void failingSendsTheReason() throws Exception {
         this.server.respond(200, ContractSamples.read("job-fail.response.json"));
 
-        this.api.fail(12, "Unknown job type: renamed").get(5, TimeUnit.SECONDS);
+        this.api.fail(12, "Unknown job type: renamed");
 
         FakeForumServer.Request request = this.server.onlyRequest();
         Assertions.assertEquals("api/craftlink/jobs/12/fail", request.route());
@@ -166,7 +174,7 @@ class HttpForumApiTest {
     void aGroupReportSendsTheContractBody() throws Exception {
         this.server.respond(200, ContractSamples.read("players-groups.response.json"));
 
-        this.api.reportGroups(NOTCH, "Notch", Set.of("vip", "default"), Set.of("donor")).get(5, TimeUnit.SECONDS);
+        this.api.reportGroups(NOTCH, "Notch", Set.of("vip", "default"), Set.of("donor"));
 
         FakeForumServer.Request request = this.server.onlyRequest();
         Assertions.assertEquals("api/craftlink/players/groups", request.route());
@@ -179,7 +187,7 @@ class HttpForumApiTest {
     void aGroupReportWithoutANameLeavesTheNameOut() throws Exception {
         this.server.respond(200, ContractSamples.read("players-groups.response.json"));
 
-        this.api.reportGroups(NOTCH, null, Set.of(), Set.of()).get(5, TimeUnit.SECONDS);
+        this.api.reportGroups(NOTCH, null, Set.of(), Set.of());
 
         Assertions.assertFalse(JsonParser.parseString(this.server.onlyRequest().body()).getAsJsonObject().has("name"));
     }
@@ -189,7 +197,7 @@ class HttpForumApiTest {
         this.server.respond(404, ContractSamples.read("players-groups.not-linked.response.json"));
 
         // Nothing for the forum to store; the report is done.
-        Assertions.assertDoesNotThrow(() -> this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of()).get(5, TimeUnit.SECONDS));
+        Assertions.assertDoesNotThrow(() -> this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of()));
     }
 
     @Test
@@ -197,14 +205,14 @@ class HttpForumApiTest {
         this.server.respond(404, "{\"errors\":[{\"code\":\"endpoint_not_found\",\"message\":\"x\",\"params\":[]}]}");
 
         Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE,
-                failureKind(this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of())));
+                failureKind(() -> this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of())));
     }
 
     @Test
     void aStatusReportSendsTheContractBody() throws Exception {
         this.server.respond(200, ContractSamples.read("servers-status.response.json"));
 
-        this.api.reportStatus(new ServerStatus(12, 100)).get(5, TimeUnit.SECONDS);
+        this.api.reportStatus(new ServerStatus(12, 100));
 
         FakeForumServer.Request request = this.server.onlyRequest();
         Assertions.assertEquals("api/craftlink/servers/status", request.route());
@@ -218,9 +226,7 @@ class HttpForumApiTest {
         return new HttpForumApi(http, () -> new ForumConnection(baseUrl, "test-key"));
     }
 
-    private static ForumException.@NotNull Kind failureKind(@NotNull CompletableFuture<?> future) {
-        ExecutionException ex = Assertions.assertThrows(ExecutionException.class, () -> future.get(5, TimeUnit.SECONDS));
-        ForumException cause = Assertions.assertInstanceOf(ForumException.class, ex.getCause());
-        return cause.kind();
+    private static ForumException.@NotNull Kind failureKind(@NotNull Executable call) {
+        return Assertions.assertThrows(ForumException.class, call).kind();
     }
 }

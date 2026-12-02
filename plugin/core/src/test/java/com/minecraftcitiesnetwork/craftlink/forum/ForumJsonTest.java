@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.forum;
 
 import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.ContractSamples;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Assertions;
@@ -23,7 +24,9 @@ class ForumJsonTest {
 
     @Test
     void theClaimSampleParsesBothJobs() {
-        List<Job> jobs = ForumJson.jobs(ContractSamples.read("jobs-claim.response.json"));
+        ClaimedJobs claim = ForumJson.claim(ContractSamples.read("jobs-claim.response.json"));
+        List<Job> jobs = claim.jobs();
+        Assertions.assertEquals(Duration.ofSeconds(60), claim.lease());
 
         Assertions.assertEquals(2, jobs.size());
         Job first = jobs.get(0);
@@ -36,7 +39,7 @@ class ForumJsonTest {
 
     @Test
     void anEmptyClaimParses() {
-        Assertions.assertTrue(ForumJson.jobs(ContractSamples.read("jobs-claim.empty.response.json")).isEmpty());
+        Assertions.assertTrue(ForumJson.claim(ContractSamples.read("jobs-claim.empty.response.json")).jobs().isEmpty());
     }
 
     @Test
@@ -69,11 +72,18 @@ class ForumJsonTest {
     }
 
     @Test
+    void aClaimWithoutALeaseIsABadResponse() {
+        ForumException ex = Assertions.assertThrows(ForumException.class, () -> ForumJson.claim("{\"jobs\":[]}"));
+
+        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, ex.kind());
+    }
+
+    @Test
     void aJobWithAnInvalidUuidIsABadResponse() {
         String body = "{\"jobs\":[{\"id\":1,\"type\":\"linked\",\"uuid\":\"nope\",\"name\":\"x\",\"payload\":{}}],"
                 + "\"lease_seconds\":60}";
 
-        ForumException ex = Assertions.assertThrows(ForumException.class, () -> ForumJson.jobs(body));
+        ForumException ex = Assertions.assertThrows(ForumException.class, () -> ForumJson.claim(body));
 
         Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, ex.kind());
     }

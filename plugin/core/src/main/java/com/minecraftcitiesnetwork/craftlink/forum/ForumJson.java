@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -31,9 +32,18 @@ public final class ForumJson {
         return string(object(body), "url");
     }
 
-    /** The jobs in a claim reply. */
-    public static @NotNull List<Job> jobs(@NotNull String body) {
-        JsonElement jobsElement = object(body).get("jobs");
+    /** The jobs in a claim reply, and the lease the forum holds them for. */
+    public static @NotNull ClaimedJobs claim(@NotNull String body) {
+        JsonObject root = object(body);
+        int leaseSeconds = integer(root, "lease_seconds");
+        if (leaseSeconds <= 0) {
+            throw missing("lease_seconds");
+        }
+        return new ClaimedJobs(jobs(root), Duration.ofSeconds(leaseSeconds));
+    }
+
+    private static @NotNull List<Job> jobs(@NotNull JsonObject root) {
+        JsonElement jobsElement = root.get("jobs");
         if (jobsElement == null || !jobsElement.isJsonArray()) {
             throw missing("jobs");
         }

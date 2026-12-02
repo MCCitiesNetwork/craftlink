@@ -1,12 +1,16 @@
 package com.minecraftcitiesnetwork.craftlink.job;
 
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
-import java.util.concurrent.CompletableFuture;
+import java.time.Instant;
 import org.jetbrains.annotations.NotNull;
 
-/** Carries out one type of job. A failed future, or a thrown exception, reports the job as failed. */
+/** Carries out one type of job, on the poll thread. Throwing reports the job as failed, and the forum retries it. */
 @FunctionalInterface
 public interface JobHandler {
 
-    @NotNull CompletableFuture<Void> handle(@NotNull Job job);
+    /**
+     * @param deadline when this server's hold on the job runs out; work that hasn't started by then
+     *                 must not run, since another server may take the job
+     */
+    void handle(@NotNull Job job, @NotNull Instant deadline) throws Exception;
 }

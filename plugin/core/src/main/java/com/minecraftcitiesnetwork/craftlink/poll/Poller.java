@@ -1,15 +1,15 @@
 package com.minecraftcitiesnetwork.craftlink.poll;
 
+import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
-import com.minecraftcitiesnetwork.craftlink.forum.ForumFailures;
+import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Supplier;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -19,17 +19,20 @@ import org.jetbrains.annotations.Nullable;
  * then the follow-up work (group reports, server status), all while connected. Any forum failure in
  * the cycle backs off; a rejected key stops cycles until the next handshake.
  *
- * <p>Cycles must not overlap: the caller schedules the next one only after {@link #pollOnce()}
- * completes, after the delay it returns. The status is read from other threads, so its fields are volatile.
+ * <p>Everything here runs on the CraftLink thread, one call at a time: cycles, and the handshake a
+ * reload asks for, are queued on that thread, so they can't overlap or race. The status is also read
+ * from other threads, so its fields are volatile.
  */
 public final class Poller {
 
     public static final int API_VERSION = 1;
     public static final int CLAIM_LIMIT = 20;
+    /** Jobs stop starting this long before their lease runs out, so one in progress can still report back. */
+    public static final Duration LEASE_MARGIN = Duration.ofSeconds(10);
 
     private final ForumApi forum;
     private final JobDispatcher dispatcher;
-    private final List<Supplier<CompletableFuture<Void>>> followUps;
+    private final List<Runnable> followUps;
     private final Backoff backoff;
     private final Clock clock;
     private final Logger logger;
@@ -38,10 +41,9 @@ public final class Poller {
     private volatile @Nullable String serverName;
     private volatile @Nullable Instant lastSuccess;
 
-    /** @param followUps work run in order after the jobs of each connected cycle */
-    public Poller(@NotNull ForumApi forum, @NotNull JobDispatcher dispatcher,
-                  @NotNull List<Supplier<CompletableFuture<Void>>> followUps, @NotNull Backoff backoff,
-                  @NotNull Clock clock, @NotNull Logger logger) {
+    /** @param followUps work run in order after the jobs of each connected cycle; a failure to reach the forum throws */
+    public Poller(@NotNull ForumApi forum, @NotNull JobDispatcher dispatcher, @NotNull List<Runnable> followUps,
+                  @NotNull Backoff backoff, @NotNull Clock clock, @NotNull Logger logger) {
         this.forum = forum;
         this.dispatcher = dispatcher;
         this.followUps = List.copyOf(followUps);
@@ -51,51 +53,52 @@ public final class Poller {
     }
 
     /**
-     * Checks the key and the API version, and returns the resulting state. Fails when the handshake
-     * fails for any reason but a rejected key. Also the way back from a rejected key, after a reload.
+     * Checks the key and the API version, and returns the resulting state. Also the way back from a
+     * rejected key, after a reload.
+     *
+     * @throws ForumException when the forum can't be reached or answers wrongly
      */
-    public @NotNull CompletableFuture<ConnectionStatus.State> handshake() {
-        return this.forum.handshake().handle((handshake, ex) -> {
-            if (ex != null) {
-                ForumException failure = ForumFailures.unwrap(ex);
-                if (failure.kind() == ForumException.Kind.KEY_REJECTED) {
-                    rejectKey(failure);
-                    return this.state;
-                }
-                this.state = ConnectionStatus.State.NOT_CONNECTED;
-                throw failure;
-            }
-            if (handshake.apiVersion() != API_VERSION) {
-                this.state = ConnectionStatus.State.VERSION_MISMATCH;
-                this.logger.severe("The forum uses CraftLink API version " + handshake.apiVersion()
-                        + ", but this plugin needs version " + API_VERSION + ". Update the plugin or the add-on, "
-                        + "then run /craftlink reload.");
+    public @NotNull ConnectionStatus.State handshake() {
+        Handshake handshake;
+        try {
+            handshake = this.forum.handshake();
+        } catch (ForumException failure) {
+            if (failure.kind() == ForumException.Kind.KEY_REJECTED) {
+                rejectKey(failure);
                 return this.state;
             }
-            this.serverName = handshake.serverName();
-            this.state = ConnectionStatus.State.CONNECTED;
+            this.state = ConnectionStatus.State.NOT_CONNECTED;
+            throw failure;
+        }
+        if (handshake.apiVersion() != API_VERSION) {
+            this.state = ConnectionStatus.State.VERSION_MISMATCH;
+            this.logger.severe("The forum uses CraftLink API version " + handshake.apiVersion()
+                    + ", but this plugin needs version " + API_VERSION + ". Update the plugin or the add-on, "
+                    + "then run /craftlink reload.");
             return this.state;
-        });
+        }
+        this.serverName = handshake.serverName();
+        this.state = ConnectionStatus.State.CONNECTED;
+        return this.state;
     }
 
-    /** Runs one cycle and returns how many seconds to wait before the next. Never fails. */
-    public @NotNull CompletableFuture<Long> pollOnce() {
-        CompletableFuture<Integer> claimed = switch (this.state) {
-            case CONNECTED -> cycle();
-            case NOT_CONNECTED -> handshake().thenCompose(result -> result == ConnectionStatus.State.CONNECTED
-                    ? cycle()
-                    : CompletableFuture.completedFuture(0));
-            case KEY_REJECTED, VERSION_MISMATCH -> CompletableFuture.completedFuture(0);
-        };
-        return claimed.handle((jobCount, ex) -> {
-            if (ex != null) {
-                recordFailure(ForumFailures.unwrap(ex));
+    /** Runs one cycle and returns how many seconds to wait before the next. Throws only when the plugin is stopping. */
+    public long pollOnce() {
+        try {
+            if (this.state == ConnectionStatus.State.KEY_REJECTED || this.state == ConnectionStatus.State.VERSION_MISMATCH) {
                 return this.backoff.delaySeconds();
             }
+            if (this.state == ConnectionStatus.State.NOT_CONNECTED && handshake() != ConnectionStatus.State.CONNECTED) {
+                return this.backoff.delaySeconds();
+            }
+            int jobCount = cycle();
             recordSuccess();
             // A full batch means more work is likely waiting: poll again at once.
-            return jobCount >= CLAIM_LIMIT ? 0L : this.backoff.delaySeconds();
-        });
+            return jobCount >= CLAIM_LIMIT ? 0 : this.backoff.delaySeconds();
+        } catch (ForumException failure) {
+            recordFailure(failure);
+            return this.backoff.delaySeconds();
+        }
     }
 
     public @NotNull ConnectionStatus.State state() {
@@ -107,24 +110,21 @@ public final class Poller {
                 this.backoff.backingOff());
     }
 
-    /** Claims and runs jobs one at a time, then runs the follow-ups. Completes with the number of jobs. */
-    private @NotNull CompletableFuture<Integer> cycle() {
-        return this.forum.claimJobs(CLAIM_LIMIT).thenCompose(jobs -> {
-            CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
-            for (Job job : jobs) {
-                chain = chain.thenCompose(ignored -> this.dispatcher.dispatch(job));
-            }
-            for (Supplier<CompletableFuture<Void>> followUp : this.followUps) {
-                chain = chain.thenCompose(ignored -> followUp.get());
-            }
-            return chain.thenApply(ignored -> jobs.size());
-        });
+    /** Claims and runs jobs one at a time, then runs the follow-ups. Returns the number of jobs. */
+    private int cycle() {
+        Instant claimedAt = this.clock.instant();
+        ClaimedJobs claimed = this.forum.claimJobs(CLAIM_LIMIT);
+        Instant deadline = claimedAt.plus(claimed.lease()).minus(LEASE_MARGIN);
+        for (Job job : claimed.jobs()) {
+            this.dispatcher.dispatch(job, deadline);
+        }
+        for (Runnable followUp : this.followUps) {
+            followUp.run();
+        }
+        return claimed.jobs().size();
     }
 
     private void recordSuccess() {
-        if (this.state != ConnectionStatus.State.CONNECTED) {
-            return;
-        }
         this.lastSuccess = this.clock.instant();
         if (this.backoff.recordSuccess()) {
             this.logger.info("Sync with the forum works again.");

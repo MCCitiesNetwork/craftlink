@@ -5,11 +5,15 @@ import com.minecraftcitiesnetwork.craftlink.forum.ForumJson;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumUser;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.job.JobHandler;
+import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
 import com.minecraftcitiesnetwork.craftlink.paper.config.CraftLinkSettings;
 import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
@@ -22,7 +26,9 @@ import org.jetbrains.annotations.NotNull;
 /**
  * A player linked their account through this server: runs the on-link commands, tells the
  * player if they are still online here, fires {@link PlayerLinkedEvent}, and marks them so their
- * groups are reported. All on the main thread.
+ * groups are reported. All on the main thread, and only if that thread gets to it before the job's
+ * deadline: otherwise nothing runs and the job fails, so another server can take it without the
+ * on-link commands running twice.
  */
 public final class LinkedJobHandler implements JobHandler {
 
@@ -33,6 +39,7 @@ public final class LinkedJobHandler implements JobHandler {
     private final Consumer<Event> events;
     private final BiConsumer<UUID, String> afterLink;
     private final Executor mainThread;
+    private final Clock clock;
 
     /**
      * @param onlinePlayers returns the online player, or null when they are not on this server
@@ -43,7 +50,7 @@ public final class LinkedJobHandler implements JobHandler {
     public LinkedJobHandler(@NotNull AtomicReference<CraftLinkSettings> settings, @NotNull MessageContainer messages,
                             @NotNull Function<UUID, Audience> onlinePlayers, @NotNull Consumer<String> console,
                             @NotNull Consumer<Event> events, @NotNull BiConsumer<UUID, String> afterLink,
-                            @NotNull Executor mainThread) {
+                            @NotNull Executor mainThread, @NotNull Clock clock) {
         this.settings = settings;
         this.messages = messages;
         this.onlinePlayers = onlinePlayers;
@@ -51,13 +58,14 @@ public final class LinkedJobHandler implements JobHandler {
         this.events = events;
         this.afterLink = afterLink;
         this.mainThread = mainThread;
+        this.clock = clock;
     }
 
     /** Throws before running anything when the payload lacks the forum account; the dispatcher fails the job. */
     @Override
-    public @NotNull CompletableFuture<Void> handle(@NotNull Job job) {
+    public void handle(@NotNull Job job, @NotNull Instant deadline) throws TimeoutException, InterruptedException {
         ForumUser forumUser = ForumJson.forumUser(job.payload());
-        return CompletableFuture.runAsync(() -> {
+        Handoff.run(this.mainThread, () -> {
             for (String command : this.settings.get().onLink().commands()) {
                 this.console.accept(CommandPlaceholders.fill(command, job.playerName(), job.player(), forumUser.username()));
             }
@@ -68,6 +76,6 @@ public final class LinkedJobHandler implements JobHandler {
             }
             this.events.accept(new PlayerLinkedEvent(job.player(), job.playerName(), forumUser.id(), forumUser.username()));
             this.afterLink.accept(job.player(), job.playerName());
-        }, this.mainThread);
+        }, Duration.between(this.clock.instant(), deadline));
     }
 }

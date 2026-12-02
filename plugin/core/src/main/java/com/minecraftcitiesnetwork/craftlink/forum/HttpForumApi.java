@@ -2,17 +2,17 @@ package com.minecraftcitiesnetwork.craftlink.forum;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CancellationException;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -43,31 +43,32 @@ public final class HttpForumApi implements ForumApi {
     }
 
     @Override
-    public @NotNull CompletableFuture<Handshake> handshake() {
-        return send("GET", "handshake", null).thenApply(reply -> ForumJson.handshake(reply.successBody()));
+    public @NotNull Handshake handshake() {
+        return ForumJson.handshake(send("GET", "handshake", null).successBody());
     }
 
     @Override
-    public @NotNull CompletableFuture<LinkCodeOutcome> requestLinkCode(@NotNull UUID player, @NotNull String name) {
+    public @NotNull LinkCodeOutcome requestLinkCode(@NotNull UUID player, @NotNull String name) {
         JsonObject body = new JsonObject();
         body.addProperty("uuid", player.toString());
         body.addProperty("name", name);
-        return send("POST", "link-codes", body).thenApply(reply -> reply.expectedError(409, ALREADY_LINKED)
+        Reply reply = send("POST", "link-codes", body);
+        return reply.expectedError(409, ALREADY_LINKED)
                 .<LinkCodeOutcome>map(error -> new LinkCodeOutcome.AlreadyLinked(
                         error.params().getOrDefault("forum_username", "")))
-                .orElseGet(() -> new LinkCodeOutcome.Issued(ForumJson.linkCodeUrl(reply.successBody()))));
+                .orElseGet(() -> new LinkCodeOutcome.Issued(ForumJson.linkCodeUrl(reply.successBody())));
     }
 
     @Override
-    public @NotNull CompletableFuture<List<Job>> claimJobs(int limit) {
+    public @NotNull ClaimedJobs claimJobs(int limit) {
         JsonObject body = new JsonObject();
         body.addProperty("limit", limit);
-        return send("POST", "jobs/claim", body).thenApply(reply -> ForumJson.jobs(reply.successBody()));
+        return ForumJson.claim(send("POST", "jobs/claim", body).successBody());
     }
 
     @Override
-    public @NotNull CompletableFuture<Void> reportGroups(@NotNull UUID player, @Nullable String name,
-                                                       @NotNull Set<String> groups, @NotNull Set<String> tracks) {
+    public void reportGroups(@NotNull UUID player, @Nullable String name, @NotNull Set<String> groups,
+                             @NotNull Set<String> tracks) {
         JsonObject body = new JsonObject();
         body.addProperty("uuid", player.toString());
         if (name != null) {
@@ -75,38 +76,37 @@ public final class HttpForumApi implements ForumApi {
         }
         body.add("groups", sortedArray(groups));
         body.add("tracks", sortedArray(tracks));
-        return send("POST", "players/groups", body).thenAccept(reply -> reply.successUnless(404, NOT_LINKED));
+        send("POST", "players/groups", body).successUnless(404, NOT_LINKED);
     }
 
     @Override
-    public @NotNull CompletableFuture<Void> reportStatus(@NotNull ServerStatus status) {
+    public void reportStatus(@NotNull ServerStatus status) {
         JsonObject body = new JsonObject();
         body.addProperty("players_online", status.playersOnline());
         body.addProperty("players_max", status.playersMax());
-        return send("POST", "servers/status", body).thenAccept(Reply::successBody);
+        send("POST", "servers/status", body).successBody();
     }
 
     @Override
-    public @NotNull CompletableFuture<Void> complete(long jobId) {
-        return send("POST", "jobs/" + jobId + "/complete", null).thenAccept(reply -> reply.successUnless(404, NOT_HELD));
+    public void complete(long jobId) {
+        send("POST", "jobs/" + jobId + "/complete", null).successUnless(404, NOT_HELD);
     }
 
     @Override
-    public @NotNull CompletableFuture<Void> fail(long jobId, @NotNull String reason) {
+    public void fail(long jobId, @NotNull String reason) {
         JsonObject body = new JsonObject();
         body.addProperty("reason", reason);
-        return send("POST", "jobs/" + jobId + "/fail", body).thenAccept(reply -> reply.successUnless(404, NOT_HELD));
+        send("POST", "jobs/" + jobId + "/fail", body).successUnless(404, NOT_HELD);
     }
 
-    private @NotNull CompletableFuture<Reply> send(@NotNull String method, @NotNull String path,
-                                                   @Nullable JsonObject body) {
+    private @NotNull Reply send(@NotNull String method, @NotNull String path, @Nullable JsonObject body) {
         ForumConnection target = this.connection.get();
         HttpRequest.Builder request;
         try {
             request = HttpRequest.newBuilder(URI.create(target.baseUrl() + "/index.php?api/craftlink/" + path));
         } catch (IllegalArgumentException ex) {
-            return CompletableFuture.failedFuture(new ForumException(ForumException.Kind.UNREACHABLE,
-                    "forum-url is not a valid address: " + target.baseUrl(), ex));
+            throw new ForumException(ForumException.Kind.UNREACHABLE,
+                    "forum-url is not a valid address: " + target.baseUrl(), ex);
         }
         request.timeout(TIMEOUT).header("XF-Api-Key", target.apiKey());
         if (body == null) {
@@ -116,14 +116,17 @@ public final class HttpForumApi implements ForumApi {
             request.header("Content-Type", "application/json")
                     .method(method, HttpRequest.BodyPublishers.ofString(body.toString()));
         }
-        return this.http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString()).handle((response, ex) -> {
-            if (ex != null) {
-                Throwable cause = ForumFailures.cause(ex);
-                throw new ForumException(ForumException.Kind.UNREACHABLE,
-                        "Can't reach " + target.baseUrl() + ": " + cause, cause);
-            }
+        try {
+            HttpResponse<String> response = this.http.send(request.build(), HttpResponse.BodyHandlers.ofString());
             return new Reply(response.statusCode(), response.body());
-        });
+        } catch (IOException ex) {
+            throw new ForumException(ForumException.Kind.UNREACHABLE, "Can't reach " + target.baseUrl() + ": " + ex, ex);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            CancellationException stopping = new CancellationException("CraftLink is stopping");
+            stopping.initCause(ex);
+            throw stopping;
+        }
     }
 
     private static @NotNull JsonArray sortedArray(@NotNull Set<String> values) {

@@ -1,16 +1,16 @@
 package com.minecraftcitiesnetwork.craftlink.job;
 
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
-import com.minecraftcitiesnetwork.craftlink.forum.ForumFailures;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
+import java.time.Instant;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CancellationException;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Hands each job to the handler for its type, then tells the forum how it went. A handler's
- * failure is reported to the forum, which retries the job. The returned future fails only when
- * the forum itself can't be told, so the poller can see an outage.
+ * failure is reported to the forum, which retries the job. Only a failure to tell the forum
+ * escapes, as a {@code ForumException}, so the poller can see an outage.
  */
 public final class JobDispatcher {
 
@@ -22,26 +22,29 @@ public final class JobDispatcher {
         this.handlers = Map.copyOf(handlers);
     }
 
-    public @NotNull CompletableFuture<Void> dispatch(@NotNull Job job) {
+    public void dispatch(@NotNull Job job, @NotNull Instant deadline) {
         JobHandler handler = this.handlers.get(job.type());
         if (handler == null) {
             // Most likely the forum is newer than this plugin.
-            return this.forum.fail(job.id(), "Unknown job type: " + job.type());
+            this.forum.fail(job.id(), "Unknown job type: " + job.type());
+            return;
         }
-        CompletableFuture<Void> handled;
         try {
-            handled = handler.handle(job);
-        } catch (RuntimeException ex) {
-            handled = CompletableFuture.failedFuture(ex);
+            handler.handle(job, deadline);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new CancellationException("CraftLink is stopping");
+        } catch (CancellationException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            this.forum.fail(job.id(), reasonOf(ex));
+            return;
         }
-        return handled
-                .handle((ignored, ex) -> ex == null ? this.forum.complete(job.id()) : this.forum.fail(job.id(), reasonOf(ex)))
-                .thenCompose(report -> report);
+        this.forum.complete(job.id());
     }
 
-    private static @NotNull String reasonOf(@NotNull Throwable failure) {
-        Throwable cause = ForumFailures.cause(failure);
-        String message = cause.getMessage();
-        return message != null ? message : cause.getClass().getSimpleName();
+    private static @NotNull String reasonOf(@NotNull Exception failure) {
+        String message = failure.getMessage();
+        return message != null ? message : failure.getClass().getSimpleName();
     }
 }

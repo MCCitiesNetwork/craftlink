@@ -26,7 +26,8 @@ public final class CraftLinkCommand {
     }
 
     /**
-     * @param reload reloads the files; completes with false, and keeps the old settings, when they don't load
+     * @param reload reloads the files and reconnects; completes with false, and keeps the old settings,
+     *               when they don't load. A failed reconnect still counts as reloaded: /craftlink status shows it.
      */
     public static @NotNull LiteralCommandNode<CommandSourceStack> create(@NotNull Poller poller,
                                                                         @NotNull StatusReplies status,
@@ -51,10 +52,6 @@ public final class CraftLinkCommand {
                         .executes(context -> {
                             CommandSender sender = context.getSource().getSender();
                             reload.get()
-                                    .thenCompose(loaded -> loaded
-                                            // The files loaded; a failed handshake is shown by /craftlink status.
-                                            ? poller.handshake().handle((state, ex) -> true)
-                                            : CompletableFuture.completedFuture(false))
                                     .exceptionally(ex -> false)
                                     .thenAcceptAsync(loaded -> sender.sendMessage(messages.messageFor(
                                             loaded ? MessageKeys.RELOAD_SUCCESS : MessageKeys.RELOAD_FAILED)), mainThread);

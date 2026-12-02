@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.logging.Level;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -23,7 +21,7 @@ class GroupReporterTest {
     private final Map<UUID, PlayerGroups> players = Map.of(
             NOTCH, new PlayerGroups(Set.of("vip"), Set.of("donor")),
             JEB, new PlayerGroups(Set.of("default"), Set.of()));
-    private final GroupSource source = player -> CompletableFuture.completedFuture(this.players.get(player));
+    private final GroupSource source = this.players::get;
     private final GroupReporter reporter = new GroupReporter(this.forum, this.source, this.log.logger);
 
     @Test
@@ -32,7 +30,7 @@ class GroupReporterTest {
         this.reporter.mark(NOTCH, null);
         this.reporter.mark(NOTCH, null);
 
-        this.reporter.flush().join();
+        this.reporter.flush();
 
         Assertions.assertEquals(List.of(NOTCH + " Notch [vip] [donor]"), this.forum.reports);
     }
@@ -40,16 +38,16 @@ class GroupReporterTest {
     @Test
     void aFlushReportsAtMostTheLimitAndLeavesTheRestForTheNext() {
         GroupReporter everyone = new GroupReporter(this.forum,
-                player -> CompletableFuture.completedFuture(new PlayerGroups(Set.of("default"), Set.of())),
+                player -> new PlayerGroups(Set.of("default"), Set.of()),
                 this.log.logger);
         for (int i = 0; i < GroupReporter.FLUSH_LIMIT + 5; i++) {
             everyone.mark(UUID.randomUUID(), null);
         }
 
-        everyone.flush().join();
+        everyone.flush();
         Assertions.assertEquals(GroupReporter.FLUSH_LIMIT, this.forum.reports.size());
 
-        everyone.flush().join();
+        everyone.flush();
         Assertions.assertEquals(GroupReporter.FLUSH_LIMIT + 5, this.forum.reports.size());
     }
 
@@ -57,7 +55,7 @@ class GroupReporterTest {
     void aPlayerMarkedWithoutANameIsReportedWithoutOne() {
         this.reporter.mark(JEB, null);
 
-        this.reporter.flush().join();
+        this.reporter.flush();
 
         Assertions.assertEquals(List.of(JEB + " null [default] []"), this.forum.reports);
     }
@@ -67,37 +65,53 @@ class GroupReporterTest {
         this.reporter.mark(NOTCH, "Notch");
         this.reporter.mark(JEB, null);
 
-        this.reporter.flush().join();
-        this.reporter.flush().join();
+        this.reporter.flush();
+        this.reporter.flush();
 
         Assertions.assertEquals(2, this.forum.reports.size());
     }
 
     @Test
     void aForumFailureStopsTheFlushAndKeepsEveryoneMarked() {
-        this.forum.groupReply = () -> FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
+        this.forum.groupReply = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
         this.reporter.mark(NOTCH, "Notch");
         this.reporter.mark(JEB, null);
 
-        Assertions.assertThrows(CompletionException.class, () -> this.reporter.flush().join());
+        Assertions.assertThrows(ForumException.class, this.reporter::flush);
         Assertions.assertEquals(1, this.forum.reports.size());
 
-        this.forum.groupReply = () -> CompletableFuture.completedFuture(null);
-        this.reporter.flush().join();
+        this.forum.groupReply = () -> null;
+        this.reporter.flush();
 
         Assertions.assertEquals(3, this.forum.reports.size());
         Assertions.assertTrue(this.forum.reports.contains(NOTCH + " Notch [vip] [donor]"));
     }
 
     @Test
+    void aNameMarkedWhileAFailedReportWasInFlightIsKept() {
+        this.reporter.mark(NOTCH, "OldName");
+        this.forum.groupReply = () -> {
+            // The player rejoins under a new name while the report is on its way.
+            this.reporter.mark(NOTCH, "NewName");
+            throw new ForumException(ForumException.Kind.UNREACHABLE, "down");
+        };
+        Assertions.assertThrows(ForumException.class, this.reporter::flush);
+
+        this.forum.groupReply = () -> null;
+        this.reporter.flush();
+
+        Assertions.assertEquals(NOTCH + " NewName [vip] [donor]", this.forum.reports.getLast());
+    }
+
+    @Test
     void aReportTheForumTurnsDownDropsOnlyThatPlayer() {
-        this.forum.groupReply = () -> FakeForumApi.failing(ForumException.Kind.BAD_RESPONSE);
+        this.forum.groupReply = FakeForumApi.failing(ForumException.Kind.BAD_RESPONSE);
         this.reporter.mark(NOTCH, "Notch");
         this.reporter.mark(JEB, null);
 
-        this.reporter.flush().join();
-        this.forum.groupReply = () -> CompletableFuture.completedFuture(null);
-        this.reporter.flush().join();
+        this.reporter.flush();
+        this.forum.groupReply = () -> null;
+        this.reporter.flush();
 
         Assertions.assertEquals(2, this.forum.reports.size());
         Assertions.assertEquals(2, this.log.count(Level.WARNING));
@@ -106,11 +120,13 @@ class GroupReporterTest {
     @Test
     void aPlayerLuckPermsFailsToLoadIsDroppedWithAWarning() {
         GroupReporter failingSource = new GroupReporter(this.forum,
-                player -> CompletableFuture.failedFuture(new IllegalStateException("storage down")), this.log.logger);
+                player -> {
+                    throw new IllegalStateException("storage down");
+                }, this.log.logger);
         failingSource.mark(NOTCH, "Notch");
 
-        failingSource.flush().join();
-        failingSource.flush().join();
+        failingSource.flush();
+        failingSource.flush();
 
         Assertions.assertTrue(this.forum.reports.isEmpty());
         Assertions.assertEquals(1, this.log.count(Level.WARNING));
@@ -119,22 +135,24 @@ class GroupReporterTest {
     @Test
     void aResyncFailsWhenLuckPermsCannotLoadThePlayer() {
         GroupReporter failingSource = new GroupReporter(this.forum,
-                player -> CompletableFuture.failedFuture(new IllegalStateException("storage down")), this.log.logger);
+                player -> {
+                    throw new IllegalStateException("storage down");
+                }, this.log.logger);
 
-        Assertions.assertThrows(CompletionException.class, () -> failingSource.resync(NOTCH).join());
+        Assertions.assertThrows(IllegalStateException.class, () -> failingSource.resync(NOTCH));
     }
 
     @Test
     void aResyncReportsAtOnceWithoutAName() {
-        this.reporter.resync(NOTCH).join();
+        this.reporter.resync(NOTCH);
 
         Assertions.assertEquals(List.of(NOTCH + " null [vip] [donor]"), this.forum.reports);
     }
 
     @Test
     void aResyncFailsWhenTheForumCannotBeReached() {
-        this.forum.groupReply = () -> FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
+        this.forum.groupReply = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
 
-        Assertions.assertThrows(CompletionException.class, () -> this.reporter.resync(NOTCH).join());
+        Assertions.assertThrows(ForumException.class, () -> this.reporter.resync(NOTCH));
     }
 }

@@ -5,29 +5,38 @@ import com.minecraftcitiesnetwork.craftlink.forum.ForumJson;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumUser;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.job.JobHandler;
-import java.util.concurrent.CompletableFuture;
+import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 
-/** An account was unlinked on the forum: fires {@link PlayerUnlinkedEvent} on the main thread. */
+/**
+ * An account was unlinked on the forum: fires {@link PlayerUnlinkedEvent} on the main thread, if
+ * that thread gets to it before the job's deadline.
+ */
 public final class UnlinkedJobHandler implements JobHandler {
 
     private final Consumer<Event> events;
     private final Executor mainThread;
+    private final Clock clock;
 
-    public UnlinkedJobHandler(@NotNull Consumer<Event> events, @NotNull Executor mainThread) {
+    public UnlinkedJobHandler(@NotNull Consumer<Event> events, @NotNull Executor mainThread, @NotNull Clock clock) {
         this.events = events;
         this.mainThread = mainThread;
+        this.clock = clock;
     }
 
     /** Throws when the payload lacks the forum account; the dispatcher fails the job. */
     @Override
-    public @NotNull CompletableFuture<Void> handle(@NotNull Job job) {
+    public void handle(@NotNull Job job, @NotNull Instant deadline) throws TimeoutException, InterruptedException {
         ForumUser forumUser = ForumJson.forumUser(job.payload());
-        return CompletableFuture.runAsync(() -> this.events.accept(
+        Handoff.run(this.mainThread, () -> this.events.accept(
                 new PlayerUnlinkedEvent(job.player(), job.playerName(), forumUser.id(), forumUser.username())),
-                this.mainThread);
+                Duration.between(this.clock.instant(), deadline));
     }
 }

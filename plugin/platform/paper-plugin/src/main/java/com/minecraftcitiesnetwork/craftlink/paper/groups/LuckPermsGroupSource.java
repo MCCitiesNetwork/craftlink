@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.context.ImmutableContextSet;
@@ -20,8 +19,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Reads a player's groups from LuckPerms: online players from memory, offline players from its
- * database. LuckPerms' API is thread-safe, so this runs off the main thread. Verified live; the rules
- * it uses are unit tested.
+ * database, waiting on the poll thread for the load. LuckPerms' API is thread-safe, so this runs off
+ * the main thread. Verified live; the rules it uses are unit tested.
  */
 public final class LuckPermsGroupSource implements GroupSource {
 
@@ -35,15 +34,13 @@ public final class LuckPermsGroupSource implements GroupSource {
     }
 
     @Override
-    public @NotNull CompletableFuture<PlayerGroups> load(@NotNull UUID player) {
+    public @NotNull PlayerGroups load(@NotNull UUID player) {
         UserManager users = this.luckPerms.getUserManager();
         User online = users.getUser(player);
-        CompletableFuture<User> loading = online != null ? CompletableFuture.completedFuture(online) : users.loadUser(player);
-        return loading.thenApply(user -> {
-            Set<String> groups = user.getInheritedGroups(GLOBAL).stream().map(Group::getName).collect(Collectors.toSet());
-            Map<String, List<String>> tracks = this.luckPerms.getTrackManager().getLoadedTracks().stream()
-                    .collect(Collectors.toMap(Track::getName, Track::getGroups));
-            return new PlayerGroups(groups, TrackRule.tracksHolding(groups, tracks));
-        });
+        User user = online != null ? online : users.loadUser(player).join();
+        Set<String> groups = user.getInheritedGroups(GLOBAL).stream().map(Group::getName).collect(Collectors.toSet());
+        Map<String, List<String>> tracks = this.luckPerms.getTrackManager().getLoadedTracks().stream()
+                .collect(Collectors.toMap(Track::getName, Track::getGroups));
+        return new PlayerGroups(groups, TrackRule.tracksHolding(groups, tracks));
     }
 }

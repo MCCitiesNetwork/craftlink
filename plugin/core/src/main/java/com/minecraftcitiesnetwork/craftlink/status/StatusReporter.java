@@ -5,7 +5,7 @@ import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.concurrent.CompletableFuture;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -19,29 +19,29 @@ public final class StatusReporter {
     public static final Duration HEARTBEAT = Duration.ofSeconds(30);
 
     private final ForumApi forum;
-    private final Supplier<CompletableFuture<ServerStatus>> snapshot;
+    private final Supplier<Optional<ServerStatus>> snapshot;
     private final Clock clock;
     private @Nullable ServerStatus lastSent;
     private @Nullable Instant lastSentAt;
 
-    /** @param snapshot reads the current status; on a server, on the main thread */
-    public StatusReporter(@NotNull ForumApi forum, @NotNull Supplier<CompletableFuture<ServerStatus>> snapshot,
+    /** @param snapshot reads the current status, or empty when it can't right now (a busy main thread) */
+    public StatusReporter(@NotNull ForumApi forum, @NotNull Supplier<Optional<ServerStatus>> snapshot,
                           @NotNull Clock clock) {
         this.forum = forum;
         this.snapshot = snapshot;
         this.clock = clock;
     }
 
-    public @NotNull CompletableFuture<Void> report() {
-        return this.snapshot.get().thenCompose(status -> {
-            Instant now = this.clock.instant();
-            if (status.equals(this.lastSent) && this.lastSentAt != null && now.isBefore(this.lastSentAt.plus(HEARTBEAT))) {
-                return CompletableFuture.completedFuture(null);
-            }
-            return this.forum.reportStatus(status).thenRun(() -> {
-                this.lastSent = status;
-                this.lastSentAt = now;
-            });
-        });
+    /** Throws the forum's failure when the report can't be sent. */
+    public void report() {
+        ServerStatus status = this.snapshot.get().orElse(null);
+        Instant now = this.clock.instant();
+        if (status == null
+                || status.equals(this.lastSent) && this.lastSentAt != null && now.isBefore(this.lastSentAt.plus(HEARTBEAT))) {
+            return;
+        }
+        this.forum.reportStatus(status);
+        this.lastSent = status;
+        this.lastSentAt = now;
     }
 }

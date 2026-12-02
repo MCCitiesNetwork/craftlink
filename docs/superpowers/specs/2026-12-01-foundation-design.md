@@ -165,7 +165,12 @@ The file's comments are newly written. All player-facing text lives in `messages
 
 ### Threading
 
-All HTTP runs off the main thread on the plugin's own executor. The poll loop is a single repeating task on that executor, so polls never overlap. Job handlers switch to the main thread to dispatch commands, send messages and fire events, and report `complete` only after that work has run. The executor shuts down in `onDisable`. See `threading`.
+The sync loop is plain sequential code on one CraftLink thread. Each cycle blocks on its forum requests in turn (claim, jobs, group reports, status), and the next cycle is scheduled only when it ends, so cycles never overlap. `/craftlink reload` reads its files on that thread and queues its handshake there too, so a reply to the old key can't undo the new one.
+
+- **Main thread:** job handlers hand their work to the main thread (commands, messages and events) through `Handoff`, which waits only until the job's deadline: the lease the forum gave at the claim, less 10 seconds. Work still queued then never runs, and the job fails, so a frozen server can't run on-link commands after another server took the job. The status snapshot waits at most 5 seconds and otherwise skips that cycle's report.
+- **`/link`:** runs on a small pool of its own, so a player never waits behind a cycle.
+- **HTTP:** the client uses its own default executor, since the CraftLink thread blocks on `send()`.
+- **Shutdown:** `onDisable` stops the CraftLink thread, the `/link` pool and the HTTP client. An interrupted request means "stopping", not a forum failure.
 
 ## Error handling
 
