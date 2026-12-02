@@ -95,8 +95,13 @@ jobs:
             -v "$DF/run:/run/mysqld" mariadb:11.8 \
             --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
           ln -s "$DF/run/mysqld.sock" "$DF/db.sock"
-          for i in $(seq 1 60); do
-            mariadb --no-defaults -uroot --socket="$DF/db.sock" -e 'SELECT 1' >/dev/null 2>&1 && exit 0
+          # The image creates the database on a temporary server first, then restarts: wait for
+          # the real one, with the database in place.
+          for i in $(seq 1 90); do
+            if docker logs xfdb 2>&1 | grep -q 'init process done' \
+              && [ "$(mariadb --no-defaults -uroot --socket="$DF/db.sock" -N -e "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = 'xf'" 2>/dev/null)" = 1 ]; then
+              exit 0
+            fi
             sleep 1
           done
           docker logs xfdb | tail -20
