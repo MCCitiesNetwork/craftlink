@@ -105,7 +105,7 @@ Join, change and post-link reports are batched. The plugin collects changed play
   - the `resync` handler
   - the `reportGroups` client against the contract samples
   - the track rule as a plain function: tracks that contain any held group
-- **Add-on browser and API tests:**
+- **Add-on tests** (PHPUnit `PlayerGroupsTest`, browser `acp_groups.js`, `import.js`, and `api_http.js` for contract shapes):
   - applying groups (added, removed, hand-added mapped group removed, unmapped and primary groups kept)
   - tracks
   - an unlinked player

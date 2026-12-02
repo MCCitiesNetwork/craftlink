@@ -1,0 +1,59 @@
+// The API over real HTTP, as the plugin calls it. The endpoints' rules are PHPUnit tests in
+// xenforo/php-tests; this covers what only a real request shows: the JSON wire format against
+// contract/v1, API key handling on a private or closed forum, and two servers claiming at once.
+const fs = require('fs');
+const path = require('path');
+const { E, sql, php, check, done, keyOf, NOTCH, reset, userId, linkPlayer, withOptions, apiCall: call } = require('./lib');
+const sample = n => JSON.parse(fs.readFileSync(path.resolve(E, '../../../contract/v1', n), 'utf8'));
+const shape = v => Array.isArray(v) ? (v.length ? [shape(v[0])] : []) : v && typeof v === 'object'
+  ? Object.fromEntries(Object.keys(v).sort().map(k => [k, shape(v[k])])) : typeof v;
+const same = (n, real, file) => check(`contract: ${n}`, shape(real), shape(sample(file)));
+const setGuestView = value => {
+  sql(`UPDATE xf_permission_entry SET permission_value='${value}' WHERE user_group_id=1 AND user_id=0 AND permission_group_id='general' AND permission_id='view'`);
+  php('rebuild.php');
+};
+const job = () => sql(`INSERT INTO xf_mcn_craftlink_job (job_type, minecraft_uuid, minecraft_name, payload, create_date) VALUES ('linked', UUID(), 'p', '{}', UNIX_TIMESTAMP())`);
+const ids = r => (r.json && r.json.jobs ? r.json.jobs.map(j => j.id) : []);
+
+(async () => {
+  reset();
+  const A = keyOf('CraftLink test A'), B = keyOf('CraftLink test B');
+
+  check('no key is refused', (await call('GET', 'handshake', null)).code, 'no_api_key_in_request');
+  same('missing scope', (await call('GET', 'handshake', keyOf('CraftLink test no scope'))).json, 'error.missing-scope.response.json');
+
+  setGuestView('unset');
+  try {
+    check('a private forum still answers the game server', (await call('GET', 'handshake', A)).status, 200);
+  } finally {
+    setGuestView('allow');
+  }
+  await withOptions({ boardActive: '0' }, async () => {
+    check('a closed board still answers the game server', (await call('GET', 'handshake', A)).status, 200);
+  });
+
+  same('handshake', (await call('GET', 'handshake', A)).json, 'handshake.response.json');
+  same('link code', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.response.json');
+  linkPlayer(userId('cl_player'), NOTCH, 'Notch');
+  same('already linked', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.already-linked.response.json');
+  same('group report', (await call('POST', 'players/groups', A, sample('players-groups.request.json'))).json, 'players-groups.response.json');
+  same('group report, not linked', (await call('POST', 'players/groups', A, { ...sample('players-groups.request.json'), uuid: '00000000-0000-4000-8000-0000000000ff' })).json, 'players-groups.not-linked.response.json');
+  same('status report', (await call('POST', 'servers/status', A, sample('servers-status.request.json'))).json, 'servers-status.response.json');
+  same('empty claim', (await call('POST', 'jobs/claim', A, sample('jobs-claim.request.json'))).json, 'jobs-claim.empty.response.json');
+  sql(`INSERT INTO xf_mcn_craftlink_job (job_type, minecraft_uuid, minecraft_name, payload, create_date) VALUES ('linked', '${NOTCH}', 'Notch', '{"forum_user_id":3,"forum_username":"Steve"}', 0)`);
+  const claimed = (await call('POST', 'jobs/claim', A, sample('jobs-claim.request.json'))).json;
+  same('claim', claimed, 'jobs-claim.response.json');
+  const id = claimed.jobs[0].id;
+  same('fail', (await call('POST', `jobs/${id}/fail`, A, sample('job-fail.request.json'))).json, 'job-fail.response.json');
+  await call('POST', 'jobs/claim', A, sample('jobs-claim.request.json'));
+  same('complete', (await call('POST', `jobs/${id}/complete`, A)).json, 'job-complete.response.json');
+
+  sql('DELETE FROM xf_mcn_craftlink_job');
+  for (let i = 0; i < 40; i++) job();
+  const [ra, rb] = await Promise.all([call('POST', 'jobs/claim', A, { limit: 50 }), call('POST', 'jobs/claim', B, { limit: 50 })]);
+  const got = [...ids(ra), ...ids(rb)];
+  check('two servers claiming at once share every job exactly once', [got.length, new Set(got).size], [40, 40]);
+
+  sql('DELETE FROM xf_mcn_craftlink_job; DELETE FROM xf_mcn_craftlink_server');
+  done();
+})().catch(e => { console.error(e); process.exit(2); });

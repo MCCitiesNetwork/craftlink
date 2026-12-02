@@ -22,13 +22,16 @@ One repo, two halves that ship together under one version number. The design is 
 | Add-on checks and zip | `python3 xenforo/build.py` |
 | Refresh the test forum after a build | `cd $DF/www && php cmd.php xf-addon:rebuild MinecraftCitiesNetwork/craftlink -n && php cmd.php xf:run-jobs` |
 | One add-on test | `DF=$DF node xenforo/dev/e2e/<name>.js` |
-| Add-on PHPUnit tests (prototype, in-process, rolled back) | `cd xenforo/php-tests && composer install && vendor/bin/phpunit` |
+| Add-on PHPUnit tests (in-process, each rolled back) | `cd xenforo/php-tests && composer install && vendor/bin/phpunit` |
 | Contract samples | `python3 contract/check.py` |
 | Old-name check | `zsh scripts/scrub-check.sh` |
 
 `$DF` is the `xenforo-dev` folder. Start the forum with `$DF/start.sh` first.
 
-The add-on tests are: `install`, `api_link_codes`, `api_jobs`, `api_groups`, `api_status`, `link_page`, `register`, `account`, `acp`, `acp_groups`, `display`, `widget`, `contract`, `import` and `user_delete`. Each resets its own data. `uninstall_check.sh` runs after an uninstall.
+The add-on has two kinds of test:
+
+- **PHPUnit** (`xenforo/php-tests`): the API endpoints, the job queue, group sync, the recompute job and user deletion. They boot the forum in-process through `hampel/xenforo-test-framework`, run each test in a transaction that is rolled back, and clear CraftLink's tables first. Assert API error codes, not phrase text: the plugin branches on the codes. Never save an `XF:UserGroup` in a test; it rebuilds permissions and commits the transaction, so insert the row instead.
+- **Node scripts** (`xenforo/dev/e2e`), for what needs a real request or a browser: `install`, `api_http` (the JSON wire format against `contract/v1`, keys on a private or closed forum, two servers claiming at once), `link_page`, `register`, `account`, `acp`, `acp_groups`, `display`, `widget` and `import`. Each resets its own data. `uninstall_check.sh` runs after an uninstall.
 
 ## Rules
 

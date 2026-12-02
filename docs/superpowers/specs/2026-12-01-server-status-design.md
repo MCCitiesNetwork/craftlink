@@ -44,7 +44,7 @@ Invalid numbers (negative, or not integers) get 400 `craftlink_invalid_status`.
 
 - **Plugin:** the client body matches the sample.
 - **Add-on:**
-  - `api_status.js`: stores and updates a report; bad numbers get 400
+  - `ServerStatusTest` (PHPUnit): stores and updates a report; bad numbers get 400; a key without the scope gets 403
   - `widget.js`: browser test of the widget on a page, covering online and offline servers, the total, and a deleted key dropping out; screenshots
 - **Live:** the test server appears in the widget, and shows offline about a minute after it stops.
 

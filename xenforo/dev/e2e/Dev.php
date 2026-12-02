@@ -57,13 +57,6 @@ class Dev
 		echo $group->user_group_id;
 	}
 
-	/** Unlinks a user the way the account page does. */
-	public static function unlink(string $name): void
-	{
-		$user = \XF::em()->findOne('XF:User', ['username' => $name]);
-		\XF::service('MinecraftCitiesNetwork\craftlink:Linker')->unlink($user);
-	}
-
 	/** Posts a thread as the user in the first forum and prints its id. */
 	public static function makeThread(string $name, string $title): void
 	{
