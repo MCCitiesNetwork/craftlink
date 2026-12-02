@@ -43,3 +43,116 @@ jobs:
         run: zsh scripts/scrub-check.sh
       - name: PHP syntax
         run: find xenforo -name '*.php' -not -path '*/vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null
+
+  addon:
+    name: Add-on tests on a XenForo test forum
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # The licensed XenForo package comes from a private repo through a secret, and GitHub
+    # never gives secrets to pull requests from forks, so those skip this job. Test them locally.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      XF_VERSION: "2.3.13"
+    steps:
+      - uses: actions/checkout@v5
+
+      # Licensed: test installs only, never uploaded, cached or printed.
+      - name: Fetch the XenForo package
+        uses: actions/checkout@v5
+        with:
+          repository: MCCitiesNetwork/xenforo-release
+          ssh-key: ${{ secrets.XF_PACKAGE_DEPLOY_KEY }}
+          path: .xenforo-release
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mysqli, gd, curl, intl, mbstring, zip, gmp
+          tools: composer
+          coverage: none
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Lay out the test forum as the local xenforo-dev folder
+        run: |
+          D="$RUNNER_TEMP/xenforo-dev"
+          echo "DF=$D" >> "$GITHUB_ENV"
+          echo "XF_ROOT=$D/www" >> "$GITHUB_ENV"
+          echo "XF_PACKAGE=$GITHUB_WORKSPACE/.xenforo-release/xenforo-$XF_VERSION.zip" >> "$GITHUB_ENV"
+          mkdir -p "$D/logs" "$D/shots" "$D/run" "$D/package"
+          chmod 777 "$D/run"
+          unzip -q ".xenforo-release/xenforo-$XF_VERSION.zip" 'upload/*' -d "$D/package"
+          mv "$D/package/upload" "$D/www"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends mariadb-client zsh
+
+      - name: Start MariaDB, with its socket where the tests expect it
+        run: |
+          docker run -d --name xfdb -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=xf \
+            -p 127.0.0.1:3306:3306 -v "$DF/run:/run/mysqld" mariadb:11.8 \
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+          ln -s "$DF/run/mysqld.sock" "$DF/db.sock"
+          for i in $(seq 1 60); do
+            mariadb --no-defaults -uroot --socket="$DF/db.sock" -e 'SELECT 1' >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          docker logs xfdb | tail -20
+          exit 1
+
+      - name: Install XenForo
+        working-directory: ${{ env.DF }}/www
+        run: |
+          cat > src/config.php <<'PHP'
+          <?php
+          $config['db']['host'] = '127.0.0.1';
+          $config['db']['port'] = 3306;
+          $config['db']['username'] = 'root';
+          $config['db']['password'] = '';
+          $config['db']['dbname'] = 'xf';
+          $config['fullUnicode'] = true;
+          $config['debug'] = true;
+          $config['enableMail'] = false;
+          PHP
+          php cmd.php xf:install -n --user admin --password devforum-local --email admin@example.invalid \
+            --title "CraftLink CI" --url http://127.0.0.1:8099 --skip-statistics
+
+      - name: Build the add-on and install it
+        run: |
+          python3 xenforo/build.py
+          mkdir -p "$DF/www/src/addons/MinecraftCitiesNetwork"
+          ln -s "$GITHUB_WORKSPACE/xenforo/upload/src/addons/MinecraftCitiesNetwork/craftlink" \
+            "$DF/www/src/addons/MinecraftCitiesNetwork/craftlink"
+          cd "$DF/www"
+          php cmd.php xf-addon:install MinecraftCitiesNetwork/craftlink -n
+          php cmd.php xf:run-jobs
+          nohup php -S 127.0.0.1:8099 -t "$DF/www" > "$DF/logs/web.log" 2>&1 &
+          zsh "$GITHUB_WORKSPACE/xenforo/dev/e2e/reset.sh"
+
+      - name: PHPUnit
+        working-directory: xenforo/php-tests
+        run: |
+          composer install --no-progress --no-interaction
+          vendor/bin/phpunit
+
+      - name: Playwright
+        working-directory: xenforo/dev/e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Uninstall leaves nothing behind
+        run: |
+          cd "$DF/www" && php cmd.php xf-addon:uninstall MinecraftCitiesNetwork/craftlink -n
+          zsh "$GITHUB_WORKSPACE/xenforo/dev/e2e/uninstall_check.sh"
+
+      - name: Keep the test report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: addon-test-report
+          path: ${{ env.DF }}/logs/craftlink-e2e-report
+          retention-days: 7

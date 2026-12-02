@@ -11,6 +11,7 @@ Usage: python3 build.py
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -148,13 +149,14 @@ def check_addon_phrases(errors):
 def run_xenforo_checks(errors):
     """Runs dev/check.php: XenForo's real compiler, and every class loaded against XenForo.
 
-    Needs PHP and a XenForo package (xenforo_*.zip) in the shared xenforo-dev
-    folder (or this one). It is licensed, so it is never committed.
+    Needs PHP and a XenForo package: the zip named by XF_PACKAGE (CI), else xenforo_*.zip in the
+    shared xenforo-dev folder (or this one). It is licensed, so it is never committed here.
     """
     # The zip lives in the shared xenforo-dev folder, three levels up (xenforo/ sits inside the repo),
     # or in this folder
     folders = (ROOT.parent.parent.parent, ROOT)
-    package = next((p for folder in folders for p in folder.glob("xenforo_*.zip")), None)
+    package = (Path(os.environ["XF_PACKAGE"]) if os.environ.get("XF_PACKAGE")
+               else next((p for folder in folders for p in folder.glob("xenforo_*.zip")), None))
     if not package or not shutil.which("php"):
         errors.append("can't run dev/check.php: needs php and xenforo_*.zip")
         return
