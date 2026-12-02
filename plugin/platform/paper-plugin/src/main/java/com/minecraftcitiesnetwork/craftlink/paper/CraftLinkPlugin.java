@@ -111,14 +111,14 @@ public final class CraftLinkPlugin extends JavaPlugin {
         groupChanges.subscribe(luckPerms, this);
 
         PollLoop loop = new PollLoop(pollThread, poller, getLogger());
-        LinkService links = new LinkService(forum, poller::state, background.requests());
+        LinkService links = new LinkService(forum, poller::state, background.requests(), getLogger());
         LinkReplies linkReplies = new LinkReplies(this.messages);
         StatusReplies statusReplies = new StatusReplies(this.messages, ZoneId.systemDefault());
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(LinkCommand.create(links, linkReplies, this.messages, mainThread),
                     LinkCommand.DESCRIPTION);
             event.registrar().register(CraftLinkCommand.create(poller, statusReplies,
-                    () -> this.settings.get().forumUrl(), () -> reload(loop, background.reloads(), pollThread, mainThread), this.messages,
+                    () -> this.settings.get().forumUrl(), () -> reload(loop, background.reloads(), mainThread), this.messages,
                     mainThread), CraftLinkCommand.DESCRIPTION);
         });
 
@@ -209,19 +209,17 @@ public final class CraftLinkPlugin extends JavaPlugin {
          * a forum failure.
          */
         void stop(@NotNull Logger logger) {
-            this.poll.shutdown();
-            this.requests.shutdown();
-            this.reloads.shutdown();
+            List<ExecutorService> threads = List.of(this.poll, this.requests, this.reloads);
+            threads.forEach(ExecutorService::shutdown);
             try {
                 this.poll.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS);
-                this.poll.shutdownNow();
-                this.requests.shutdownNow();
-                this.reloads.shutdownNow();
+                threads.forEach(ExecutorService::shutdownNow);
                 this.http.shutdownNow();
-                if (!this.poll.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)
-                        || !this.requests.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)
-                        || !this.reloads.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)) {
-                    logger.severe("CraftLink's background threads did not stop in time.");
+                for (ExecutorService thread : threads) {
+                    if (!thread.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)) {
+                        logger.severe("CraftLink's background threads did not stop in time.");
+                        return;
+                    }
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -247,7 +245,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
      * undo the new one.
      */
     private @NotNull CompletableFuture<Boolean> reload(@NotNull PollLoop loop, @NotNull Executor files,
-                                                       @NotNull Executor pollThread, @NotNull Executor mainThread) {
+                                                       @NotNull Executor mainThread) {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 return new Loaded(loadSettings(), loadMessages());
@@ -260,15 +258,10 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 this.messages.load(loaded.messages());
             }
             return loaded;
-        }, mainThread).thenApplyAsync(loaded -> {
-            if (loaded == null) {
-                return false;
-            }
-            this.settings.set(loaded.settings());
-            // The loop reconnects at once, through a normal cycle, so its success resets any backoff.
-            loop.reconnect();
-            return true;
-        }, pollThread);
+        }, mainThread).thenCompose(loaded -> loaded == null
+                ? CompletableFuture.completedFuture(false)
+                // Between cycles, on the CraftLink thread; the next cycle reconnects with a fresh backoff.
+                : loop.reconnect(() -> this.settings.set(loaded.settings())).thenApply(done -> true));
     }
 
     private record Loaded(@NotNull CraftLinkSettings settings, @NotNull ConfigurationNode messages) {

@@ -6,6 +6,8 @@ import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -45,7 +47,7 @@ class PollLoopTest {
         this.loop.start();
         awaitOnLoop(() -> this.forum.claimCalls == 1);
 
-        this.pool.submit(this.loop::reconnect).get();
+        this.loop.reconnect(() -> { }).get(5, TimeUnit.SECONDS);
 
         // Well before the 10-second interval.
         awaitOnLoop(() -> this.forum.claimCalls == 2);
@@ -58,8 +60,8 @@ class PollLoopTest {
         this.loop.start();
         awaitOnLoop(() -> this.forum.claimCalls == 1);
 
-        this.pool.submit(this.loop::reconnect);
-        this.pool.submit(this.loop::reconnect).get();
+        this.loop.reconnect(() -> { });
+        this.loop.reconnect(() -> { }).get(5, TimeUnit.SECONDS);
         awaitOnLoop(() -> this.forum.claimCalls >= 2);
 
         Assertions.assertEquals(1, onLoop(this::liveTasks));
@@ -80,11 +82,30 @@ class PollLoopTest {
     }
 
     @Test
-    void aReconnectAfterTheThreadStoppedDoesNothing() {
+    void aReconnectAppliesTheSettingsOnTheLoopThread() throws Exception {
         this.loop.start();
-        this.pool.shutdown();
+        Thread[] appliedOn = new Thread[1];
+        Thread loopThread = this.pool.submit(Thread::currentThread).get(5, TimeUnit.SECONDS);
 
-        Assertions.assertDoesNotThrow(this.loop::reconnect);
+        this.loop.reconnect(() -> appliedOn[0] = Thread.currentThread()).get(5, TimeUnit.SECONDS);
+
+        Assertions.assertSame(loopThread, appliedOn[0]);
+    }
+
+    @Test
+    void aReconnectWhileShuttingDownSchedulesNothing() throws Exception {
+        this.loop.start();
+        awaitOnLoop(() -> this.forum.claimCalls == 1);
+
+        // On the loop thread, as the plugin stops: the scheduled cycle is still live, so it is
+        // called off, and scheduling its replacement is refused quietly.
+        CompletableFuture<Void> reconnect = this.pool.submit(() -> {
+            this.pool.shutdown();
+            return this.loop.reconnect(() -> { });
+        }).get(5, TimeUnit.SECONDS);
+
+        Assertions.assertThrows(ExecutionException.class, () -> reconnect.get(5, TimeUnit.SECONDS),
+                "a reconnect after the stop is refused, not queued");
     }
 
     @Test

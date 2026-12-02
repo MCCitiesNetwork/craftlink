@@ -11,6 +11,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -23,16 +25,18 @@ public final class LinkService {
     private final ForumApi forum;
     private final Supplier<ConnectionStatus.State> state;
     private final Executor requests;
+    private final Logger logger;
     private final Map<UUID, CompletableFuture<LinkResult>> inFlight = new ConcurrentHashMap<>();
 
     public LinkService(@NotNull ForumApi forum, @NotNull Supplier<ConnectionStatus.State> state,
-                       @NotNull Executor requests) {
+                       @NotNull Executor requests, @NotNull Logger logger) {
         this.forum = forum;
         this.state = state;
         this.requests = requests;
+        this.logger = logger;
     }
 
-    /** Never fails: every outcome, including errors, is a {@link LinkResult}. */
+    /** Every outcome, an unexpected error included, is a {@link LinkResult}; fails only when CraftLink is stopping. */
     public @NotNull CompletableFuture<LinkResult> requestLink(@NotNull UUID player, @NotNull String name) {
         ConnectionStatus.State current = this.state.get();
         if (current.needsReload()) {
@@ -46,13 +50,7 @@ public final class LinkService {
         }
         fresh.whenComplete((result, ex) -> this.inFlight.remove(player, fresh));
         try {
-            this.requests.execute(() -> {
-                try {
-                    fresh.complete(request(player, name));
-                } catch (Throwable ex) {
-                    fresh.completeExceptionally(ex);
-                }
-            });
+            fresh.completeAsync(() -> request(player, name), this.requests);
         } catch (RejectedExecutionException stopping) {
             fresh.completeExceptionally(stopping);
         }
@@ -69,6 +67,10 @@ public final class LinkService {
             return failure.kind() == ForumException.Kind.UNREACHABLE || failure.kind() == ForumException.Kind.SERVER_ERROR
                     ? new LinkResult.Unreachable()
                     : new LinkResult.Unavailable();
+        } catch (RuntimeException | LinkageError bug) {
+            // The player still gets an answer; staff get the cause.
+            this.logger.log(Level.SEVERE, "/link failed unexpectedly for " + name, bug);
+            return new LinkResult.Unavailable();
         }
     }
 }

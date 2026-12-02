@@ -19,13 +19,13 @@ import org.jetbrains.annotations.Nullable;
  * then the follow-up work (group reports, server status), all while connected. Any forum failure in
  * the cycle backs off; a rejected key stops cycles until a reload.
  *
- * <p>Everything here runs on the CraftLink thread, one call at a time: cycles, and a reload's
- * {@link #reconnect()}, are queued on that thread by {@link PollLoop}, so they can't overlap or race. The status is also read
+ * <p>Everything here runs on the CraftLink thread, one call at a time: {@link PollLoop} queues the
+ * cycles and a reload's reconnect on that thread, so they can't overlap or race. The status is also read
  * from other threads, so its fields are volatile.
  */
 public final class Poller {
 
-    public static final int API_VERSION = 1;
+    private static final int API_VERSION = 1;
     public static final int CLAIM_LIMIT = 20;
     /**
      * Jobs stop starting this long before their lease runs out: time for the work itself, then a
@@ -78,7 +78,7 @@ public final class Poller {
      * Runs one cycle and returns how many seconds to wait before the next. A forum failure is handled
      * here; anything else (stopping, or a bug) is thrown to the caller.
      */
-    public long pollOnce() {
+    long pollOnce() {
         try {
             if (this.stopping || this.state.needsReload()) {
                 return this.backoff.delaySeconds();
@@ -107,14 +107,14 @@ public final class Poller {
     /**
      * New settings are in force: the next cycle starts with a handshake, and the backoff starts
      * afresh, since a failure under the old settings says nothing about the new ones. Called by
-     * {@link PollLoop#reconnect()} on the CraftLink thread, between cycles.
+     * {@link PollLoop#reconnect(Runnable)} on the CraftLink thread, between cycles.
      */
     void reconnect() {
         this.state = ConnectionStatus.State.NOT_CONNECTED;
         this.backoff.recordSuccess();
     }
 
-    public boolean stopping() {
+    boolean stopping() {
         return this.stopping;
     }
 
@@ -122,7 +122,7 @@ public final class Poller {
      * Counts a cycle that failed in a way it shouldn't (a bug, or a class that no longer loads) as a
      * failure, so it backs off like an outage. Returns the delay before the next cycle.
      */
-    public long recordUnexpectedFailure() {
+    long recordUnexpectedFailure() {
         this.backoff.recordFailure();
         return this.backoff.delaySeconds();
     }

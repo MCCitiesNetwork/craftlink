@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.craftlink.link;
 
 import com.minecraftcitiesnetwork.craftlink.FakeForumApi;
+import com.minecraftcitiesnetwork.craftlink.RecordingLog;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
 import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Level;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -17,6 +19,7 @@ class LinkServiceTest {
     private static final UUID PLAYER = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
 
     private final FakeForumApi forum = new FakeForumApi();
+    private final RecordingLog log = new RecordingLog();
 
     @Test
     void aConnectedServerGetsTheLinkUrl() {
@@ -40,7 +43,7 @@ class LinkServiceTest {
         this.forum.linkCode = () -> new LinkCodeOutcome.AlreadyLinked("Steve");
         List<Runnable> queued = new ArrayList<>();
         CompletableFuture<LinkResult> result = new LinkService(this.forum, () -> ConnectionStatus.State.CONNECTED,
-                queued::add).requestLink(PLAYER, "Notch");
+                queued::add, this.log.logger).requestLink(PLAYER, "Notch");
 
         Assertions.assertFalse(result.isDone());
         Assertions.assertEquals(0, this.forum.linkCodeCalls);
@@ -52,7 +55,8 @@ class LinkServiceTest {
     void aSecondLinkWhileOneIsWaitingSharesItAndALaterOneAsksAgain() {
         this.forum.linkCode = () -> new LinkCodeOutcome.AlreadyLinked("Steve");
         List<Runnable> queued = new ArrayList<>();
-        LinkService links = new LinkService(this.forum, () -> ConnectionStatus.State.CONNECTED, queued::add);
+        LinkService links = new LinkService(this.forum, () -> ConnectionStatus.State.CONNECTED, queued::add,
+                this.log.logger);
 
         CompletableFuture<LinkResult> first = links.requestLink(PLAYER, "Notch");
         CompletableFuture<LinkResult> again = links.requestLink(PLAYER, "Notch");
@@ -97,6 +101,17 @@ class LinkServiceTest {
     }
 
     @Test
+    void anUnexpectedErrorIsLoggedAndThePlayerStillGetsAnAnswer() {
+        this.forum.linkCode = () -> {
+            throw new IllegalStateException("a bug");
+        };
+
+        Assertions.assertInstanceOf(LinkResult.Unavailable.class,
+                service(ConnectionStatus.State.CONNECTED).requestLink(PLAYER, "Notch").join());
+        Assertions.assertEquals(1, this.log.count(Level.SEVERE));
+    }
+
+    @Test
     void aBadResponseIsUnavailable() {
         this.forum.linkCode = FakeForumApi.failing(ForumException.Kind.BAD_RESPONSE);
 
@@ -106,6 +121,6 @@ class LinkServiceTest {
 
     private @NotNull LinkService service(ConnectionStatus.@NotNull State state) {
         // Runnable::run: the request runs inline, so the future is complete on return.
-        return new LinkService(this.forum, () -> state, Runnable::run);
+        return new LinkService(this.forum, () -> state, Runnable::run, this.log.logger);
     }
 }
