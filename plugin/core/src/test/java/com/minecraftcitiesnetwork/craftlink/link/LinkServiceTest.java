@@ -117,12 +117,11 @@ class LinkServiceTest {
     @Test
     void aStopWhileARequestIsInFlightFailsItQuietly() {
         this.forum.linkCode = () -> {
-            throw Stopping.interrupted(new InterruptedException());
+            throw Stopping.now();
         };
 
         CompletableFuture<LinkResult> result = service(ConnectionStatus.State.CONNECTED).requestLink(PLAYER, "Notch");
 
-        Assertions.assertTrue(Thread.interrupted(), "the interrupt is kept");
         CompletionException failed = Assertions.assertThrows(CompletionException.class, result::join);
         Assertions.assertInstanceOf(CancellationException.class, failed.getCause());
         Assertions.assertEquals(0, this.log.count(Level.SEVERE), "a stop isn't a bug");

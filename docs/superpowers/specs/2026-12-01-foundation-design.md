@@ -141,8 +141,8 @@ Multi-module, following the playbook (`project-setup`), with group ID `com.minec
 | Module | Holds | Depends on Paper? |
 |---|---|---|
 | `api` | `PlayerLinkedEvent` and `PlayerUnlinkedEvent` (player UUID, Minecraft name, forum user ID, forum username) | Yes, `compileOnlyApi`. Both are Bukkit events, which other plugins listen to with Bukkit's own event system. |
-| `core` | `ForumApi` and `HttpForumApi` (the HTTP API client, built on `java.net.http`), the contract records, the job dispatcher, the poller and backoff logic, the link service | No. Gson is `compileOnly` because Paper ships it. `core` doesn't depend on `api`, because `api` needs Paper. |
-| `platform:paper-plugin` | Startup, commands, config, messages, scheduling, job handlers | Yes |
+| `core` | `ForumApi` and `HttpForumApi` (the HTTP API client, built on `java.net.http`), the contract records, the job dispatcher, the poller, poll loop and backoff, the main-thread handoff, the group and status reporters, the link service | No. Gson is `compileOnly` because Paper ships it. `core` doesn't depend on `api`, because `api` needs Paper. |
+| `platform:paper-plugin` | Startup, commands, config, messages, the threads, job handlers, LuckPerms access | Yes |
 
 ### Commands and permissions
 

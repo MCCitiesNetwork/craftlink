@@ -94,6 +94,11 @@ class ForumJsonTest {
     }
 
     @Test
+    void aNumberTooLargeIsABadResponse() {
+        assertBadResponse(() -> ForumJson.handshake("{\"api_version\":9999999999,\"server_name\":\"x\"}"));
+    }
+
+    @Test
     void aBodyThatIsNotJsonIsABadResponse() {
         assertBadResponse(() -> ForumJson.handshake("<html>"));
     }

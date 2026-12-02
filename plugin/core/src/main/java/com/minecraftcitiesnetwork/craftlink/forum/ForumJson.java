@@ -134,7 +134,11 @@ public final class ForumJson {
     }
 
     private static int integer(@NotNull JsonObject object, @NotNull String field) {
-        return Math.toIntExact(longValue(object, field));
+        long value = longValue(object, field);
+        if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+            throw missing(field);
+        }
+        return (int) value;
     }
 
     private static long longValue(@NotNull JsonObject object, @NotNull String field) {

@@ -13,7 +13,10 @@ public sealed interface LinkResult {
     record AlreadyLinked(@NotNull String forumUsername) implements LinkResult {
     }
 
-    /** Linking can't work until staff fix the setup: a rejected key, or mismatched versions. */
+    /**
+     * Linking doesn't work right now and staff should look: a rejected key, mismatched versions, a
+     * reply the plugin can't use, an unexpected error, or CraftLink stopping.
+     */
     record Unavailable() implements LinkResult {
     }
 

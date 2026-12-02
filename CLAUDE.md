@@ -6,7 +6,7 @@ One repo, two halves that ship together under one version number. The design is 
 
 - `plugin/`: the Paper plugin. Multi-module Gradle build, run from this folder:
   - `api`: `PlayerLinkedEvent`, `PlayerUnlinkedEvent` (compiles against Paper)
-  - `core`: the forum client, contract records, job dispatcher, poller, backoff, link service (no Paper, no `api`)
+  - `core`: the forum client, contract records, job dispatcher, poller, poll loop, backoff, main-thread handoff, group and status reporters, link service (no Paper, no `api`)
   - `platform/paper-plugin`: the plugin itself: commands, config, messages, job handlers, wiring
 - `xenforo/`: the XenForo add-on `MinecraftCitiesNetwork/craftlink`. Its PHP is in `xenforo/upload/src/addons/MinecraftCitiesNetwork/craftlink/`, linked into the test forum.
 - `contract/`: the API. Both halves test against `contract/v1/*.json`.

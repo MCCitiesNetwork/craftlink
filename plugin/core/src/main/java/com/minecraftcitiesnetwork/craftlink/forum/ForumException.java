@@ -13,7 +13,10 @@ public final class ForumException extends RuntimeException {
         KEY_REJECTED,
         /** The forum answered with a server error. */
         SERVER_ERROR,
-        /** The forum answered with something this plugin does not understand. */
+        /**
+         * The forum's reply isn't one this plugin can use: malformed, or an error it has no handling
+         * for, such as turning one request down. About that request, not the connection.
+         */
         BAD_RESPONSE
     }
 
