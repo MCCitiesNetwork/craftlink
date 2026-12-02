@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.poll;
 
+import com.minecraftcitiesnetwork.craftlink.Stopping;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -47,18 +48,15 @@ public final class PollLoop {
      * @param applySettings swaps the new settings in
      */
     public @NotNull CompletableFuture<Void> reconnect(@NotNull Runnable applySettings) {
-        try {
-            return CompletableFuture.runAsync(() -> {
-                applySettings.run();
-                this.poller.reconnect();
-                ScheduledFuture<?> scheduled = this.next;
-                if (scheduled != null && scheduled.cancel(false)) {
-                    schedule(0);
-                }
-            }, this.pool);
-        } catch (RejectedExecutionException stopping) {
-            return CompletableFuture.failedFuture(stopping);
-        }
+        return Stopping.supplyAsync(this.pool, () -> {
+            applySettings.run();
+            this.poller.reconnect();
+            ScheduledFuture<?> scheduled = this.next;
+            if (scheduled != null && scheduled.cancel(false)) {
+                schedule(0);
+            }
+            return null;
+        });
     }
 
     private void run() {

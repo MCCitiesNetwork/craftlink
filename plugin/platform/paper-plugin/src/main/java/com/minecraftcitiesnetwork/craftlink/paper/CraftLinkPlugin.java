@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.paper;
 
+import com.minecraftcitiesnetwork.craftlink.Stopping;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.HttpForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
@@ -212,14 +213,16 @@ public final class CraftLinkPlugin extends JavaPlugin {
             threads.forEach(ExecutorService::shutdown);
             try {
                 this.craftLink.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS);
+                // Interrupting the threads cancels their requests; the client closes once they have
+                // stopped, so no cycle meets a closed client and mistakes it for an unreachable forum.
                 threads.forEach(ExecutorService::shutdownNow);
-                this.http.shutdownNow();
                 for (ExecutorService thread : threads) {
                     if (!thread.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)) {
                         logger.severe("CraftLink's background threads did not stop in time.");
-                        return;
+                        break;
                     }
                 }
+                this.http.shutdownNow();
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
                 logger.log(Level.SEVERE, "Interrupted while stopping CraftLink's background threads.", ex);
@@ -245,14 +248,14 @@ public final class CraftLinkPlugin extends JavaPlugin {
      */
     private @NotNull CompletableFuture<Boolean> reload(@NotNull PollLoop loop, @NotNull Executor files,
                                                        @NotNull Executor mainThread) {
-        return CompletableFuture.supplyAsync(() -> {
+        return Stopping.supplyAsync(files, () -> {
             try {
                 return new Loaded(loadSettings(), loadMessages());
             } catch (IOException ex) {
                 getLogger().log(Level.WARNING, "Reload failed; keeping the previous settings.", ex);
                 return null;
             }
-        }, files).thenApplyAsync(loaded -> {
+        }).thenApplyAsync(loaded -> {
             if (loaded != null) {
                 this.messages.load(loaded.messages());
             }
@@ -281,9 +284,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
     /** The operator's messages.yml, with keys it lacks filled from the bundled one, in memory only. */
     private @NotNull ConfigurationNode loadMessages() throws IOException {
-        PluginFiles.Loaded loaded = PluginFiles.load(getDataFolder().toPath(), "messages.yml", bundled("messages.yml"));
-        loaded.operator().mergeFrom(loaded.bundled());
-        return loaded.operator();
+        return PluginFiles.load(getDataFolder().toPath(), "messages.yml", bundled("messages.yml")).withDefaults();
     }
 
     private byte @NotNull [] bundled(@NotNull String name) throws IOException {

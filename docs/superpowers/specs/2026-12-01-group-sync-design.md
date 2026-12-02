@@ -92,7 +92,8 @@ Join, change and post-link reports are batched. The plugin collects changed play
 
 | Situation | Behaviour |
 |---|---|
-| LuckPerms can't load a player, or the forum turns one report down (400) | Logged at WARNING, and the player is unmarked so the rest still report. A `resync` job fails, so the forum retries it. |
+| LuckPerms can't load players (slow or unreachable storage) | One WARNING. The flush stops and everyone stays marked for the next one. A `resync` job fails, so the forum retries it. |
+| Something about one player fails, or the forum turns one report down (400) | Logged at WARNING, and the player is unmarked so the rest still report. |
 | The forum is unreachable, erroring or refusing the key during a flush | The flush stops; changed players stay marked and are retried on the next flush. The poller's backoff already covers the outage. |
 | `craftlink_not_linked` | Done. The player is unmarked. |
 | A mapping names a deleted forum group | Ignored when applying. The ACP list shows it as missing. |

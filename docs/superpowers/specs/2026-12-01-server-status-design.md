@@ -13,7 +13,7 @@ A forum widget shows each game server, whether it's online, and how many players
   - players online
   - the player limit
   
-  It reads these on the main thread and sends them from the background thread. A failed report fails the cycle, so the poller backs off as for any outage. Reports are sent only while connected.
+  It reads these on the main thread and sends them from the CraftLink thread. A failed report fails the cycle, so the poller backs off as for any outage. Reports are sent only while connected.
 - **The forum stores the last report per API key.** The key's title is the server's name.
 - **The widget "CraftLink server status"** lists every server that reported in the last 24 hours, ordered by name. Each row shows:
   - an online or offline dot

@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.link;
 
+import com.minecraftcitiesnetwork.craftlink.Stopping;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
@@ -10,7 +11,6 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -50,11 +50,13 @@ public final class LinkService {
             return waiting;
         }
         fresh.whenComplete((result, ex) -> this.inFlight.remove(player, fresh));
-        try {
-            fresh.completeAsync(() -> request(player, name), this.requests);
-        } catch (RejectedExecutionException stopping) {
-            fresh.completeExceptionally(stopping);
-        }
+        Stopping.supplyAsync(this.requests, () -> request(player, name)).whenComplete((result, ex) -> {
+            if (ex == null) {
+                fresh.complete(result);
+            } else {
+                fresh.completeExceptionally(ex);
+            }
+        });
         return fresh;
     }
 

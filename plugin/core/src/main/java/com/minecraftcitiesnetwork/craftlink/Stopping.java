@@ -1,6 +1,10 @@
 package com.minecraftcitiesnetwork.craftlink;
 
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 
 /** How the sync loop says "the plugin is stopping": a {@link CancellationException}, never a failure. */
@@ -19,5 +23,18 @@ public final class Stopping {
 
     public static @NotNull CancellationException now() {
         return new CancellationException("CraftLink is stopping");
+    }
+
+    /**
+     * {@link CompletableFuture#supplyAsync}, except that an executor refusing the task (it has been
+     * shut down) gives a future failed with that refusal instead of throwing: a refused task means
+     * CraftLink is stopping, and every caller handles that through the future.
+     */
+    public static <T> @NotNull CompletableFuture<T> supplyAsync(@NotNull Executor executor, @NotNull Supplier<T> work) {
+        try {
+            return CompletableFuture.supplyAsync(work, executor);
+        } catch (RejectedExecutionException stopping) {
+            return CompletableFuture.failedFuture(stopping);
+        }
     }
 }
