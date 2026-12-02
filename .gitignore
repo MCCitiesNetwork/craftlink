@@ -6,3 +6,7 @@ plugin/**/run/
 *.iml
 xenforo/dist/
 xenforo_*.zip
+
+# PHP test dependencies
+xenforo/php-tests/vendor/
+xenforo/php-tests/.phpunit.cache/

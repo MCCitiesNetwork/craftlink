@@ -1,0 +1,16 @@
+{
+    "description": "CraftLink add-on tests, run in-process against the local test forum. Never shipped: the add-on zip is built from ../upload only.",
+    "require-dev": {
+        "hampel/xenforo-test-framework": "^5.45"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "8.3.0"
+        }
+    }
+}

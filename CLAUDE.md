@@ -22,6 +22,7 @@ One repo, two halves that ship together under one version number. The design is 
 | Add-on checks and zip | `python3 xenforo/build.py` |
 | Refresh the test forum after a build | `cd $DF/www && php cmd.php xf-addon:rebuild MinecraftCitiesNetwork/craftlink -n && php cmd.php xf:run-jobs` |
 | One add-on test | `DF=$DF node xenforo/dev/e2e/<name>.js` |
+| Add-on PHPUnit tests (prototype, in-process, rolled back) | `cd xenforo/php-tests && composer install && vendor/bin/phpunit` |
 | Contract samples | `python3 contract/check.py` |
 | Old-name check | `zsh scripts/scrub-check.sh` |
 
