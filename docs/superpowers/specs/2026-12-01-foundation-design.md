@@ -176,6 +176,7 @@ The sync loop is plain sequential code on one CraftLink thread. Each cycle block
 - **HTTP:** the client uses its own default executor, since the CraftLink thread blocks on its requests.
 - **Unexpected failures:** anything else a cycle throws, even an error such as a class that no longer loads after the jar was replaced, is logged and backs off like an outage. The loop ends only when CraftLink is stopping.
 - **Shutdown:** `onDisable` asks the cycle to stop between jobs and calls off every main-thread handoff that hasn't started, since a disabled plugin can't run main-thread work. It then gives the job in hand one request's time (10 seconds) to report, interrupts the CraftLink thread, and stops the `/link` pool, the reload thread and the HTTP client.
+
 ## Error handling
 
 | Situation | Behaviour |

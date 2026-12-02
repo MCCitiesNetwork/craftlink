@@ -85,7 +85,7 @@ Join, change and post-link reports are batched. The plugin collects changed play
   - `LuckPermsGroupSource`, which uses `QueryOptions.contextual(ImmutableContextSet.empty())` for groups without context, and loaded tracks
   - `GroupChangeListener`, which marks players on join and on LuckPerms group changes
   - the `resync` job handler
-- **The poll loop flushes the reporter** after each poll.
+- **The poller flushes the reporter** after each connected cycle's jobs, before the status report.
 - **`LinkedJobHandler` marks the player** for a report.
 
 ## Error handling
