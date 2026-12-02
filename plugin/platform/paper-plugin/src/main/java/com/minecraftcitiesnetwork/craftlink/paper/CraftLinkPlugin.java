@@ -49,6 +49,7 @@ import java.util.logging.Logger;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
 import org.bukkit.event.Event;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -84,7 +85,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
         Background background = Background.start(getClass().getClassLoader());
         this.background = background;
         ScheduledExecutorService pollThread = background.poll();
-        Executor mainThread = getServer().getScheduler().getMainThreadExecutor(this);
+        Executor mainThread = mainThreadExecutor();
         ForumApi forum = new HttpForumApi(background.http(), () -> this.settings.get().connection());
         Clock clock = Clock.systemUTC();
         Handoff toMainThread = new Handoff(mainThread, clock);
@@ -142,6 +143,22 @@ public final class CraftLinkPlugin extends JavaPlugin {
         }
     }
 
+    /**
+     * Paper's main-thread executor, keeping to the {@link Executor} contract: once this plugin is
+     * disabled, Paper refuses tasks with its own exception, which becomes the standard
+     * {@link RejectedExecutionException} the rest of CraftLink understands as "stopping".
+     */
+    private @NotNull Executor mainThreadExecutor() {
+        Executor paper = getServer().getScheduler().getMainThreadExecutor(this);
+        return task -> {
+            try {
+                paper.execute(task);
+            } catch (IllegalPluginAccessException disabled) {
+                throw new RejectedExecutionException(disabled);
+            }
+        };
+    }
+
     /** The player counts, read on the main thread; empty when it is too busy to answer in time. */
     private @NotNull Optional<ServerStatus> statusSnapshot(@NotNull Handoff mainThread, @NotNull Clock clock) {
         try {
@@ -182,8 +199,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
         }
 
         /**
-         * Stops everything. The cycle in progress gets a few seconds to finish the job it is on and
-         * report it; after that it is interrupted, which ends a request or wait as "stopping", not as
+         * Stops everything. The cycle in progress gets one request's time ({@link #GRACE_SECONDS}) to
+         * finish the job it is on and report it; after that it is interrupted, which ends a request or wait as "stopping", not as
          * a forum failure.
          */
         void stop(@NotNull Logger logger) {
@@ -226,13 +243,13 @@ public final class CraftLinkPlugin extends JavaPlugin {
             try {
                 delay = this.poller.pollOnce();
             } catch (Throwable ex) {
-                if (stopping()) {
+                if (this.poller.stopping()) {
                     return;
                 }
                 this.logger.log(Level.SEVERE, "A CraftLink sync cycle failed unexpectedly; trying again later.", ex);
                 delay = this.poller.recordUnexpectedFailure();
             }
-            if (stopping()) {
+            if (this.poller.stopping()) {
                 return;
             }
             try {
@@ -243,9 +260,6 @@ public final class CraftLinkPlugin extends JavaPlugin {
             }
         }
 
-        private boolean stopping() {
-            return this.poller.stopping() || this.pool.isShutdown();
-        }
     }
 
     /**

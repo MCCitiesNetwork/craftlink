@@ -124,7 +124,7 @@ class GroupReporterTest {
     }
 
     @Test
-    void aPlayerLuckPermsFailsToLoadIsDroppedWithAWarning() {
+    void aFailureAboutOnePlayerDropsOnlyThemWithAWarning() {
         GroupReporter failingSource = reporterWhoseSourceThrows(new IllegalStateException("bad player data"));
         failingSource.mark(NOTCH, "Notch");
 
@@ -136,7 +136,7 @@ class GroupReporterTest {
     }
 
     @Test
-    void aResyncFailsWhenLuckPermsCannotLoadThePlayer() {
+    void aResyncFailsWhenTheSourceFails() {
         GroupReporter failingSource = reporterWhoseSourceThrows(new IllegalStateException("bad player data"));
 
         Assertions.assertThrows(IllegalStateException.class, () -> failingSource.resync(NOTCH));

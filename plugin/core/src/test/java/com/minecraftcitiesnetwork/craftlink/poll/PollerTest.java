@@ -9,6 +9,7 @@ import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
+import com.minecraftcitiesnetwork.craftlink.job.JobHandler;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -33,12 +34,10 @@ class PollerTest {
     private final List<Instant> deadlines = new ArrayList<>();
     private final List<String> followUpsRun = new ArrayList<>();
     private Runnable followUp = () -> this.followUpsRun.add("follow-up");
-    private final Poller poller = new Poller(this.forum,
-            new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> {
-                this.handled.add(job.id());
-                this.deadlines.add(deadline);
-            })),
-            List.of(() -> this.followUp.run()), new Backoff(() -> 10), Clock.fixed(NOW, ZoneOffset.UTC), this.log.logger);
+    private final Poller poller = poller((job, deadline) -> {
+        this.handled.add(job.id());
+        this.deadlines.add(deadline);
+    }, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void aSuccessfulHandshakeConnects() {
@@ -116,11 +115,11 @@ class PollerTest {
     @Test
     void jobsLeftWhenTheDeadlinePassesAreNotStartedButTheReportsStillGoOut() {
         MutableClock moving = new MutableClock(NOW);
-        Poller slow = new Poller(this.forum, new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> {
+        Poller slow = poller((job, deadline) -> {
             this.handled.add(job.id());
             // The first job takes the rest of the lease.
             moving.now = deadline;
-        })), List.of(() -> this.followUp.run()), new Backoff(() -> 10), moving, this.log.logger);
+        }, moving);
         slow.handshake();
         this.forum.claim = () -> FakeForumApi.claimed(List.of(job(1), job(2), job(3)));
 
@@ -141,11 +140,10 @@ class PollerTest {
     @Test
     void aStopFinishesTheJobInHandAndStartsNothingElse() {
         Poller[] self = new Poller[1];
-        self[0] = new Poller(this.forum, new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> {
+        self[0] = poller((job, deadline) -> {
             this.handled.add(job.id());
             self[0].stop();
-        })), List.of(() -> this.followUp.run()), new Backoff(() -> 10), Clock.fixed(NOW, ZoneOffset.UTC),
-                this.log.logger);
+        }, Clock.fixed(NOW, ZoneOffset.UTC));
         self[0].handshake();
         this.forum.claim = () -> FakeForumApi.claimed(List.of(job(1), job(2)));
 
@@ -219,6 +217,12 @@ class PollerTest {
         this.forum.handshake = () -> new Handshake(1, "Survival");
 
         Assertions.assertEquals(ConnectionStatus.State.CONNECTED, this.poller.handshake());
+    }
+
+    /** A poller whose "linked" jobs go to this handler, with one follow-up and a 10-second base interval. */
+    private @NotNull Poller poller(@NotNull JobHandler linked, @NotNull Clock clock) {
+        return new Poller(this.forum, new JobDispatcher(this.forum, Map.of("linked", linked)),
+                List.of(() -> this.followUp.run()), new Backoff(() -> 10), clock, this.log.logger);
     }
 
     private static @NotNull Job job(long id) {

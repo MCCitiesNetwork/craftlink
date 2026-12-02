@@ -15,8 +15,9 @@ import org.jetbrains.annotations.Nullable;
  * Reports players' groups to the forum. Changes are marked from any thread and reported together on
  * the next flush, so a burst of changes to one player sends one report. A flush stops at the first
  * connection failure and leaves the rest marked, so an outage costs one request, not one per player.
- * A failure that concerns only one player (the forum turns the report down, or LuckPerms can't load
- * them) is logged and that player dropped, so it can't hold up everyone else.
+ * A failure that concerns only one player (the forum turns the report down) is logged and that player
+ * dropped, so it can't hold up everyone else. When the permission plugin can't load players at all,
+ * the flush stops and everyone stays marked.
  *
  * <p>A flush reports at most {@link #FLUSH_LIMIT} players, so a backlog built up during an outage is
  * worked off over several cycles instead of holding up one cycle's jobs.

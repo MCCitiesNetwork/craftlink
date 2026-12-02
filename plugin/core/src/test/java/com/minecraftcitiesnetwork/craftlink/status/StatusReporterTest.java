@@ -4,6 +4,7 @@ import com.minecraftcitiesnetwork.craftlink.FakeForumApi;
 import com.minecraftcitiesnetwork.craftlink.MutableClock;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -31,7 +32,7 @@ class StatusReporterTest {
     @Test
     void anUnchangedStatusIsNotSentAgainWithinTheHeartbeat() {
         this.reporter.report();
-        this.clock.now = this.clock.now.plusSeconds(29);
+        this.clock.advance(Duration.ofSeconds(29));
         this.reporter.report();
 
         Assertions.assertEquals(List.of(FIVE), this.forum.statuses);
@@ -40,7 +41,7 @@ class StatusReporterTest {
     @Test
     void anUnchangedStatusIsSentAgainAtTheHeartbeat() {
         this.reporter.report();
-        this.clock.now = this.clock.now.plus(StatusReporter.HEARTBEAT);
+        this.clock.advance(StatusReporter.HEARTBEAT);
         this.reporter.report();
 
         Assertions.assertEquals(List.of(FIVE, FIVE), this.forum.statuses);
