@@ -10,6 +10,7 @@ dist/craftlink-<version>.zip with the upload/ folder XenForo expects.
 Usage: python3 build.py
 """
 
+import hashlib
 import json
 import os
 import re
@@ -188,12 +189,25 @@ def write_zip(version_string):
     # version_string is plain digits and dots: write_addon_version() makes it.
     zip_path = DIST_DIR / f"craftlink-{version_string}.zip"
 
+    upload = ROOT / "upload"
+    files = [path for path in sorted(upload.rglob("*"))
+             if path.is_file() and (not path.name.startswith(".") or path.name == ".htaccess")
+             and path.name != "hashes.json"]
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted((ROOT / "upload").rglob("*")):
-            if path.is_file() and path.name != ".DS_Store":
-                archive.write(path, path.relative_to(ROOT))
+        for path in files:
+            archive.write(path, path.relative_to(ROOT))
+        archive.writestr(str((ADDON_DIR / "hashes.json").relative_to(ROOT)), file_hashes(upload, files))
 
     return zip_path
+
+
+def file_hashes(upload, files):
+    """hashes.json as XenForo's release builder writes it (XF\\Service\\AddOn\\HashGeneratorService),
+    so the forum's file health check covers the add-on: each file's sha256 with carriage returns
+    removed, keyed by its path below upload/."""
+    hashes = {str(path.relative_to(upload)): hashlib.sha256(path.read_bytes().replace(b"\r", b"")).hexdigest()
+              for path in files}
+    return json.dumps(dict(sorted(hashes.items(), key=lambda item: item[0].lower())), indent=4)
 
 
 if __name__ == "__main__":

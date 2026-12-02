@@ -92,7 +92,7 @@ jobs:
       - name: Start MariaDB, with its socket where the tests expect it
         run: |
           docker run -d --name xfdb -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=xf \
-            -p 127.0.0.1:3306:3306 -v "$DF/run:/run/mysqld" mariadb:11.8 \
+            -v "$DF/run:/run/mysqld" mariadb:11.8 \
             --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
           ln -s "$DF/run/mysqld.sock" "$DF/db.sock"
           for i in $(seq 1 60); do
@@ -105,16 +105,17 @@ jobs:
       - name: Install XenForo
         working-directory: ${{ env.DF }}/www
         run: |
-          cat > src/config.php <<'PHP'
+          # The same socket the tests use.
+          cat > src/config.php <<PHP
           <?php
-          $config['db']['host'] = '127.0.0.1';
-          $config['db']['port'] = 3306;
-          $config['db']['username'] = 'root';
-          $config['db']['password'] = '';
-          $config['db']['dbname'] = 'xf';
-          $config['fullUnicode'] = true;
-          $config['debug'] = true;
-          $config['enableMail'] = false;
+          \$config['db']['host'] = 'localhost';
+          \$config['db']['socket'] = '$DF/db.sock';
+          \$config['db']['username'] = 'root';
+          \$config['db']['password'] = '';
+          \$config['db']['dbname'] = 'xf';
+          \$config['fullUnicode'] = true;
+          \$config['debug'] = true;
+          \$config['enableMail'] = false;
           PHP
           php cmd.php xf:install -n --user admin --password devforum-local --email admin@example.invalid \
             --title "CraftLink CI" --url http://127.0.0.1:8099 --skip-statistics
@@ -128,6 +129,7 @@ jobs:
           cd "$DF/www"
           php cmd.php xf-addon:install MinecraftCitiesNetwork/craftlink -n
           php cmd.php xf:run-jobs
+          php "$GITHUB_WORKSPACE/xenforo/dev/data_check.php" "$DF/www"
           nohup php -S 127.0.0.1:8099 -t "$DF/www" > "$DF/logs/web.log" 2>&1 &
           zsh "$GITHUB_WORKSPACE/xenforo/dev/e2e/reset.sh"
 

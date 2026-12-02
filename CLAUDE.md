@@ -21,6 +21,7 @@ One repo, two halves that ship together under one version number. The design is 
 | Plugin test server | `cd plugin && ./gradlew runServer` |
 | Add-on checks and zip | `python3 xenforo/build.py` |
 | Refresh the test forum after a build | `cd $DF/www && php cmd.php xf-addon:rebuild MinecraftCitiesNetwork/craftlink -n && php cmd.php xf:run-jobs` |
+| Check `_data` against what the forum loaded | `php xenforo/dev/data_check.php $DF/www` (after a refresh). It catches typos in the hand-written XML. |
 | Add-on browser and HTTP tests | `cd xenforo/dev/e2e && npm ci && DF=$DF npx playwright test` (add a file name, e.g. `display`, to run one). The report is in `$DF/logs/craftlink-e2e-report`. |
 | Add-on PHPUnit tests (in-process, each rolled back) | `cd xenforo/php-tests && composer install && vendor/bin/phpunit` |
 | Contract samples | `python3 contract/check.py` |
@@ -40,6 +41,8 @@ The add-on has two kinds of test:
 - **Test-only PHP** (`dev/e2e/Dev.php`, `call.php`, `seed.php`) lives outside the add-on folder, so it never ships.
 - **Nothing from the old add-on.** Never copy code, text or images from the add-on this replaces. Its names may appear only in the import code, its phrases and the design docs. `scripts/scrub-check.sh` enforces this, because the git history will be published.
 - **Commits.** Commit only when the user asks. Use git's configured author. Never commit a personal name, an email address or a `/Users/...` path.
+- **CI** (`.github/workflows/ci.yml`) runs the plugin build, the static checks, and the add-on tests on a fresh forum. The XenForo package comes from the private `MCCitiesNetwork/xenforo-release` repo through the `XF_PACKAGE_DEPLOY_KEY` secret. Pull requests from forks never get secrets, so run the add-on tests locally before merging one.
+- **Releases** include `hashes.json`, as XenForo's own release builder writes it, so the forum's file health check covers the add-on.
 - **Versions.** `plugin/gradle.properties` holds the version. `build.py` writes it into the add-on's `addon.json` (without `-SNAPSHOT`, with XenForo's version_id), so there is one place to bump.
 - **XenForo template pitfalls found here:**
   - `ajax="false"` on `<xf:form>` still makes an AJAX form. Leave the attribute out for a plain form.
