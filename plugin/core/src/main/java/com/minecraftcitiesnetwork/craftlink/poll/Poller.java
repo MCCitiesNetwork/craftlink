@@ -17,10 +17,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Runs one sync cycle with the forum and keeps track of the connection. A cycle claims and runs jobs,
  * then the follow-up work (group reports, server status), all while connected. Any forum failure in
- * the cycle backs off; a rejected key stops cycles until the next handshake.
+ * the cycle backs off; a rejected key stops cycles until a reload.
  *
- * <p>Everything here runs on the CraftLink thread, one call at a time: cycles, and the handshake a
- * reload asks for, are queued on that thread, so they can't overlap or race. The status is also read
+ * <p>Everything here runs on the CraftLink thread, one call at a time: cycles, and a reload's
+ * {@link #reconnect()}, are queued on that thread by {@link PollLoop}, so they can't overlap or race. The status is also read
  * from other threads, so its fields are volatile.
  */
 public final class Poller {
@@ -57,33 +57,21 @@ public final class Poller {
     }
 
     /**
-     * Checks the key and the API version, and returns the resulting state. Also the way back from a
-     * rejected key, after a reload.
-     *
-     * @throws ForumException when the forum can't be reached or answers wrongly
+     * Checks the key and the API version. Returns whether the cycle can go on. A failure to reach the
+     * forum, or a rejected key, is thrown and handled by {@link #pollOnce()} like any other.
      */
-    public @NotNull ConnectionStatus.State handshake() {
-        Handshake handshake;
-        try {
-            handshake = this.forum.handshake();
-        } catch (ForumException failure) {
-            if (failure.kind() == ForumException.Kind.KEY_REJECTED) {
-                rejectKey(failure);
-                return this.state;
-            }
-            this.state = ConnectionStatus.State.NOT_CONNECTED;
-            throw failure;
-        }
+    private boolean connect() {
+        Handshake handshake = this.forum.handshake();
         if (handshake.apiVersion() != API_VERSION) {
             this.state = ConnectionStatus.State.VERSION_MISMATCH;
             this.logger.severe("The forum uses CraftLink API version " + handshake.apiVersion()
                     + ", but this plugin needs version " + API_VERSION + ". Update the plugin or the add-on, "
                     + "then run /craftlink reload.");
-            return this.state;
+            return false;
         }
         this.serverName = handshake.serverName();
         this.state = ConnectionStatus.State.CONNECTED;
-        return this.state;
+        return true;
     }
 
     /**
@@ -95,7 +83,7 @@ public final class Poller {
             if (this.stopping || this.state.needsReload()) {
                 return this.backoff.delaySeconds();
             }
-            if (this.state == ConnectionStatus.State.NOT_CONNECTED && handshake() != ConnectionStatus.State.CONNECTED) {
+            if (this.state == ConnectionStatus.State.NOT_CONNECTED && !connect()) {
                 return this.backoff.delaySeconds();
             }
             int jobCount = cycle();
@@ -118,10 +106,10 @@ public final class Poller {
 
     /**
      * New settings are in force: the next cycle starts with a handshake, and the backoff starts
-     * afresh, since a failure under the old settings says nothing about the new ones. Call on the
-     * CraftLink thread, between cycles.
+     * afresh, since a failure under the old settings says nothing about the new ones. Called by
+     * {@link PollLoop#reconnect()} on the CraftLink thread, between cycles.
      */
-    public void reconnect() {
+    void reconnect() {
         this.state = ConnectionStatus.State.NOT_CONNECTED;
         this.backoff.recordSuccess();
     }

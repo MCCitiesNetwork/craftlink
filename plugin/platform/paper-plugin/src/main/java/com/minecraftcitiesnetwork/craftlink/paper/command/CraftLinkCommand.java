@@ -26,8 +26,8 @@ public final class CraftLinkCommand {
     }
 
     /**
-     * @param reload reloads the files and reconnects; completes with false, and keeps the old settings,
-     *               when they don't load. A failed reconnect still counts as reloaded: /craftlink status shows it.
+     * @param reload reloads the files; completes with false, keeping the old settings, when they don't
+     *               load. The reconnect runs in the next cycle; /craftlink status shows how it went.
      */
     public static @NotNull LiteralCommandNode<CommandSourceStack> create(@NotNull Poller poller,
                                                                         @NotNull StatusReplies status,

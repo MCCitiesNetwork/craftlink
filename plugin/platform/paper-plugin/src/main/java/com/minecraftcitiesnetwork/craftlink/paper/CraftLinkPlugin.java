@@ -18,6 +18,7 @@ import com.minecraftcitiesnetwork.craftlink.paper.job.LinkedJobHandler;
 import com.minecraftcitiesnetwork.craftlink.paper.job.UnlinkedJobHandler;
 import com.minecraftcitiesnetwork.craftlink.poll.Backoff;
 import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
+import com.minecraftcitiesnetwork.craftlink.poll.PollLoop;
 import com.minecraftcitiesnetwork.craftlink.poll.Poller;
 import com.minecraftcitiesnetwork.craftlink.status.StatusReporter;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
@@ -37,7 +38,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
@@ -118,12 +118,12 @@ public final class CraftLinkPlugin extends JavaPlugin {
             event.registrar().register(LinkCommand.create(links, linkReplies, this.messages, mainThread),
                     LinkCommand.DESCRIPTION);
             event.registrar().register(CraftLinkCommand.create(poller, statusReplies,
-                    () -> this.settings.get().forumUrl(), () -> reload(poller, loop, background.requests(), pollThread, mainThread), this.messages,
+                    () -> this.settings.get().forumUrl(), () -> reload(loop, background.reloads(), pollThread, mainThread), this.messages,
                     mainThread), CraftLinkCommand.DESCRIPTION);
         });
 
         // The first cycle runs the handshake.
-        pollThread.execute(loop::run);
+        loop.start();
     }
 
     @Override
@@ -173,11 +173,11 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
     /**
      * The threads and connections CraftLink runs on: the poll thread for cycles and the settings half
-     * of reloads; a small pool for /link requests and reload's file reads, so neither waits behind a
-     * cycle; and the HTTP client.
+     * of reloads; a small pool for /link requests, so players never wait behind a cycle; a thread for
+     * reload's file reads, so a reload never waits behind either; and the HTTP client.
      */
     private record Background(@NotNull ScheduledExecutorService poll, @NotNull ExecutorService requests,
-                              @NotNull HttpClient http) {
+                              @NotNull ExecutorService reloads, @NotNull HttpClient http) {
 
         /**
          * How long a stop waits for the cycle in progress to finish the job in hand and report it:
@@ -193,6 +193,9 @@ public final class CraftLinkPlugin extends JavaPlugin {
             return new Background(
                     poll,
                     Executors.newFixedThreadPool(2, threads("CraftLink /link", pluginClassLoader)),
+                    // Its own thread, in order: a reload never waits behind /link requests to an
+                    // unreachable forum, which is when it is needed most.
+                    Executors.newSingleThreadExecutor(threads("CraftLink reload", pluginClassLoader)),
                     // The client's own default executor: the poll thread waits on each reply, so it can't also
                     // process them. Requests are bounded as a whole in HttpForumApi.
                     HttpClient.newBuilder()
@@ -208,13 +211,16 @@ public final class CraftLinkPlugin extends JavaPlugin {
         void stop(@NotNull Logger logger) {
             this.poll.shutdown();
             this.requests.shutdown();
+            this.reloads.shutdown();
             try {
                 this.poll.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS);
                 this.poll.shutdownNow();
                 this.requests.shutdownNow();
+                this.reloads.shutdownNow();
                 this.http.shutdownNow();
                 if (!this.poll.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)
-                        || !this.requests.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)) {
+                        || !this.requests.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)
+                        || !this.reloads.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)) {
                     logger.severe("CraftLink's background threads did not stop in time.");
                 }
             } catch (InterruptedException ex) {
@@ -234,71 +240,13 @@ public final class CraftLinkPlugin extends JavaPlugin {
     }
 
     /**
-     * Runs a cycle, then schedules the next after the delay the poller asks for. Cycles never overlap:
-     * everything here runs on the one CraftLink thread. The loop ends only when CraftLink is stopping:
-     * anything else a cycle throws, even an error such as a class that no longer loads after the jar
-     * was replaced, is logged and backs off.
-     */
-    private static final class PollLoop {
-
-        private final ScheduledExecutorService pool;
-        private final Poller poller;
-        private final Logger logger;
-        private @Nullable ScheduledFuture<?> next;
-
-        PollLoop(@NotNull ScheduledExecutorService pool, @NotNull Poller poller, @NotNull Logger logger) {
-            this.pool = pool;
-            this.poller = poller;
-            this.logger = logger;
-        }
-
-        void run() {
-            long delay;
-            try {
-                delay = this.poller.pollOnce();
-            } catch (Throwable ex) {
-                if (this.poller.stopping()) {
-                    return;
-                }
-                this.logger.log(Level.SEVERE, "A CraftLink sync cycle failed unexpectedly; trying again later.", ex);
-                delay = this.poller.recordUnexpectedFailure();
-            }
-            if (this.poller.stopping()) {
-                return;
-            }
-            try {
-                this.next = this.pool.schedule(this::run, delay, TimeUnit.SECONDS);
-            } catch (RejectedExecutionException stopping) {
-                // The plugin is shutting down; there is nothing to schedule.
-                this.logger.fine("Not scheduling another poll: CraftLink is stopping.");
-            }
-        }
-
-        /**
-         * Brings the scheduled cycle forward to run as soon as this task ends. CraftLink thread only,
-         * so no cycle is running meanwhile. With nothing scheduled yet, the first cycle is still
-         * queued, and it starts with a handshake anyway.
-         */
-        void runSoon() {
-            ScheduledFuture<?> scheduled = this.next;
-            if (scheduled != null && scheduled.cancel(false)) {
-                try {
-                    this.next = this.pool.schedule(this::run, 0, TimeUnit.SECONDS);
-                } catch (RejectedExecutionException stopping) {
-                    // Stopping: there is no next cycle to bring forward.
-                }
-            }
-        }
-    }
-
-    /**
      * Reads both files on a background thread; a broken file keeps the previous settings in force.
      * The messages are swapped in on the main thread. The settings are swapped in on the poll thread,
      * between cycles, and the loop reconnects with them at once: a cycle never sees settings change
      * half-way (claiming from one forum and reporting to another), and a reply to the old key can't
      * undo the new one.
      */
-    private @NotNull CompletableFuture<Boolean> reload(@NotNull Poller poller, @NotNull PollLoop loop, @NotNull Executor files,
+    private @NotNull CompletableFuture<Boolean> reload(@NotNull PollLoop loop, @NotNull Executor files,
                                                        @NotNull Executor pollThread, @NotNull Executor mainThread) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -318,8 +266,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
             }
             this.settings.set(loaded.settings());
             // The loop reconnects at once, through a normal cycle, so its success resets any backoff.
-            poller.reconnect();
-            loop.runSoon();
+            loop.reconnect();
             return true;
         }, pollThread);
     }

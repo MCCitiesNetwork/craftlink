@@ -40,20 +40,22 @@ class PollerTest {
     }, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
-    void aSuccessfulHandshakeConnects() {
-        Assertions.assertEquals(ConnectionStatus.State.CONNECTED, this.poller.handshake());
+    void theFirstPollHandshakesAndConnects() {
+        this.poller.pollOnce();
+
         Assertions.assertEquals(ConnectionStatus.State.CONNECTED, this.poller.state());
         Assertions.assertEquals("Survival", this.poller.status().serverName());
     }
 
     @Test
-    void aRejectedKeyStopsPollingUntilTheNextHandshake() {
+    void aRejectedKeyStopsPollingUntilAReload() {
         this.forum.handshake = FakeForumApi.failing(ForumException.Kind.KEY_REJECTED);
 
-        Assertions.assertEquals(ConnectionStatus.State.KEY_REJECTED, this.poller.handshake());
+        this.poller.pollOnce();
         this.poller.pollOnce();
         this.poller.pollOnce();
 
+        Assertions.assertEquals(ConnectionStatus.State.KEY_REJECTED, this.poller.state());
         Assertions.assertEquals(1, this.forum.handshakeCalls);
         Assertions.assertEquals(0, this.forum.claimCalls);
         Assertions.assertEquals(1, this.log.count(Level.SEVERE));
@@ -63,15 +65,20 @@ class PollerTest {
     void aDifferentApiVersionIsRefusedAndNamesBothVersions() {
         this.forum.handshake = () -> new Handshake(2, "Survival");
 
-        Assertions.assertEquals(ConnectionStatus.State.VERSION_MISMATCH, this.poller.handshake());
+        this.poller.pollOnce();
+
+        Assertions.assertEquals(ConnectionStatus.State.VERSION_MISMATCH, this.poller.state());
+        Assertions.assertEquals(0, this.forum.claimCalls);
         Assertions.assertTrue(this.log.last().contains("1") && this.log.last().contains("2"), this.log.last());
     }
 
     @Test
-    void anUnreachableForumFailsTheHandshakeAndIsRetriedOnTheNextPoll() {
+    void anUnreachableForumAtTheFirstPollBacksOffAndTheNextPollTriesAgain() {
         this.forum.handshake = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
-        Assertions.assertThrows(ForumException.class, this.poller::handshake);
+
+        Assertions.assertEquals(20, this.poller.pollOnce());
         Assertions.assertEquals(ConnectionStatus.State.NOT_CONNECTED, this.poller.state());
+        Assertions.assertEquals(0, this.forum.claimCalls);
 
         this.forum.handshake = () -> new Handshake(1, "Survival");
         this.poller.pollOnce();
@@ -81,16 +88,7 @@ class PollerTest {
     }
 
     @Test
-    void anUnreachableForumAtTheFirstPollBacksOff() {
-        this.forum.handshake = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
-
-        Assertions.assertEquals(20, this.poller.pollOnce());
-        Assertions.assertEquals(0, this.forum.claimCalls);
-    }
-
-    @Test
     void claimedJobsRunBeforeTheFollowUpsAndTheNextPollWaitsTheBaseInterval() {
-        this.poller.handshake();
         this.forum.claim = () -> FakeForumApi.claimed(List.of(job(1), job(2)));
 
         long delay = this.poller.pollOnce();
@@ -104,7 +102,6 @@ class PollerTest {
 
     @Test
     void eachJobsDeadlineIsTheLeaseLessTheMargin() {
-        this.poller.handshake();
         this.forum.claim = () -> new ClaimedJobs(List.of(job(1)), Duration.ofSeconds(60));
 
         this.poller.pollOnce();
@@ -120,7 +117,6 @@ class PollerTest {
             // The first job takes the rest of the lease.
             moving.now = deadline;
         }, moving);
-        slow.handshake();
         this.forum.claim = () -> FakeForumApi.claimed(List.of(job(1), job(2), job(3)));
 
         slow.pollOnce();
@@ -133,7 +129,6 @@ class PollerTest {
 
     @Test
     void reconnectingHandshakesAgainAndStartsTheBackoffAfresh() {
-        this.poller.handshake();
         this.forum.claim = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
         this.poller.pollOnce();
         this.poller.pollOnce();
@@ -161,7 +156,6 @@ class PollerTest {
             this.handled.add(job.id());
             self[0].stop();
         }, Clock.fixed(NOW, ZoneOffset.UTC));
-        self[0].handshake();
         this.forum.claim = () -> FakeForumApi.claimed(List.of(job(1), job(2)));
 
         self[0].pollOnce();
@@ -175,7 +169,6 @@ class PollerTest {
 
     @Test
     void aFullBatchOfJobsPollsAgainAtOnce() {
-        this.poller.handshake();
         this.forum.claim = () -> FakeForumApi.claimed(
                 IntStream.range(0, Poller.CLAIM_LIMIT).mapToObj(PollerTest::job).toList());
 
@@ -184,7 +177,6 @@ class PollerTest {
 
     @Test
     void anOutageSkipsTheFollowUpsBacksOffAndWarnsOnce() {
-        this.poller.handshake();
         this.forum.claim = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
 
         List<Long> delays = List.of(this.poller.pollOnce(), this.poller.pollOnce(), this.poller.pollOnce());
@@ -197,7 +189,6 @@ class PollerTest {
 
     @Test
     void aFailingFollowUpBacksOffToo() {
-        this.poller.handshake();
         this.followUp = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
 
         Assertions.assertEquals(20, this.poller.pollOnce());
@@ -205,7 +196,6 @@ class PollerTest {
 
     @Test
     void aKeyRejectedDuringAFollowUpStopsPolling() {
-        this.poller.handshake();
         this.followUp = FakeForumApi.failingCall(ForumException.Kind.KEY_REJECTED);
 
         this.poller.pollOnce();
@@ -217,7 +207,6 @@ class PollerTest {
 
     @Test
     void recoveringFromAnOutageLogsOnceAndResetsTheDelay() {
-        this.poller.handshake();
         this.forum.claim = FakeForumApi.failing(ForumException.Kind.SERVER_ERROR);
         this.poller.pollOnce();
         this.forum.claim = () -> FakeForumApi.claimed(List.of());
@@ -228,12 +217,16 @@ class PollerTest {
     }
 
     @Test
-    void aHandshakeAfterARejectedKeyReconnects() {
+    void aReconnectAfterARejectedKeyConnects() {
         this.forum.handshake = FakeForumApi.failing(ForumException.Kind.KEY_REJECTED);
-        this.poller.handshake();
+        this.poller.pollOnce();
         this.forum.handshake = () -> new Handshake(1, "Survival");
 
-        Assertions.assertEquals(ConnectionStatus.State.CONNECTED, this.poller.handshake());
+        this.poller.reconnect();
+        this.poller.pollOnce();
+
+        Assertions.assertEquals(ConnectionStatus.State.CONNECTED, this.poller.state());
+        Assertions.assertEquals(1, this.forum.claimCalls);
     }
 
     /** A poller whose "linked" jobs go to this handler, with one follow-up and a 10-second base interval. */

@@ -49,6 +49,24 @@ class LinkServiceTest {
     }
 
     @Test
+    void aSecondLinkWhileOneIsWaitingSharesItAndALaterOneAsksAgain() {
+        this.forum.linkCode = () -> new LinkCodeOutcome.AlreadyLinked("Steve");
+        List<Runnable> queued = new ArrayList<>();
+        LinkService links = new LinkService(this.forum, () -> ConnectionStatus.State.CONNECTED, queued::add);
+
+        CompletableFuture<LinkResult> first = links.requestLink(PLAYER, "Notch");
+        CompletableFuture<LinkResult> again = links.requestLink(PLAYER, "Notch");
+
+        Assertions.assertSame(first, again);
+        Assertions.assertEquals(1, queued.size(), "one request in flight per player");
+        queued.forEach(Runnable::run);
+        Assertions.assertEquals(1, this.forum.linkCodeCalls);
+
+        links.requestLink(PLAYER, "Notch");
+        Assertions.assertEquals(2, queued.size(), "once answered, a new /link asks again");
+    }
+
+    @Test
     void aRejectedKeyIsUnavailableWithoutAskingTheForum() {
         Assertions.assertInstanceOf(LinkResult.Unavailable.class,
                 service(ConnectionStatus.State.KEY_REJECTED).requestLink(PLAYER, "Notch").join());

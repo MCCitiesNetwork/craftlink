@@ -4,21 +4,26 @@ import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
 import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Asks the forum for a link code when a player types /link. The request runs on its own executor,
- * not the poll thread, so a player never waits behind a sync cycle.
+ * not the poll thread, so a player never waits behind a sync cycle. A player has at most one request
+ * in flight: typing /link again while one is waiting shares its result, so nobody can fill the queue.
  */
 public final class LinkService {
 
     private final ForumApi forum;
     private final Supplier<ConnectionStatus.State> state;
     private final Executor requests;
+    private final Map<UUID, CompletableFuture<LinkResult>> inFlight = new ConcurrentHashMap<>();
 
     public LinkService(@NotNull ForumApi forum, @NotNull Supplier<ConnectionStatus.State> state,
                        @NotNull Executor requests) {
@@ -34,7 +39,24 @@ public final class LinkService {
             return CompletableFuture.completedFuture(new LinkResult.Unavailable());
         }
         // NOT_CONNECTED still asks: the forum may be back before the next poll notices.
-        return CompletableFuture.supplyAsync(() -> request(player, name), this.requests);
+        CompletableFuture<LinkResult> fresh = new CompletableFuture<>();
+        CompletableFuture<LinkResult> waiting = this.inFlight.putIfAbsent(player, fresh);
+        if (waiting != null) {
+            return waiting;
+        }
+        fresh.whenComplete((result, ex) -> this.inFlight.remove(player, fresh));
+        try {
+            this.requests.execute(() -> {
+                try {
+                    fresh.complete(request(player, name));
+                } catch (Throwable ex) {
+                    fresh.completeExceptionally(ex);
+                }
+            });
+        } catch (RejectedExecutionException stopping) {
+            fresh.completeExceptionally(stopping);
+        }
+        return fresh;
     }
 
     private @NotNull LinkResult request(@NotNull UUID player, @NotNull String name) {
