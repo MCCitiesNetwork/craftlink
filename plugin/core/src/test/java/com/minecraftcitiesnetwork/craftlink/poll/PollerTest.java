@@ -132,6 +132,23 @@ class PollerTest {
     }
 
     @Test
+    void reconnectingHandshakesAgainAndStartsTheBackoffAfresh() {
+        this.poller.handshake();
+        this.forum.claim = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
+        this.poller.pollOnce();
+        this.poller.pollOnce();
+        Assertions.assertTrue(this.poller.status().backingOff());
+
+        this.poller.reconnect();
+
+        Assertions.assertEquals(ConnectionStatus.State.NOT_CONNECTED, this.poller.state());
+        Assertions.assertFalse(this.poller.status().backingOff());
+        this.forum.claim = () -> FakeForumApi.claimed(List.of());
+        Assertions.assertEquals(10, this.poller.pollOnce());
+        Assertions.assertEquals(2, this.forum.handshakeCalls);
+    }
+
+    @Test
     void anUnexpectedFailureBacksOffLikeAnOutage() {
         Assertions.assertEquals(20, this.poller.recordUnexpectedFailure());
         Assertions.assertEquals(40, this.poller.recordUnexpectedFailure());

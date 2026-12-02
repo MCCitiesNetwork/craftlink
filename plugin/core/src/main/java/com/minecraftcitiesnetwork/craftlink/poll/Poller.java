@@ -86,7 +86,10 @@ public final class Poller {
         return this.state;
     }
 
-    /** Runs one cycle and returns how many seconds to wait before the next. Throws only when the plugin is stopping. */
+    /**
+     * Runs one cycle and returns how many seconds to wait before the next. A forum failure is handled
+     * here; anything else (stopping, or a bug) is thrown to the caller.
+     */
     public long pollOnce() {
         try {
             if (this.stopping || this.state.needsReload()) {
@@ -111,6 +114,16 @@ public final class Poller {
      */
     public void stop() {
         this.stopping = true;
+    }
+
+    /**
+     * New settings are in force: the next cycle starts with a handshake, and the backoff starts
+     * afresh, since a failure under the old settings says nothing about the new ones. Call on the
+     * CraftLink thread, between cycles.
+     */
+    public void reconnect() {
+        this.state = ConnectionStatus.State.NOT_CONNECTED;
+        this.backoff.recordSuccess();
     }
 
     public boolean stopping() {
@@ -147,7 +160,7 @@ public final class Poller {
         Instant deadline = claimedAt.plus(claimed.lease()).minus(LEASE_MARGIN);
         for (Job job : claimed.jobs()) {
             if (this.stopping) {
-                return claimed.jobs().size();
+                break;
             }
             if (!this.clock.instant().isBefore(deadline)) {
                 // Out of lease: leave the rest for later, but still send the group and status reports.

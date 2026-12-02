@@ -102,7 +102,7 @@ class HttpForumApiTest {
 
     @Test
     void anUnauthorisedReplyIsARejectedKey() {
-        this.server.respond(401, "{\"errors\":[{\"code\":\"api_key_not_found\",\"message\":\"x\",\"params\":[]}]}");
+        this.server.respond(401, errorBody("api_key_not_found"));
 
         Assertions.assertEquals(ForumException.Kind.KEY_REJECTED, failureKind(() -> this.api.handshake()));
     }
@@ -110,7 +110,7 @@ class HttpForumApiTest {
     @Test
     void aMissingKeyIsARejectedKey() {
         // XenForo answers 400, not 401, when the key header is empty, as with a blank api-key.
-        this.server.respond(400, "{\"errors\":[{\"code\":\"no_api_key_in_request\",\"message\":\"x\",\"params\":[]}]}");
+        this.server.respond(400, errorBody("no_api_key_in_request"));
 
         Assertions.assertEquals(ForumException.Kind.KEY_REJECTED, failureKind(() -> this.api.handshake()));
     }
@@ -124,7 +124,7 @@ class HttpForumApiTest {
 
     @Test
     void anUnexpectedClientErrorIsABadResponse() {
-        this.server.respond(400, "{\"errors\":[{\"code\":\"craftlink_invalid_uuid\",\"message\":\"x\",\"params\":[]}]}");
+        this.server.respond(400, errorBody("craftlink_invalid_uuid"));
 
         Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE,
                 failureKind(() -> this.api.requestLinkCode(NOTCH, "Notch")));
@@ -163,7 +163,7 @@ class HttpForumApiTest {
 
     @Test
     void aJobAnotherServerNowHoldsIsNotAnError() {
-        this.server.respond(404, "{\"errors\":[{\"code\":\"craftlink_job_not_held\",\"message\":\"x\",\"params\":[]}]}");
+        this.server.respond(404, errorBody("craftlink_job_not_held"));
 
         // Its lease ran out and another server claimed it; that server will finish it.
         Assertions.assertDoesNotThrow(() -> this.api.complete(12));
@@ -214,7 +214,7 @@ class HttpForumApiTest {
 
     @Test
     void anotherNotFoundErrorIsStillABadResponse() {
-        this.server.respond(404, "{\"errors\":[{\"code\":\"endpoint_not_found\",\"message\":\"x\",\"params\":[]}]}");
+        this.server.respond(404, errorBody("endpoint_not_found"));
 
         Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE,
                 failureKind(() -> this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of())));
@@ -244,5 +244,10 @@ class HttpForumApiTest {
 
     private static ForumException.@NotNull Kind failureKind(@NotNull Executable call) {
         return Assertions.assertThrows(ForumException.class, call).kind();
+    }
+
+    /** A XenForo API error reply with this code. */
+    private static @NotNull String errorBody(@NotNull String code) {
+        return "{\"errors\":[{\"code\":\"" + code + "\",\"message\":\"x\",\"params\":[]}]}";
     }
 }

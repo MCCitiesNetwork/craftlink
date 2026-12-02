@@ -1,7 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.paper;
 
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
-import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.HttpForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
 import com.minecraftcitiesnetwork.craftlink.groups.GroupReporter;
@@ -38,6 +37,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
@@ -96,7 +96,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
         GroupReporter groups = new GroupReporter(forum, new LuckPermsGroupSource(luckPerms), getLogger());
         Consumer<Event> events = event -> getServer().getPluginManager().callEvent(event);
         JobDispatcher dispatcher = new JobDispatcher(forum, Map.of(
-                "linked", new LinkedJobHandler(this.settings, this.messages, id -> getServer().getPlayer(id),
+                "linked", new LinkedJobHandler(() -> this.settings.get().onLink().commands(), this.messages, id -> getServer().getPlayer(id),
                         command -> getServer().dispatchCommand(getServer().getConsoleSender(), command), events,
                         groups::mark, toMainThread, getLogger()),
                 "unlinked", new UnlinkedJobHandler(events, toMainThread),
@@ -110,6 +110,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(groupChanges, this);
         groupChanges.subscribe(luckPerms, this);
 
+        PollLoop loop = new PollLoop(pollThread, poller, getLogger());
         LinkService links = new LinkService(forum, poller::state, background.requests());
         LinkReplies linkReplies = new LinkReplies(this.messages);
         StatusReplies statusReplies = new StatusReplies(this.messages, ZoneId.systemDefault());
@@ -117,12 +118,12 @@ public final class CraftLinkPlugin extends JavaPlugin {
             event.registrar().register(LinkCommand.create(links, linkReplies, this.messages, mainThread),
                     LinkCommand.DESCRIPTION);
             event.registrar().register(CraftLinkCommand.create(poller, statusReplies,
-                    () -> this.settings.get().forumUrl(), () -> reload(poller, background.requests(), pollThread, mainThread), this.messages,
+                    () -> this.settings.get().forumUrl(), () -> reload(poller, loop, background.requests(), pollThread, mainThread), this.messages,
                     mainThread), CraftLinkCommand.DESCRIPTION);
         });
 
         // The first cycle runs the handshake.
-        pollThread.execute(new PollLoop(pollThread, poller, getLogger())::run);
+        pollThread.execute(loop::run);
     }
 
     @Override
@@ -180,7 +181,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
         /**
          * How long a stop waits for the cycle in progress to finish the job in hand and report it:
-         * one request's limit. Main-thread handoffs are already called off, so only HTTP waits.
+         * one request's limit. Main-thread handoffs are already called off, so only an HTTP request
+         * or a LuckPerms load waits, each bounded by about this long.
          */
         private static final long GRACE_SECONDS = ForumApi.REQUEST_TIMEOUT.toSeconds();
 
@@ -232,11 +234,23 @@ public final class CraftLinkPlugin extends JavaPlugin {
     }
 
     /**
-     * Runs a cycle, then schedules the next after the delay the poller asks for. Cycles never overlap.
-     * The loop ends only when CraftLink is stopping: anything else a cycle throws, even an error such
-     * as a class that no longer loads after the jar was replaced, is logged and backs off.
+     * Runs a cycle, then schedules the next after the delay the poller asks for. Cycles never overlap:
+     * everything here runs on the one CraftLink thread. The loop ends only when CraftLink is stopping:
+     * anything else a cycle throws, even an error such as a class that no longer loads after the jar
+     * was replaced, is logged and backs off.
      */
-    private record PollLoop(@NotNull ScheduledExecutorService pool, @NotNull Poller poller, @NotNull Logger logger) {
+    private static final class PollLoop {
+
+        private final ScheduledExecutorService pool;
+        private final Poller poller;
+        private final Logger logger;
+        private @Nullable ScheduledFuture<?> next;
+
+        PollLoop(@NotNull ScheduledExecutorService pool, @NotNull Poller poller, @NotNull Logger logger) {
+            this.pool = pool;
+            this.poller = poller;
+            this.logger = logger;
+        }
 
         void run() {
             long delay;
@@ -253,23 +267,38 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 return;
             }
             try {
-                this.pool.schedule(this::run, delay, TimeUnit.SECONDS);
+                this.next = this.pool.schedule(this::run, delay, TimeUnit.SECONDS);
             } catch (RejectedExecutionException stopping) {
                 // The plugin is shutting down; there is nothing to schedule.
                 this.logger.fine("Not scheduling another poll: CraftLink is stopping.");
             }
         }
 
+        /**
+         * Brings the scheduled cycle forward to run as soon as this task ends. CraftLink thread only,
+         * so no cycle is running meanwhile. With nothing scheduled yet, the first cycle is still
+         * queued, and it starts with a handshake anyway.
+         */
+        void runSoon() {
+            ScheduledFuture<?> scheduled = this.next;
+            if (scheduled != null && scheduled.cancel(false)) {
+                try {
+                    this.next = this.pool.schedule(this::run, 0, TimeUnit.SECONDS);
+                } catch (RejectedExecutionException stopping) {
+                    // Stopping: there is no next cycle to bring forward.
+                }
+            }
+        }
     }
 
     /**
      * Reads both files on a background thread; a broken file keeps the previous settings in force.
      * The messages are swapped in on the main thread. The settings are swapped in on the poll thread,
-     * between cycles, together with the handshake for them: a cycle never sees settings change
+     * between cycles, and the loop reconnects with them at once: a cycle never sees settings change
      * half-way (claiming from one forum and reporting to another), and a reply to the old key can't
      * undo the new one.
      */
-    private @NotNull CompletableFuture<Boolean> reload(@NotNull Poller poller, @NotNull Executor files,
+    private @NotNull CompletableFuture<Boolean> reload(@NotNull Poller poller, @NotNull PollLoop loop, @NotNull Executor files,
                                                        @NotNull Executor pollThread, @NotNull Executor mainThread) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -288,11 +317,9 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 return false;
             }
             this.settings.set(loaded.settings());
-            try {
-                poller.handshake();
-            } catch (ForumException unreachable) {
-                // /craftlink status shows it, and the next cycle tries again.
-            }
+            // The loop reconnects at once, through a normal cycle, so its success resets any backoff.
+            poller.reconnect();
+            loop.runSoon();
             return true;
         }, pollThread);
     }

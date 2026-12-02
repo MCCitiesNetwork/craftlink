@@ -5,8 +5,10 @@ import com.minecraftcitiesnetwork.craftlink.ContractSamples;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class ForumJsonTest {
 
@@ -65,17 +67,12 @@ class ForumJsonTest {
 
     @Test
     void aBodyMissingAFieldIsABadResponse() {
-        ForumException ex = Assertions.assertThrows(ForumException.class,
-                () -> ForumJson.handshake("{\"api_version\":1}"));
-
-        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, ex.kind());
+        assertBadResponse(() -> ForumJson.handshake("{\"api_version\":1}"));
     }
 
     @Test
     void aClaimWithoutALeaseIsABadResponse() {
-        ForumException ex = Assertions.assertThrows(ForumException.class, () -> ForumJson.claim("{\"jobs\":[]}"));
-
-        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, ex.kind());
+        assertBadResponse(() -> ForumJson.claim("{\"jobs\":[]}"));
     }
 
     @Test
@@ -83,22 +80,20 @@ class ForumJsonTest {
         String body = "{\"jobs\":[{\"id\":1,\"type\":\"linked\",\"uuid\":\"nope\",\"name\":\"x\",\"payload\":{}}],"
                 + "\"lease_seconds\":60}";
 
-        ForumException ex = Assertions.assertThrows(ForumException.class, () -> ForumJson.claim(body));
-
-        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, ex.kind());
+        assertBadResponse(() -> ForumJson.claim(body));
     }
 
     @Test
     void aPayloadWithoutTheForumAccountIsABadResponse() {
-        ForumException ex = Assertions.assertThrows(ForumException.class, () -> ForumJson.forumUser(new JsonObject()));
-
-        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, ex.kind());
+        assertBadResponse(() -> ForumJson.forumUser(new JsonObject()));
     }
 
     @Test
     void aBodyThatIsNotJsonIsABadResponse() {
-        ForumException ex = Assertions.assertThrows(ForumException.class, () -> ForumJson.handshake("<html>"));
+        assertBadResponse(() -> ForumJson.handshake("<html>"));
+    }
 
-        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, ex.kind());
+    private static void assertBadResponse(@NotNull Executable call) {
+        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, Assertions.assertThrows(ForumException.class, call).kind());
     }
 }

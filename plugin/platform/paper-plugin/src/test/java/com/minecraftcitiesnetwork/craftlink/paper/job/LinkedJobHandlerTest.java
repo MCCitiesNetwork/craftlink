@@ -5,8 +5,6 @@ import com.minecraftcitiesnetwork.craftlink.api.event.PlayerLinkedEvent;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.paper.TestFiles;
-import com.minecraftcitiesnetwork.craftlink.paper.config.CraftLinkSettings;
-import com.minecraftcitiesnetwork.craftlink.paper.config.OnLinkSettings;
 import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
@@ -18,7 +16,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.logging.Handler;
 import java.util.logging.Level;
@@ -154,9 +151,7 @@ class LinkedJobHandlerTest {
 
     private @NotNull LinkedJobHandler handler(@Nullable Audience online, @NotNull List<String> commands,
                                               @NotNull Executor mainThread, @NotNull Consumer<String> console) {
-        AtomicReference<CraftLinkSettings> settings = new AtomicReference<>(
-                new CraftLinkSettings("https://f", "k", 10, new OnLinkSettings(commands)));
-        return new LinkedJobHandler(settings, this.messages, id -> online, console, this.events::add,
+        return new LinkedJobHandler(() -> commands, this.messages, id -> online, console, this.events::add,
                 (player, name) -> this.markedForGroups.add(player + " " + name),
                 new Handoff(mainThread, Clock.fixed(NOW, ZoneOffset.UTC)), this.log);
     }

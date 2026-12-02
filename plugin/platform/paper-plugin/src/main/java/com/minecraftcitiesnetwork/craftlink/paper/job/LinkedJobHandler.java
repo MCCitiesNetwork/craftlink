@@ -5,17 +5,17 @@ import com.minecraftcitiesnetwork.craftlink.forum.ForumJson;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumUser;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.job.JobHandler;
-import com.minecraftcitiesnetwork.craftlink.paper.config.CraftLinkSettings;
 import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.kyori.adventure.audience.Audience;
@@ -34,7 +34,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class LinkedJobHandler implements JobHandler {
 
-    private final AtomicReference<CraftLinkSettings> settings;
+    private final Supplier<List<String>> onLinkCommands;
     private final MessageContainer messages;
     private final Function<UUID, Audience> onlinePlayers;
     private final Consumer<String> console;
@@ -44,16 +44,17 @@ public final class LinkedJobHandler implements JobHandler {
     private final Logger logger;
 
     /**
+     * @param onLinkCommands the on-link commands, read when the job runs so a reload takes effect
      * @param onlinePlayers returns the online player, or null when they are not on this server
      * @param console runs one console command
      * @param events fires a Bukkit event
      * @param afterLink marks the player, with their name, so their groups are reported
      */
-    public LinkedJobHandler(@NotNull AtomicReference<CraftLinkSettings> settings, @NotNull MessageContainer messages,
+    public LinkedJobHandler(@NotNull Supplier<List<String>> onLinkCommands, @NotNull MessageContainer messages,
                             @NotNull Function<UUID, Audience> onlinePlayers, @NotNull Consumer<String> console,
                             @NotNull Consumer<Event> events, @NotNull BiConsumer<UUID, String> afterLink,
                             @NotNull Handoff mainThread, @NotNull Logger logger) {
-        this.settings = settings;
+        this.onLinkCommands = onLinkCommands;
         this.messages = messages;
         this.onlinePlayers = onlinePlayers;
         this.console = console;
@@ -68,7 +69,7 @@ public final class LinkedJobHandler implements JobHandler {
     public void handle(@NotNull Job job, @NotNull Instant deadline) throws TimeoutException {
         ForumUser forumUser = ForumJson.forumUser(job.payload());
         this.mainThread.run(() -> {
-            for (String command : this.settings.get().onLink().commands()) {
+            for (String command : this.onLinkCommands.get()) {
                 String filled = CommandPlaceholders.fill(command, job.playerName(), job.player(), forumUser.username());
                 step("on-link command '" + filled + "'", job, () -> this.console.accept(filled));
             }
