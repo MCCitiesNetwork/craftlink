@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink;
 
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -16,13 +17,16 @@ class StoppingTest {
     }
 
     @Test
-    void aRefusedTaskGivesAFailedFutureInsteadOfThrowing() {
+    void aRefusedTaskGivesAStopInsteadOfThrowing() {
         ExecutorService stopped = Executors.newSingleThreadExecutor();
         stopped.shutdown();
 
         CompletableFuture<String> result = Stopping.supplyAsync(stopped, () -> "never");
 
-        Assertions.assertTrue(result.isCompletedExceptionally());
-        Assertions.assertInstanceOf(RejectedExecutionException.class, result.exceptionNow());
+        // A future failed with a CancellationException counts as cancelled: that is what a stop is.
+        Assertions.assertTrue(result.isCancelled());
+        Throwable stop = result.handle((value, ex) -> ex).join();
+        Assertions.assertInstanceOf(CancellationException.class, stop);
+        Assertions.assertInstanceOf(RejectedExecutionException.class, stop.getCause());
     }
 }

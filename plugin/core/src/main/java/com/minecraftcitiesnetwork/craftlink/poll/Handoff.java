@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -62,8 +63,10 @@ public final class Handoff {
         try {
             try {
                 this.executor.execute(() -> handoff.start(work, deadline, this.clock));
-            } catch (RejectedExecutionException stopping) {
-                throw Stopping.now();
+            } catch (RejectedExecutionException refused) {
+                CancellationException stopping = Stopping.now();
+                stopping.initCause(refused);
+                throw stopping;
             }
             if (this.stopped) {
                 handoff.callOff();

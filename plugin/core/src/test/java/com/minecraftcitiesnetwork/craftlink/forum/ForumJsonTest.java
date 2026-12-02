@@ -61,6 +61,11 @@ class ForumJsonTest {
     }
 
     @Test
+    void anErrorWithoutACodeIsNotAnExpectedError() {
+        Assertions.assertTrue(ForumJson.error("{\"errors\":[{\"message\":\"x\"}]}").isEmpty());
+    }
+
+    @Test
     void aBodyWithoutErrorsIsNotAnError() {
         Assertions.assertTrue(ForumJson.error("{\"success\":true}").isEmpty());
     }

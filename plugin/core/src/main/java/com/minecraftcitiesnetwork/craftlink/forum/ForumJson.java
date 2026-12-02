@@ -86,7 +86,8 @@ public final class ForumJson {
                 }
             }
         }
-        return Optional.of(new ForumError(string(first, "code"), optionalString(first, "message"), params));
+        String code = optionalString(first, "code");
+        return code.isEmpty() ? Optional.empty() : Optional.of(new ForumError(code, optionalString(first, "message"), params));
     }
 
     private static @NotNull Job job(@NotNull JsonObject element) {

@@ -35,7 +35,6 @@ class MessagesMergeTest {
         Files.writeString(this.dataFolder.resolve("messages.yml"), OPERATOR);
 
         PluginFiles.Loaded loaded = load();
-        loaded.withDefaults();
 
         Assertions.assertEquals(OPERATOR, Files.readString(this.dataFolder.resolve("messages.yml")),
                 "re-saving would strip the operator's comments");

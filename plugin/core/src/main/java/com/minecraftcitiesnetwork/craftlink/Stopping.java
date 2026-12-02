@@ -27,13 +27,15 @@ public final class Stopping {
 
     /**
      * {@link CompletableFuture#supplyAsync}, except that an executor refusing the task (it has been
-     * shut down) gives a future failed with that refusal instead of throwing: a refused task means
-     * CraftLink is stopping, and every caller handles that through the future.
+     * shut down) gives a future failed with the usual stop, a {@link CancellationException} whose
+     * cause is the refusal, instead of throwing: a refused task means CraftLink is stopping.
      */
     public static <T> @NotNull CompletableFuture<T> supplyAsync(@NotNull Executor executor, @NotNull Supplier<T> work) {
         try {
             return CompletableFuture.supplyAsync(work, executor);
-        } catch (RejectedExecutionException stopping) {
+        } catch (RejectedExecutionException refused) {
+            CancellationException stopping = now();
+            stopping.initCause(refused);
             return CompletableFuture.failedFuture(stopping);
         }
     }

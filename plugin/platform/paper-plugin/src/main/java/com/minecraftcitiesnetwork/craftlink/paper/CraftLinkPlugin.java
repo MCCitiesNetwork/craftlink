@@ -147,11 +147,17 @@ public final class CraftLinkPlugin extends JavaPlugin {
     /**
      * Paper's main-thread executor, keeping to the {@link Executor} contract: once this plugin is
      * disabled, Paper refuses tasks with its own exception, which becomes the standard
-     * {@link RejectedExecutionException} the rest of CraftLink understands as "stopping".
+     * {@link RejectedExecutionException} the rest of CraftLink understands as "stopping". A task
+     * handed over on the main thread itself, such as a command's reply to an answer already known,
+     * runs there at once: it needs no scheduling, and still reaches the player after a disable.
      */
     private @NotNull Executor mainThreadExecutor() {
         Executor paper = getServer().getScheduler().getMainThreadExecutor(this);
         return task -> {
+            if (getServer().isPrimaryThread()) {
+                task.run();
+                return;
+            }
             try {
                 paper.execute(task);
             } catch (IllegalPluginAccessException disabled) {
@@ -250,7 +256,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                                                        @NotNull Executor mainThread) {
         return Stopping.supplyAsync(files, () -> {
             try {
-                return new Loaded(loadSettings(), loadMessages());
+                return new Reloaded(loadSettings(), loadMessages());
             } catch (IOException ex) {
                 getLogger().log(Level.WARNING, "Reload failed; keeping the previous settings.", ex);
                 return null;
@@ -266,7 +272,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 : loop.reconnect(() -> this.settings.set(loaded.settings())).thenApply(done -> true));
     }
 
-    private record Loaded(@NotNull CraftLinkSettings settings, @NotNull ConfigurationNode messages) {
+    private record Reloaded(@NotNull CraftLinkSettings settings, @NotNull ConfigurationNode messages) {
     }
 
     private @NotNull CraftLinkSettings loadSettings() throws IOException {

@@ -30,9 +30,12 @@ public final class PluginFiles {
     public record Loaded(@NotNull ConfigurationNode operator, @NotNull ConfigurationNode bundled,
                          @NotNull List<String> missingKeys) {
 
-        /** The operator's file, with keys it lacks filled from the bundled one, in memory only. Their wording wins. */
+        /**
+         * A copy of the operator's file with keys it lacks filled from the bundled one, in memory only.
+         * Their wording wins, and {@link #operator()} stays as they wrote it.
+         */
         public @NotNull ConfigurationNode withDefaults() {
-            return this.operator.mergeFrom(this.bundled);
+            return this.operator.copy().mergeFrom(this.bundled);
         }
     }
 

@@ -6,7 +6,7 @@ import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -96,7 +96,7 @@ class PollLoopTest {
         this.loop.start();
         this.pool.shutdown();
 
-        Assertions.assertThrows(ExecutionException.class,
+        Assertions.assertThrows(CancellationException.class,
                 () -> this.loop.reconnect(() -> { }).get(5, TimeUnit.SECONDS));
     }
 
