@@ -1,10 +1,9 @@
 package com.minecraftcitiesnetwork.craftlink.poll;
 
+import com.minecraftcitiesnetwork.craftlink.MutableClock;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
@@ -23,6 +22,7 @@ class HandoffTest {
 
     private final ExecutorService other = Executors.newSingleThreadExecutor();
     private final Clock clock = Clock.systemUTC();
+    private final Handoff handoff = new Handoff(this.other, this.clock);
 
     @AfterEach
     void stop() {
@@ -31,7 +31,7 @@ class HandoffTest {
 
     @Test
     void workThatRunsInTimeReturnsItsResult() throws Exception {
-        Assertions.assertEquals("done", Handoff.call(this.other, () -> "done", in(Duration.ofSeconds(5)), this.clock));
+        Assertions.assertEquals("done", this.handoff.call(() -> "done", in(Duration.ofSeconds(5))));
     }
 
     @Test
@@ -42,7 +42,7 @@ class HandoffTest {
         AtomicBoolean ran = new AtomicBoolean();
 
         Assertions.assertThrows(TimeoutException.class,
-                () -> Handoff.run(this.other, () -> ran.set(true), in(Duration.ofMillis(50)), this.clock));
+                () -> this.handoff.run(() -> ran.set(true), in(Duration.ofMillis(50))));
 
         release.countDown();
         drain();
@@ -52,14 +52,16 @@ class HandoffTest {
     @Test
     void workThatStartsAfterTheDeadlineDoesntRunEvenIfTheWaiterHasntGivenUp() {
         // A stall that freezes every thread: the task only gets to start once the deadline has passed.
-        MovableClock late = new MovableClock(Instant.parse("2026-12-01T12:00:00Z"));
+        MutableClock late = new MutableClock(Instant.parse("2026-12-01T12:00:00Z"));
         Instant deadline = late.now.plusSeconds(10);
         AtomicBoolean ran = new AtomicBoolean();
 
-        Assertions.assertThrows(TimeoutException.class, () -> Handoff.run(task -> {
+        Handoff stalled = new Handoff(task -> {
             late.now = deadline.plusSeconds(1);
             task.run();
-        }, () -> ran.set(true), deadline, late));
+        }, late);
+
+        Assertions.assertThrows(TimeoutException.class, () -> stalled.run(() -> ran.set(true), deadline));
 
         Assertions.assertFalse(ran.get());
     }
@@ -69,7 +71,7 @@ class HandoffTest {
         List<Runnable> queued = new ArrayList<>();
 
         Assertions.assertThrows(TimeoutException.class,
-                () -> Handoff.run(queued::add, () -> { }, this.clock.instant().minusSeconds(1), this.clock));
+                () -> new Handoff(queued::add, this.clock).run(() -> { }, this.clock.instant().minusSeconds(1)));
 
         Assertions.assertTrue(queued.isEmpty());
     }
@@ -78,10 +80,10 @@ class HandoffTest {
     void workAlreadyRunningAtTheDeadlineIsWaitedFor() throws Exception {
         List<String> order = new ArrayList<>();
 
-        Handoff.run(this.other, () -> {
+        this.handoff.run(() -> {
             sleep(200);
             order.add("finished");
-        }, in(Duration.ofMillis(50)), this.clock);
+        }, in(Duration.ofMillis(50)));
 
         Assertions.assertEquals(List.of("finished"), order);
     }
@@ -89,9 +91,9 @@ class HandoffTest {
     @Test
     void aFailureInTheWorkIsThrownToTheCaller() {
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class,
-                () -> Handoff.run(this.other, () -> {
+                () -> this.handoff.run(() -> {
                     throw new IllegalStateException("boom");
-                }, in(Duration.ofSeconds(5)), this.clock));
+                }, in(Duration.ofSeconds(5))));
 
         Assertions.assertEquals("boom", ex.getMessage());
     }
@@ -104,12 +106,50 @@ class HandoffTest {
         Thread.currentThread().interrupt();
 
         Assertions.assertThrows(CancellationException.class,
-                () -> Handoff.run(this.other, () -> ran.set(true), in(Duration.ofSeconds(5)), this.clock));
+                () -> this.handoff.run(() -> ran.set(true), in(Duration.ofSeconds(5))));
         Assertions.assertTrue(Thread.interrupted(), "the interrupt is kept for the caller");
 
         release.countDown();
         drain();
         Assertions.assertFalse(ran.get());
+    }
+
+    @Test
+    void stoppingCallsOffAWaitingHandoffAtOnceAndItNeverRuns() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        this.other.execute(() -> await(release));
+        AtomicBoolean ran = new AtomicBoolean();
+        Thread stopper = new Thread(() -> {
+            sleep(100);
+            this.handoff.stop();
+        });
+        stopper.start();
+
+        long started = System.nanoTime();
+        Assertions.assertThrows(CancellationException.class,
+                () -> this.handoff.run(() -> ran.set(true), in(Duration.ofSeconds(30))));
+        Assertions.assertTrue(Duration.ofNanos(System.nanoTime() - started).toSeconds() < 5, "no wait for the deadline");
+
+        release.countDown();
+        drain();
+        Assertions.assertFalse(ran.get());
+    }
+
+    @Test
+    void afterAStopNothingIsHandedOver() {
+        List<Runnable> queued = new ArrayList<>();
+        Handoff stopped = new Handoff(queued::add, this.clock);
+        stopped.stop();
+
+        Assertions.assertThrows(CancellationException.class, () -> stopped.run(() -> { }, in(Duration.ofSeconds(5))));
+        Assertions.assertTrue(queued.isEmpty());
+    }
+
+    @Test
+    void anErrorInTheWorkIsThrownToTheCaller() {
+        Assertions.assertThrows(NoClassDefFoundError.class, () -> this.handoff.run(() -> {
+            throw new NoClassDefFoundError("gone after a jar swap");
+        }, in(Duration.ofSeconds(5))));
     }
 
     private @NotNull Instant in(@NotNull Duration time) {
@@ -119,29 +159,6 @@ class HandoffTest {
     private void drain() throws InterruptedException {
         this.other.shutdown();
         Assertions.assertTrue(this.other.awaitTermination(5, TimeUnit.SECONDS));
-    }
-
-    private static final class MovableClock extends Clock {
-        volatile Instant now;
-
-        MovableClock(@NotNull Instant now) {
-            this.now = now;
-        }
-
-        @Override
-        public @NotNull ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public @NotNull Clock withZone(@NotNull ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public @NotNull Instant instant() {
-            return this.now;
-        }
     }
 
     private static void await(@NotNull CountDownLatch latch) {

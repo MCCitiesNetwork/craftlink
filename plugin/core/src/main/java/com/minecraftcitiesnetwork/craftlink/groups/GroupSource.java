@@ -12,4 +12,12 @@ public interface GroupSource {
      * its default groups: LuckPerms makes a fresh user for an unknown UUID rather than reporting none.
      */
     @NotNull PlayerGroups load(@NotNull UUID player);
+
+    /** The permission plugin can't load players right now (slow or unreachable storage): not one player's problem. */
+    final class Unavailable extends RuntimeException {
+
+        public Unavailable(@NotNull String message, @NotNull Throwable cause) {
+            super(message, cause);
+        }
+    }
 }

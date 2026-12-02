@@ -47,9 +47,7 @@ public final class FakeForumApi implements ForumApi {
 
     /** A call that throws this kind of failure. */
     public static @NotNull Runnable failingCall(ForumException.@NotNull Kind kind) {
-        return () -> {
-            throw new ForumException(kind, kind.name());
-        };
+        return failing(kind)::get;
     }
 
     public static @NotNull ClaimedJobs claimed(@NotNull List<Job> jobs) {

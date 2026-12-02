@@ -49,11 +49,14 @@ public final class GroupReporter {
 
     /**
      * Reports up to {@link #FLUSH_LIMIT} marked players, one at a time, on the poll thread. Throws
-     * the {@link ForumException}, leaving the rest marked, when the connection fails.
+     * the {@link ForumException}, leaving the rest marked, when the connection fails. Stops early,
+     * also leaving the rest marked, when the permission plugin can't load players right now.
      */
     public void flush() {
         for (UUID player : this.marked.keySet().stream().limit(FLUSH_LIMIT).toList()) {
-            flushOne(player);
+            if (!flushOne(player)) {
+                return;
+            }
         }
     }
 
@@ -62,28 +65,39 @@ public final class GroupReporter {
         report(player, null);
     }
 
-    private void flushOne(@NotNull UUID player) {
+    /** Returns false when the flush should stop here, the player still marked. */
+    private boolean flushOne(@NotNull UUID player) {
         // Unmarked first, so a change arriving while this report is in flight marks the player again.
         Optional<String> name = this.marked.remove(player);
         if (name == null) {
-            return;
+            return true;
         }
         try {
             report(player, name.orElse(null));
         } catch (ForumException failure) {
             // Anything but a bad response is about the connection, so worth retrying for everyone.
             if (failure.kind() != ForumException.Kind.BAD_RESPONSE) {
-                // A mark made while the report was in flight is newer, so it wins.
-                this.marked.merge(player, name, (newer, stale) -> newerName(stale, newer));
+                putBack(player, name);
                 throw failure;
             }
             dropped(player, failure);
+        } catch (GroupSource.Unavailable outage) {
+            putBack(player, name);
+            this.logger.warning("Can't load players' groups right now (" + outage.getMessage()
+                    + "). Their reports wait for the next sync.");
+            return false;
         } catch (CancellationException stopping) {
             throw stopping;
         } catch (RuntimeException failure) {
-            // LuckPerms couldn't load the player.
+            // Something about this one player.
             dropped(player, failure);
         }
+        return true;
+    }
+
+    /** A mark made while the report was in flight is newer, so it wins. */
+    private void putBack(@NotNull UUID player, @NotNull Optional<String> name) {
+        this.marked.merge(player, name, (newer, stale) -> newerName(stale, newer));
     }
 
     private void report(@NotNull UUID player, @Nullable String name) {

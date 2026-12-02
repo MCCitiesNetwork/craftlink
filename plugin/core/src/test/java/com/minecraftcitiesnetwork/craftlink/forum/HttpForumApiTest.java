@@ -38,8 +38,7 @@ class HttpForumApiTest {
     void aReplyThatStallsAfterItsHeadersTimesOut() {
         this.server.respond(200, ContractSamples.read("handshake.response.json"));
         this.server.stallBody(5000);
-        HttpForumApi quick = new HttpForumApi(HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(),
-                () -> new ForumConnection(this.server.baseUrl(), "test-key"), Duration.ofMillis(300));
+        HttpForumApi quick = apiFor(this.server.baseUrl(), Duration.ofMillis(300));
 
         long started = System.nanoTime();
         Assertions.assertEquals(ForumException.Kind.UNREACHABLE, failureKind(quick::handshake));
@@ -235,8 +234,12 @@ class HttpForumApiTest {
     }
 
     private static @NotNull HttpForumApi apiFor(@NotNull String baseUrl) {
+        return apiFor(baseUrl, ForumApi.REQUEST_TIMEOUT);
+    }
+
+    private static @NotNull HttpForumApi apiFor(@NotNull String baseUrl, @NotNull Duration timeout) {
         HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
-        return new HttpForumApi(http, () -> new ForumConnection(baseUrl, "test-key"));
+        return new HttpForumApi(http, () -> new ForumConnection(baseUrl, "test-key"), timeout);
     }
 
     private static ForumException.@NotNull Kind failureKind(@NotNull Executable call) {

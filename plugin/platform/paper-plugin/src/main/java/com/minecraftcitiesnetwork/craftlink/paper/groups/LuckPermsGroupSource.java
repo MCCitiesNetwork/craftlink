@@ -1,6 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.paper.groups;
 
-import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
+import com.minecraftcitiesnetwork.craftlink.Stopping;
 import com.minecraftcitiesnetwork.craftlink.groups.GroupSource;
 import com.minecraftcitiesnetwork.craftlink.groups.PlayerGroups;
 import com.minecraftcitiesnetwork.craftlink.groups.TrackRule;
@@ -58,11 +58,12 @@ public final class LuckPermsGroupSource implements GroupSource {
         try {
             return loading.get(LOAD_LIMIT.toSeconds(), TimeUnit.SECONDS);
         } catch (TimeoutException ex) {
-            throw new IllegalStateException("LuckPerms took over " + LOAD_LIMIT.toSeconds() + " seconds to load " + player, ex);
+            loading.cancel(false);
+            throw new Unavailable("LuckPerms took over " + LOAD_LIMIT.toSeconds() + " seconds to load " + player, ex);
         } catch (ExecutionException ex) {
-            throw new IllegalStateException("LuckPerms could not load " + player + ": " + ex.getCause(), ex.getCause());
+            throw new Unavailable("LuckPerms could not load " + player + ": " + ex.getCause(), ex.getCause());
         } catch (InterruptedException ex) {
-            throw ForumApi.stopping(ex);
+            throw Stopping.interrupted(ex);
         }
     }
 }

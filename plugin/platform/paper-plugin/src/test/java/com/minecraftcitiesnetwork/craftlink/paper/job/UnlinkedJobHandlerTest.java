@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.api.event.PlayerUnlinkedEvent;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
+import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -20,8 +21,8 @@ class UnlinkedJobHandlerTest {
     private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
     private final List<Event> events = new ArrayList<>();
-    private final UnlinkedJobHandler handler = new UnlinkedJobHandler(this.events::add, Runnable::run,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+    private final UnlinkedJobHandler handler = new UnlinkedJobHandler(this.events::add,
+            new Handoff(Runnable::run, Clock.fixed(NOW, ZoneOffset.UTC)));
 
     @Test
     void theUnlinkedEventCarriesTheForumAccount() throws Exception {

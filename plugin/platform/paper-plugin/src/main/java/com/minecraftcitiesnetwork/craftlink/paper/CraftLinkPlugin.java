@@ -32,7 +32,6 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -69,6 +68,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
     // Stopped in onDisable.
     private @Nullable Background background;
     private @Nullable Poller poller;
+    private @Nullable Handoff toMainThread;
 
     @Override
     public void onEnable() {
@@ -87,6 +87,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
         Executor mainThread = getServer().getScheduler().getMainThreadExecutor(this);
         ForumApi forum = new HttpForumApi(background.http(), () -> this.settings.get().connection());
         Clock clock = Clock.systemUTC();
+        Handoff toMainThread = new Handoff(mainThread, clock);
+        this.toMainThread = toMainThread;
 
         // LuckPerms is a required dependency, so it is loaded before this plugin enables.
         LuckPerms luckPerms = LuckPermsProvider.get();
@@ -95,10 +97,10 @@ public final class CraftLinkPlugin extends JavaPlugin {
         JobDispatcher dispatcher = new JobDispatcher(forum, Map.of(
                 "linked", new LinkedJobHandler(this.settings, this.messages, id -> getServer().getPlayer(id),
                         command -> getServer().dispatchCommand(getServer().getConsoleSender(), command), events,
-                        groups::mark, mainThread, clock, getLogger()),
-                "unlinked", new UnlinkedJobHandler(events, mainThread, clock),
+                        groups::mark, toMainThread, getLogger()),
+                "unlinked", new UnlinkedJobHandler(events, toMainThread),
                 "resync", (job, deadline) -> groups.resync(job.player())));
-        StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(mainThread, clock), clock);
+        StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock), clock);
         Poller poller = new Poller(forum, dispatcher, List.of(groups::flush, status::report),
                 new Backoff(() -> this.settings.get().pollIntervalSeconds()), clock, getLogger());
         this.poller = poller;
@@ -129,6 +131,11 @@ public final class CraftLinkPlugin extends JavaPlugin {
             // Between jobs, not mid-job: a job whose work ran still reports back before the threads stop.
             running.stop();
         }
+        Handoff handoffs = this.toMainThread;
+        if (handoffs != null) {
+            // This plugin can't run main-thread work any more, so nothing should wait for it.
+            handoffs.stop();
+        }
         Background threads = this.background;
         if (threads != null) {
             threads.stop(getLogger());
@@ -136,38 +143,41 @@ public final class CraftLinkPlugin extends JavaPlugin {
     }
 
     /** The player counts, read on the main thread; empty when it is too busy to answer in time. */
-    private @NotNull Optional<ServerStatus> statusSnapshot(@NotNull Executor mainThread, @NotNull Clock clock) {
+    private @NotNull Optional<ServerStatus> statusSnapshot(@NotNull Handoff mainThread, @NotNull Clock clock) {
         try {
-            return Optional.of(Handoff.call(mainThread,
+            return Optional.of(mainThread.call(
                     () -> new ServerStatus(getServer().getOnlinePlayers().size(), getServer().getMaxPlayers()),
-                    clock.instant().plus(STATUS_SNAPSHOT_LIMIT), clock));
+                    clock.instant().plus(STATUS_SNAPSHOT_LIMIT)));
         } catch (TimeoutException busy) {
             return Optional.empty();
         }
     }
 
     /**
-     * The threads and connections CraftLink runs on: the poll thread for cycles, reloads and their
-     * handshakes, a small pool for /link requests so they never wait behind a cycle, and the HTTP client.
+     * The threads and connections CraftLink runs on: the poll thread for cycles and the settings half
+     * of reloads; a small pool for /link requests and reload's file reads, so neither waits behind a
+     * cycle; and the HTTP client.
      */
     private record Background(@NotNull ScheduledExecutorService poll, @NotNull ExecutorService requests,
                               @NotNull HttpClient http) {
 
-        /** How long a stop waits for the cycle in progress to finish its job before interrupting it. */
-        private static final long GRACE_SECONDS = 5;
+        /**
+         * How long a stop waits for the cycle in progress to finish the job in hand and report it:
+         * one request's limit. Main-thread handoffs are already called off, so only HTTP waits.
+         */
+        private static final long GRACE_SECONDS = ForumApi.REQUEST_TIMEOUT.toSeconds();
 
         static @NotNull Background start(@NotNull ClassLoader pluginClassLoader) {
             ScheduledThreadPoolExecutor poll = new ScheduledThreadPoolExecutor(1, threads("CraftLink", pluginClassLoader));
-            // A stop drops the next scheduled cycle rather than running it.
+            // A stop drops a cycle that is still waiting for its time, rather than running it.
             poll.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
             return new Background(
                     poll,
                     Executors.newFixedThreadPool(2, threads("CraftLink /link", pluginClassLoader)),
-                    // The client's own default executor: the poll thread blocks on send(), so it can't also
-                    // process the replies.
+                    // The client's own default executor: the poll thread waits on each reply, so it can't also
+                    // process them. Requests are bounded as a whole in HttpForumApi.
                     HttpClient.newBuilder()
                             .version(HttpClient.Version.HTTP_1_1)
-                            .connectTimeout(Duration.ofSeconds(10))
                             .build());
         }
 
@@ -205,8 +215,9 @@ public final class CraftLinkPlugin extends JavaPlugin {
     }
 
     /**
-     * Runs a cycle, then schedules the next after the delay the poller asks for. Cycles never overlap,
-     * and a cycle that fails in an unexpected way is logged and the loop carries on.
+     * Runs a cycle, then schedules the next after the delay the poller asks for. Cycles never overlap.
+     * The loop ends only when CraftLink is stopping: anything else a cycle throws, even an error such
+     * as a class that no longer loads after the jar was replaced, is logged and backs off.
      */
     private record PollLoop(@NotNull ScheduledExecutorService pool, @NotNull Poller poller, @NotNull Logger logger) {
 
@@ -214,11 +225,15 @@ public final class CraftLinkPlugin extends JavaPlugin {
             long delay;
             try {
                 delay = this.poller.pollOnce();
-            } catch (CancellationException stopping) {
-                return;
-            } catch (RuntimeException ex) {
+            } catch (Throwable ex) {
+                if (stopping()) {
+                    return;
+                }
                 this.logger.log(Level.SEVERE, "A CraftLink sync cycle failed unexpectedly; trying again later.", ex);
-                delay = this.poller.status().nextDelaySeconds();
+                delay = this.poller.recordUnexpectedFailure();
+            }
+            if (stopping()) {
+                return;
             }
             try {
                 this.pool.schedule(this::run, delay, TimeUnit.SECONDS);
@@ -226,6 +241,10 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 // The plugin is shutting down; there is nothing to schedule.
                 this.logger.fine("Not scheduling another poll: CraftLink is stopping.");
             }
+        }
+
+        private boolean stopping() {
+            return this.poller.stopping() || this.pool.isShutdown();
         }
     }
 

@@ -24,6 +24,12 @@ class GroupReporterTest {
     private final GroupSource source = this.players::get;
     private final GroupReporter reporter = new GroupReporter(this.forum, this.source, this.log.logger);
 
+    private GroupReporter reporterWhoseSourceThrows(RuntimeException failure) {
+        return new GroupReporter(this.forum, player -> {
+            throw failure;
+        }, this.log.logger);
+    }
+
     @Test
     void severalChangesToOnePlayerSendOneReport() {
         this.reporter.mark(NOTCH, "Notch");
@@ -119,10 +125,7 @@ class GroupReporterTest {
 
     @Test
     void aPlayerLuckPermsFailsToLoadIsDroppedWithAWarning() {
-        GroupReporter failingSource = new GroupReporter(this.forum,
-                player -> {
-                    throw new IllegalStateException("storage down");
-                }, this.log.logger);
+        GroupReporter failingSource = reporterWhoseSourceThrows(new IllegalStateException("bad player data"));
         failingSource.mark(NOTCH, "Notch");
 
         failingSource.flush();
@@ -134,12 +137,30 @@ class GroupReporterTest {
 
     @Test
     void aResyncFailsWhenLuckPermsCannotLoadThePlayer() {
-        GroupReporter failingSource = new GroupReporter(this.forum,
-                player -> {
-                    throw new IllegalStateException("storage down");
-                }, this.log.logger);
+        GroupReporter failingSource = reporterWhoseSourceThrows(new IllegalStateException("bad player data"));
 
         Assertions.assertThrows(IllegalStateException.class, () -> failingSource.resync(NOTCH));
+    }
+
+    @Test
+    void anUnavailableSourceStopsTheFlushAndKeepsEveryoneMarked() {
+        boolean[] down = {true};
+        GroupReporter reporter = new GroupReporter(this.forum, player -> {
+            if (down[0]) {
+                throw new GroupSource.Unavailable("storage down", new IllegalStateException());
+            }
+            return this.players.get(player);
+        }, this.log.logger);
+        reporter.mark(NOTCH, "Notch");
+        reporter.mark(JEB, null);
+
+        reporter.flush();
+        Assertions.assertTrue(this.forum.reports.isEmpty());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING), "one warning, not one per player");
+
+        down[0] = false;
+        reporter.flush();
+        Assertions.assertEquals(2, this.forum.reports.size(), "nobody's mark was lost");
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.forum;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.minecraftcitiesnetwork.craftlink.Stopping;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -116,7 +117,7 @@ public final class HttpForumApi implements ForumApi {
             throw new ForumException(ForumException.Kind.UNREACHABLE,
                     "forum-url is not a valid address: " + target.baseUrl(), ex);
         }
-        request.timeout(this.timeout).header("XF-Api-Key", target.apiKey());
+        request.header("XF-Api-Key", target.apiKey());
         if (body == null) {
             request.method(method, HttpRequest.BodyPublishers.noBody());
         } else {
@@ -124,8 +125,8 @@ public final class HttpForumApi implements ForumApi {
             request.header("Content-Type", "application/json")
                     .method(method, HttpRequest.BodyPublishers.ofString(body.toString()));
         }
-        // The request's own timeout stops once the headers arrive, so the whole exchange, body
-        // included, is bounded here.
+        // Bounded here as a whole, connecting and body included: a request's own timeout stops once
+        // the headers arrive.
         CompletableFuture<HttpResponse<String>> exchange =
                 this.http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString());
         try {
@@ -140,7 +141,7 @@ public final class HttpForumApi implements ForumApi {
                     "Can't reach " + target.baseUrl() + ": " + ex.getCause(), ex.getCause());
         } catch (InterruptedException ex) {
             exchange.cancel(true);
-            throw ForumApi.stopping(ex);
+            throw Stopping.interrupted(ex);
         }
     }
 

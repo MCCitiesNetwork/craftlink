@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.poll;
 
 import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.FakeForumApi;
+import com.minecraftcitiesnetwork.craftlink.MutableClock;
 import com.minecraftcitiesnetwork.craftlink.RecordingLog;
 import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
@@ -11,7 +12,6 @@ import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -114,13 +114,13 @@ class PollerTest {
     }
 
     @Test
-    void jobsLeftWhenTheDeadlinePassesAreNotStartedOrReported() {
-        MovingClock moving = new MovingClock(NOW);
+    void jobsLeftWhenTheDeadlinePassesAreNotStartedButTheReportsStillGoOut() {
+        MutableClock moving = new MutableClock(NOW);
         Poller slow = new Poller(this.forum, new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> {
             this.handled.add(job.id());
             // The first job takes the rest of the lease.
             moving.now = deadline;
-        })), List.of(), new Backoff(() -> 10), moving, this.log.logger);
+        })), List.of(() -> this.followUp.run()), new Backoff(() -> 10), moving, this.log.logger);
         slow.handshake();
         this.forum.claim = () -> FakeForumApi.claimed(List.of(job(1), job(2), job(3)));
 
@@ -129,6 +129,13 @@ class PollerTest {
         Assertions.assertEquals(List.of(1L), this.handled);
         Assertions.assertEquals(List.of(1L), this.forum.completed);
         Assertions.assertTrue(this.forum.failed.isEmpty(), "a job never started must not use up a failed attempt");
+        Assertions.assertEquals(List.of("follow-up"), this.followUpsRun, "group and status reports still go out");
+    }
+
+    @Test
+    void anUnexpectedFailureBacksOffLikeAnOutage() {
+        Assertions.assertEquals(20, this.poller.recordUnexpectedFailure());
+        Assertions.assertEquals(40, this.poller.recordUnexpectedFailure());
     }
 
     @Test
@@ -212,29 +219,6 @@ class PollerTest {
         this.forum.handshake = () -> new Handshake(1, "Survival");
 
         Assertions.assertEquals(ConnectionStatus.State.CONNECTED, this.poller.handshake());
-    }
-
-    private static final class MovingClock extends Clock {
-        Instant now;
-
-        MovingClock(@NotNull Instant now) {
-            this.now = now;
-        }
-
-        @Override
-        public @NotNull ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public @NotNull Clock withZone(@NotNull ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public @NotNull Instant instant() {
-            return this.now;
-        }
     }
 
     private static @NotNull Job job(long id) {

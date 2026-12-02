@@ -5,15 +5,13 @@ import com.minecraftcitiesnetwork.craftlink.forum.ForumJson;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumUser;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.job.JobHandler;
-import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
 import com.minecraftcitiesnetwork.craftlink.paper.config.CraftLinkSettings;
 import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
+import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -42,8 +40,7 @@ public final class LinkedJobHandler implements JobHandler {
     private final Consumer<String> console;
     private final Consumer<Event> events;
     private final BiConsumer<UUID, String> afterLink;
-    private final Executor mainThread;
-    private final Clock clock;
+    private final Handoff mainThread;
     private final Logger logger;
 
     /**
@@ -55,7 +52,7 @@ public final class LinkedJobHandler implements JobHandler {
     public LinkedJobHandler(@NotNull AtomicReference<CraftLinkSettings> settings, @NotNull MessageContainer messages,
                             @NotNull Function<UUID, Audience> onlinePlayers, @NotNull Consumer<String> console,
                             @NotNull Consumer<Event> events, @NotNull BiConsumer<UUID, String> afterLink,
-                            @NotNull Executor mainThread, @NotNull Clock clock, @NotNull Logger logger) {
+                            @NotNull Handoff mainThread, @NotNull Logger logger) {
         this.settings = settings;
         this.messages = messages;
         this.onlinePlayers = onlinePlayers;
@@ -63,7 +60,6 @@ public final class LinkedJobHandler implements JobHandler {
         this.events = events;
         this.afterLink = afterLink;
         this.mainThread = mainThread;
-        this.clock = clock;
         this.logger = logger;
     }
 
@@ -71,7 +67,7 @@ public final class LinkedJobHandler implements JobHandler {
     @Override
     public void handle(@NotNull Job job, @NotNull Instant deadline) throws TimeoutException {
         ForumUser forumUser = ForumJson.forumUser(job.payload());
-        Handoff.run(this.mainThread, () -> {
+        this.mainThread.run(() -> {
             for (String command : this.settings.get().onLink().commands()) {
                 String filled = CommandPlaceholders.fill(command, job.playerName(), job.player(), forumUser.username());
                 step("on-link command '" + filled + "'", job, () -> this.console.accept(filled));
@@ -86,13 +82,13 @@ public final class LinkedJobHandler implements JobHandler {
             step("PlayerLinkedEvent", job, () -> this.events.accept(
                     new PlayerLinkedEvent(job.player(), job.playerName(), forumUser.id(), forumUser.username())));
             step("the group report", job, () -> this.afterLink.accept(job.player(), job.playerName()));
-        }, deadline, this.clock);
+        }, deadline);
     }
 
     private void step(@NotNull String what, @NotNull Job job, @NotNull Runnable work) {
         try {
             work.run();
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | LinkageError ex) {
             this.logger.log(Level.WARNING, "Linking " + job.playerName() + ": " + what + " failed. "
                     + "The rest of the link still ran, and the job isn't retried.", ex);
         }

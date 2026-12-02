@@ -6,10 +6,8 @@ import com.minecraftcitiesnetwork.craftlink.forum.ForumUser;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.job.JobHandler;
 import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
@@ -21,21 +19,19 @@ import org.jetbrains.annotations.NotNull;
 public final class UnlinkedJobHandler implements JobHandler {
 
     private final Consumer<Event> events;
-    private final Executor mainThread;
-    private final Clock clock;
+    private final Handoff mainThread;
 
-    public UnlinkedJobHandler(@NotNull Consumer<Event> events, @NotNull Executor mainThread, @NotNull Clock clock) {
+    public UnlinkedJobHandler(@NotNull Consumer<Event> events, @NotNull Handoff mainThread) {
         this.events = events;
         this.mainThread = mainThread;
-        this.clock = clock;
     }
 
     /** Throws when the payload lacks the forum account; the dispatcher fails the job. */
     @Override
     public void handle(@NotNull Job job, @NotNull Instant deadline) throws TimeoutException {
         ForumUser forumUser = ForumJson.forumUser(job.payload());
-        Handoff.run(this.mainThread, () -> this.events.accept(
+        this.mainThread.run(() -> this.events.accept(
                 new PlayerUnlinkedEvent(job.player(), job.playerName(), forumUser.id(), forumUser.username())),
-                deadline, this.clock);
+                deadline);
     }
 }

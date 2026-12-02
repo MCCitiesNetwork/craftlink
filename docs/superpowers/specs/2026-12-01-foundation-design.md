@@ -168,13 +168,14 @@ The file's comments are newly written. All player-facing text lives in `messages
 The sync loop is plain sequential code on one CraftLink thread. Each cycle blocks on its forum requests in turn (claim, jobs, group reports, status), and the next cycle is scheduled only when it ends, so cycles never overlap.
 
 - **Requests:** each is limited to 10 seconds for the whole exchange, body included. An interrupted request means "stopping", not a forum failure.
-- **Job deadline:** the lease the forum gave at the claim, counted from just before the claim was sent, less 15 seconds (a request's limit plus 5 seconds), so a job's report lands while this server still holds it. Jobs left when the deadline passes aren't started: the forum hands them out again after the lease, without a request and without counting a failed attempt.
+- **Job deadline:** the lease the forum gave at the claim, counted from just before the claim was sent, less 15 seconds (a request's limit plus 5 seconds), so a job's report lands while this server still holds it. Jobs left when the deadline passes aren't started: the forum hands them out again after the lease, without a request and without counting a failed attempt. The cycle's group and status reports still go out.
 - **Main thread:** job handlers hand their work to the main thread (commands, messages and events) through `Handoff`. The task checks the clock when it starts, so work that hasn't started by the deadline never runs, even after a stall that froze every thread; the job then fails. Once a linked job's work has started it counts as done: a failing step (such as another plugin's command) is logged and the rest still run, so a retry can't repeat what already ran. The status snapshot waits at most 5 seconds, and otherwise skips that cycle's report.
-- **LuckPerms:** an offline player's load waits at most 10 seconds; a player who can't be loaded is skipped with a warning.
+- **LuckPerms:** an offline player's load waits at most 10 seconds. A load that times out or fails means LuckPerms' storage is in trouble, not the player: the flush stops, everyone stays marked, and one warning is logged.
 - **Reload:** reads its files on a background thread and swaps the messages in on the main thread. It swaps the settings in on the CraftLink thread between cycles, together with the handshake for them, so a cycle never sees settings change half-way and a reply to the old key can't undo the new one.
 - **`/link`:** runs on a small pool of its own, so a player never waits behind a cycle.
 - **HTTP:** the client uses its own default executor, since the CraftLink thread blocks on its requests.
-- **Shutdown:** `onDisable` asks the cycle to stop between jobs, gives it 5 seconds to finish the job in hand and report it, then interrupts it and stops the `/link` pool and the HTTP client.
+- **Unexpected failures:** anything else a cycle throws, even an error such as a class that no longer loads after the jar was replaced, is logged and backs off like an outage. The loop ends only when CraftLink is stopping.
+- **Shutdown:** `onDisable` asks the cycle to stop between jobs and calls off every main-thread handoff that hasn't started, since a disabled plugin can't run main-thread work. It then gives the job in hand one request's time (10 seconds) to report, interrupts the CraftLink thread, and stops the `/link` pool and the HTTP client.
 ## Error handling
 
 | Situation | Behaviour |

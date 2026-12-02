@@ -8,6 +8,7 @@ import com.minecraftcitiesnetwork.craftlink.paper.TestFiles;
 import com.minecraftcitiesnetwork.craftlink.paper.config.CraftLinkSettings;
 import com.minecraftcitiesnetwork.craftlink.paper.config.OnLinkSettings;
 import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
+import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,6 +19,7 @@ import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -97,7 +99,7 @@ class LinkedJobHandlerTest {
     void aMainThreadThatMissesTheDeadlineFailsTheJobAndNeverRunsTheCommands() {
         // A frozen main thread: the task waits in a queue that only runs after the deadline.
         List<Runnable> queued = new ArrayList<>();
-        LinkedJobHandler handler = handler(this.audience, List.of("say <player>"), queued::add);
+        LinkedJobHandler handler = handler(this.audience, List.of("say <player>"), queued::add, this.console::add);
 
         Assertions.assertThrows(TimeoutException.class, () -> handler.handle(job(true), NOW));
         queued.forEach(Runnable::run);
@@ -109,15 +111,13 @@ class LinkedJobHandlerTest {
     @Test
     void aFailingCommandIsLoggedAndTheRestOfTheLinkStillRuns() throws Exception {
         List<String> ran = new ArrayList<>();
-        AtomicReference<CraftLinkSettings> settings = new AtomicReference<>(new CraftLinkSettings("https://f", "k", 10,
-                new OnLinkSettings(List.of("say one", "explode", "say three"))));
-        LinkedJobHandler handler = new LinkedJobHandler(settings, this.messages, id -> this.audience, command -> {
-            if (command.equals("explode")) {
-                throw new IllegalStateException("another plugin's command broke");
-            }
-            ran.add(command);
-        }, this.events::add, (player, name) -> this.markedForGroups.add(player + " " + name), Runnable::run,
-                Clock.fixed(NOW, ZoneOffset.UTC), this.log);
+        LinkedJobHandler handler = handler(this.audience, List.of("say one", "explode", "say three"), Runnable::run,
+                command -> {
+                    if (command.equals("explode")) {
+                        throw new IllegalStateException("another plugin's command broke");
+                    }
+                    ran.add(command);
+                });
 
         // Doesn't throw: once started, the job counts as done, so the commands that worked never run twice.
         handler.handle(job(true), DEADLINE);
@@ -130,6 +130,18 @@ class LinkedJobHandlerTest {
     }
 
     @Test
+    void aClassThatNoLongerLoadsIsJustAnotherFailedStep() throws Exception {
+        LinkedJobHandler handler = handler(this.audience, List.of("say one"), Runnable::run, command -> {
+            throw new NoClassDefFoundError("gone after a jar swap");
+        });
+
+        handler.handle(job(true), DEADLINE);
+
+        Assertions.assertEquals(1, this.events.size(), "the rest of the link still ran");
+        Assertions.assertEquals(1, this.logged.size());
+    }
+
+    @Test
     void aJobWithoutTheForumAccountFailsAndRunsNothing() throws Exception {
         // The dispatcher turns the throw into a failed job.
         Assertions.assertThrows(ForumException.class, () -> handler(this.audience, List.of("say hi")).handle(job(false), DEADLINE));
@@ -137,16 +149,16 @@ class LinkedJobHandlerTest {
     }
 
     private @NotNull LinkedJobHandler handler(@Nullable Audience online, @NotNull List<String> commands) {
-        return handler(online, commands, Runnable::run);
+        return handler(online, commands, Runnable::run, this.console::add);
     }
 
     private @NotNull LinkedJobHandler handler(@Nullable Audience online, @NotNull List<String> commands,
-                                              @NotNull Executor mainThread) {
+                                              @NotNull Executor mainThread, @NotNull Consumer<String> console) {
         AtomicReference<CraftLinkSettings> settings = new AtomicReference<>(
                 new CraftLinkSettings("https://f", "k", 10, new OnLinkSettings(commands)));
-        return new LinkedJobHandler(settings, this.messages, id -> online, this.console::add, this.events::add,
-                (player, name) -> this.markedForGroups.add(player + " " + name), mainThread,
-                Clock.fixed(NOW, ZoneOffset.UTC), this.log);
+        return new LinkedJobHandler(settings, this.messages, id -> online, console, this.events::add,
+                (player, name) -> this.markedForGroups.add(player + " " + name),
+                new Handoff(mainThread, Clock.fixed(NOW, ZoneOffset.UTC)), this.log);
     }
 
     private static @NotNull Logger quietLogger(@NotNull List<LogRecord> records) {

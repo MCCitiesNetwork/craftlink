@@ -113,6 +113,19 @@ public final class Poller {
         this.stopping = true;
     }
 
+    public boolean stopping() {
+        return this.stopping;
+    }
+
+    /**
+     * Counts a cycle that failed in a way it shouldn't (a bug, or a class that no longer loads) as a
+     * failure, so it backs off like an outage. Returns the delay before the next cycle.
+     */
+    public long recordUnexpectedFailure() {
+        this.backoff.recordFailure();
+        return this.backoff.delaySeconds();
+    }
+
     public @NotNull ConnectionStatus.State state() {
         return this.state;
     }
@@ -133,8 +146,12 @@ public final class Poller {
         ClaimedJobs claimed = this.forum.claimJobs(CLAIM_LIMIT);
         Instant deadline = claimedAt.plus(claimed.lease()).minus(LEASE_MARGIN);
         for (Job job : claimed.jobs()) {
-            if (this.stopping || !this.clock.instant().isBefore(deadline)) {
+            if (this.stopping) {
                 return claimed.jobs().size();
+            }
+            if (!this.clock.instant().isBefore(deadline)) {
+                // Out of lease: leave the rest for later, but still send the group and status reports.
+                break;
             }
             this.dispatcher.dispatch(job, deadline);
         }
