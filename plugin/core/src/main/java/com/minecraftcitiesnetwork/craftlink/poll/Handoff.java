@@ -25,7 +25,8 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>{@link #stop()} calls off every handoff that hasn't started, at once: a plugin being disabled
  * can't run main-thread work any more, so there is nothing to wait for. An interrupted wait calls
- * its own handoff off. Both throw a {@link java.util.concurrent.CancellationException}.
+ * its own handoff off, and an executor refusing the hand-over is a stop too. All three throw a
+ * {@link CancellationException}.
  */
 public final class Handoff {
 
@@ -64,9 +65,7 @@ public final class Handoff {
             try {
                 this.executor.execute(() -> handoff.start(work, deadline, this.clock));
             } catch (RejectedExecutionException refused) {
-                CancellationException stopping = Stopping.now();
-                stopping.initCause(refused);
-                throw stopping;
+                throw Stopping.because(refused);
             }
             if (this.stopped) {
                 handoff.callOff();

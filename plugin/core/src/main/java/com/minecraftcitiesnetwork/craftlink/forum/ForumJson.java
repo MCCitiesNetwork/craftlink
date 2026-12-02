@@ -62,7 +62,10 @@ public final class ForumJson {
         return new ForumUser(integer(payload, "forum_user_id"), string(payload, "forum_username"));
     }
 
-    /** The first error in the body, or empty when the body carries no errors. */
+    /**
+     * The first error in the body, or empty when there is none to branch on: no JSON object, no
+     * errors, or a first error without a code.
+     */
     public static @NotNull Optional<ForumError> error(@NotNull String body) {
         JsonObject root;
         try {
@@ -76,6 +79,10 @@ public final class ForumJson {
             return Optional.empty();
         }
         JsonObject first = errors.getAsJsonArray().get(0).getAsJsonObject();
+        String code = optionalString(first, "code");
+        if (code.isEmpty()) {
+            return Optional.empty();
+        }
         Map<String, String> params = new HashMap<>();
         JsonElement paramsElement = first.get("params");
         // XenForo sends an empty list, not an empty object, when there are no params.
@@ -86,8 +93,7 @@ public final class ForumJson {
                 }
             }
         }
-        String code = optionalString(first, "code");
-        return code.isEmpty() ? Optional.empty() : Optional.of(new ForumError(code, optionalString(first, "message"), params));
+        return Optional.of(new ForumError(code, optionalString(first, "message"), params));
     }
 
     private static @NotNull Job job(@NotNull JsonObject element) {

@@ -16,8 +16,13 @@ public final class Stopping {
     /** An interrupted wait anywhere in the loop. Keeps the thread's interrupt flag set for the caller. */
     public static @NotNull CancellationException interrupted(@NotNull InterruptedException interrupted) {
         Thread.currentThread().interrupt();
+        return because(interrupted);
+    }
+
+    /** A stop that something else revealed: an interrupt, or an executor refusing a task. */
+    public static @NotNull CancellationException because(@NotNull Throwable cause) {
         CancellationException stopping = now();
-        stopping.initCause(interrupted);
+        stopping.initCause(cause);
         return stopping;
     }
 
@@ -34,9 +39,7 @@ public final class Stopping {
         try {
             return CompletableFuture.supplyAsync(work, executor);
         } catch (RejectedExecutionException refused) {
-            CancellationException stopping = now();
-            stopping.initCause(refused);
-            return CompletableFuture.failedFuture(stopping);
+            return CompletableFuture.failedFuture(because(refused));
         }
     }
 }

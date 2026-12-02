@@ -10,6 +10,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -133,6 +134,17 @@ class HandoffTest {
         release.countDown();
         drain();
         Assertions.assertFalse(ran.get());
+    }
+
+    @Test
+    void anExecutorRefusingTheHandOverIsAStop() {
+        Handoff refusing = new Handoff(task -> {
+            throw new RejectedExecutionException("disabled");
+        }, this.clock);
+
+        CancellationException stop = Assertions.assertThrows(CancellationException.class,
+                () -> refusing.run(() -> { }, in(Duration.ofSeconds(5))));
+        Assertions.assertInstanceOf(RejectedExecutionException.class, stop.getCause());
     }
 
     @Test

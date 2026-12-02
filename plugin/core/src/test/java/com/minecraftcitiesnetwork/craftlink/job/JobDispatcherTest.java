@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.job;
 
 import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.FakeForumApi;
+import com.minecraftcitiesnetwork.craftlink.Stopping;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import java.time.Instant;
 import java.util.List;
@@ -64,7 +65,7 @@ class JobDispatcherTest {
     @Test
     void stoppingIsNeitherCompletedNorFailed() {
         JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> {
-            throw new CancellationException("CraftLink is stopping");
+            throw Stopping.now();
         }));
 
         Assertions.assertThrows(CancellationException.class, () -> dispatcher.dispatch(job(12, "linked"), DEADLINE));
