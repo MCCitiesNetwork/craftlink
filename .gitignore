@@ -10,3 +10,6 @@ xenforo_*.zip
 # PHP test dependencies
 xenforo/php-tests/vendor/
 xenforo/php-tests/.phpunit.cache/
+
+# e2e test dependencies
+xenforo/dev/e2e/node_modules/

@@ -183,7 +183,7 @@ All HTTP runs off the main thread on the plugin's own executor. The poll loop is
 
 - **Contract:** `contract/v1/` holds the API document and one sample JSON file per request and response.
   - The plugin's `core` tests run `HttpForumApi` against a local fake server (JDK `HttpServer`) that serves those files.
-  - The add-on's `api_http.js` calls each endpoint over real HTTP and checks the responses match the same files. The endpoints' rules are PHPUnit tests in `xenforo/php-tests`.
+  - The add-on's `api_http.spec.js` calls each endpoint over real HTTP and checks the responses match the same files. The endpoints' rules are PHPUnit tests in `xenforo/php-tests`.
 - **Plugin unit tests** (see `testing`):
   - backoff timing
   - job dispatch, including unknown types and handler failures
@@ -196,7 +196,7 @@ All HTTP runs off the main thread on the plugin's own executor. The poll loop is
   - unlinking from the account page
   - ACP manual link and unlink
   - checking that each step leaves the right jobs in the database (the job queue itself is PHPUnit's `JobsTest`)
-  - two simulated servers claiming at once never receiving the same job (`api_http.js`)
+  - two simulated servers claiming at once never receiving the same job (`api_http.spec.js`)
 - **Import:**
   1. Add the two old `xf_user` columns to the dev forum as a fixture, matching the old add-on's final schema. The old add-on itself isn't installed: it needs a third-party `vendor/` folder, and the forum is shared with other add-ons.
   2. Seed links covering every case: hyphenated, unhyphenated, invalid, duplicate, blank name, already linked.

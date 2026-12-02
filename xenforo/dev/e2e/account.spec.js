@@ -1,9 +1,10 @@
 // The account page: shows the link, and lets a member unlink when the option allows it.
-const { sql, check, done, launch, pub, userId, errorLogCount, text, openPage, login, shots, NOTCH, reset, withOptions, linkPlayer, shows } = require('./lib');
+const { sql, check, launch, pub, userId, errorLogCount, text, openPage, login, shots, NOTCH, reset, withOptions, linkPlayer, shows } = require('./lib');
+const { test } = require('@playwright/test');
 const linkNotch = () => linkPlayer(userId('cl_player'), NOTCH, 'Notch');
 const accountPage = `${pub}account/minecraft/`;
 
-(async () => {
+test('The account page', async () => {
   reset();
   const errorsBefore = errorLogCount();
   const browser = await launch();
@@ -42,5 +43,4 @@ const accountPage = `${pub}account/minecraft/`;
   } finally {
     await browser.close();
   }
-  done();
-})().catch(e => { console.error(e); process.exit(2); });
+});

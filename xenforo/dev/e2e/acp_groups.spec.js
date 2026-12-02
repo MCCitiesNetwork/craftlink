@@ -1,10 +1,11 @@
 // The ACP group sync page: adding, editing and deleting mappings re-applies forum groups, and
 // "Resync all linked players" queues a resync job per link.
 const { execFileSync } = require('child_process');
-const { D, sql, check, done, launch, acp, userId, phrase, errorLogCount, text, openPage, acpLogin, NOTCH, JEB, reset, group, secondary, submitForm, linkPlayer, shows } = require('./lib');
+const { D, sql, check, launch, acp, userId, phrase, errorLogCount, text, openPage, acpLogin, NOTCH, JEB, reset, group, secondary, submitForm, linkPlayer, shows } = require('./lib');
+const { test } = require('@playwright/test');
 const runJobs = () => execFileSync('php', ['cmd.php', 'xf:run-jobs'], { cwd: `${D}/www` });
 
-(async () => {
+test('The ACP group sync page', async () => {
   reset();
   const errorsBefore = errorLogCount();
   const vip = group('CL VIP'), donor = group('CL Donor');
@@ -72,5 +73,4 @@ const runJobs = () => execFileSync('php', ['cmd.php', 'xf:run-jobs'], { cwd: `${
     sql(`UPDATE xf_user SET secondary_group_ids='' WHERE user_id IN (${player}, ${other})`);
     sql('DELETE FROM xf_mcn_craftlink_mapping; DELETE FROM xf_mcn_craftlink_reported; DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_job');
   }
-  done();
-})().catch(e => { console.error(e); process.exit(2); });
+});

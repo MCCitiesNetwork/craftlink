@@ -1,8 +1,9 @@
 // The Minecraft name and head beside posts, on profiles and in hover cards, and the image source option.
-const { D, sql, check, done, launch, pub, userId, phrase, errorLogCount, text, openPage, login, shots, NOTCH, reset, dev, withOptions, linkPlayer } = require('./lib');
+const { D, sql, check, launch, pub, userId, phrase, errorLogCount, text, openPage, login, shots, NOTCH, reset, dev, withOptions, linkPlayer } = require('./lib');
+const { test } = require('@playwright/test');
 const NOTCH_HEX = NOTCH.replace(/-/g, '');
 
-(async () => {
+test('The Minecraft name and head beside posts, on profiles and in hover cards, and the image source option', async () => {
   reset();
   const errorsBefore = errorLogCount();
   const player = userId('cl_player'), other = userId('cl_other');
@@ -64,5 +65,4 @@ const NOTCH_HEX = NOTCH.replace(/-/g, '');
     dev('deleteThread', threadId);
     sql('DELETE FROM xf_mcn_craftlink_link');
   }
-  done();
-})().catch(e => { console.error(e); process.exit(2); });
+});

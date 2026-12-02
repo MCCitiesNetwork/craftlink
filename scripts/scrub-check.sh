@@ -8,7 +8,7 @@
 # - phrases whose key names the import; phrases.xml is generated from phrases.json, which is checked by key
 cd ${0:A:h:h}
 pattern='nanocode|minesync|ncms_'
-allowed='(^docs/superpowers/|^README\.md$|Admin/Controller/Import\.php|Job/ImportLinks\.php|Service/LinkImporter\.php|mcn_craftlink_import\.html|dev/e2e/import\.js|dev/phrases\.json|_data/phrases\.xml|scripts/scrub-check\.sh$)'
+allowed='(^docs/superpowers/|^README\.md$|Admin/Controller/Import\.php|Job/ImportLinks\.php|Service/LinkImporter\.php|mcn_craftlink_import\.html|dev/e2e/import\.spec\.js|dev/phrases\.json|_data/phrases\.xml|scripts/scrub-check\.sh$)'
 hits=$(git ls-files -co --exclude-standard | grep -Ev "$allowed" | xargs grep -n -i -E "$pattern" 2>/dev/null)
 phrase_hits=$(python3 - "$pattern" <<'EOF'
 import json, re, sys

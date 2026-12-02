@@ -1,7 +1,8 @@
 // The server status widget: online and offline servers, the total, and servers that drop out.
-const { sql, check, done, idOf, launch, pub, phrase, errorLogCount, openPage, shots, reset, dev } = require('./lib');
+const { sql, check, idOf, launch, pub, phrase, errorLogCount, openPage, shots, reset, dev } = require('./lib');
+const { test } = require('@playwright/test');
 
-(async () => {
+test('The server status widget', async () => {
   reset();
   const errorsBefore = errorLogCount();
   const aId = idOf('CraftLink test A'), bId = idOf('CraftLink test B'), quietId = idOf('CraftLink test no scope');
@@ -35,5 +36,4 @@ const { sql, check, done, idOf, launch, pub, phrase, errorLogCount, openPage, sh
     dev('deleteStatusWidget');
     sql('DELETE FROM xf_mcn_craftlink_server');
   }
-  done();
-})().catch(e => { console.error(e); process.exit(2); });
+});

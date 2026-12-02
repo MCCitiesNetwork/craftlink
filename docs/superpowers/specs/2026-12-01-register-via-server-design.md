@@ -51,7 +51,7 @@ The API and the plugin don't change.
 
 ## Testing
 
-`register.js` (browser), with the forum's captcha and registration timer switched off for the run and restored after:
+`register.spec.js` (browser), with the forum's captcha and registration timer switched off for the run and restored after:
 
 - a logged-out visitor sees both choices
 - Sign up shows the "will be linked" line on the form
@@ -59,7 +59,7 @@ The API and the plugin don't change.
 - a code that expires during sign-up stops registration with no account created
 - with the option on, the registration form without a code shows the "type /link" message, and with a code it works
 
-`link_page.js` is updated: a logged-out visitor now picks "Log in" before seeing the login form.
+`link_page.spec.js` is updated: a logged-out visitor now picks "Log in" before seeing the login form.
 
 ## Known limitations
 

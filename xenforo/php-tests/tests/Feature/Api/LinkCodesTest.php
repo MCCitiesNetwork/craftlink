@@ -5,7 +5,7 @@ namespace Tests\Feature\Api;
 use Hampel\Testing\Concerns\UsesDatabaseTransactions;
 use Tests\TestCase;
 
-/** GET handshake and POST link-codes. Key rejection on a private or closed forum is in dev/e2e/api_http.js. */
+/** GET handshake and POST link-codes. Key rejection on a private or closed forum is in dev/e2e/api_http.spec.js. */
 class LinkCodesTest extends TestCase
 {
 	use UsesDatabaseTransactions;

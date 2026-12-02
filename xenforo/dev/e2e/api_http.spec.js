@@ -3,7 +3,8 @@
 // contract/v1, API key handling on a private or closed forum, and two servers claiming at once.
 const fs = require('fs');
 const path = require('path');
-const { E, sql, php, check, done, keyOf, NOTCH, reset, userId, linkPlayer, withOptions, apiCall: call } = require('./lib');
+const { E, sql, php, check, keyOf, NOTCH, reset, userId, linkPlayer, withOptions, apiCall: call } = require('./lib');
+const { test } = require('@playwright/test');
 const sample = n => JSON.parse(fs.readFileSync(path.resolve(E, '../../../contract/v1', n), 'utf8'));
 const shape = v => Array.isArray(v) ? (v.length ? [shape(v[0])] : []) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).sort().map(k => [k, shape(v[k])])) : typeof v;
@@ -15,7 +16,7 @@ const setGuestView = value => {
 const job = () => sql(`INSERT INTO xf_mcn_craftlink_job (job_type, minecraft_uuid, minecraft_name, payload, create_date) VALUES ('linked', UUID(), 'p', '{}', UNIX_TIMESTAMP())`);
 const ids = r => (r.json && r.json.jobs ? r.json.jobs.map(j => j.id) : []);
 
-(async () => {
+test('The API over real HTTP, as the plugin calls it', async () => {
   reset();
   const A = keyOf('CraftLink test A'), B = keyOf('CraftLink test B');
 
@@ -55,5 +56,4 @@ const ids = r => (r.json && r.json.jobs ? r.json.jobs.map(j => j.id) : []);
   check('two servers claiming at once share every job exactly once', [got.length, new Set(got).size], [40, 40]);
 
   sql('DELETE FROM xf_mcn_craftlink_job; DELETE FROM xf_mcn_craftlink_server');
-  done();
-})().catch(e => { console.error(e); process.exit(2); });
+});

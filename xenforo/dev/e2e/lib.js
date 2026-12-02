@@ -2,16 +2,13 @@
 // xenforo-dev/addons/craftlink/xenforo/dev/e2e
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { expect } = require('@playwright/test');
 const D = process.env.DF || path.resolve(__dirname, '../../../../..');
 const E = __dirname;
 const sql = q => execFileSync('mariadb', ['--no-defaults', '-uroot', `--socket=${D}/db.sock`, 'xf', '-N', '-e', q]).toString().trim();
 const php = (script, ...args) => execFileSync('php', [`${E}/${script}`, ...args.map(String)], { cwd: `${D}/www`, env: { ...process.env, DF: D } }).toString().trim();
-let fails = 0;
-const check = (n, a, e) => {
-  const ok = JSON.stringify(a) === JSON.stringify(e);
-  if (!ok) fails++;
-  console.log((ok ? 'ok   ' : 'FAIL ') + n + (ok ? '' : `\n  expected ${JSON.stringify(e)}\n  actual   ${JSON.stringify(a)}`));
-};
+// A named check that lets the test carry on, so one run reports every broken check.
+const check = (n, a, e) => expect.soft(a, n).toEqual(e);
 // Calls the add-on's API the way the plugin does: index.php?api/craftlink/<route>, JSON bodies.
 const apiCall = async (method, route, key, body) => {
   const headers = key ? { 'XF-Api-Key': key } : {};
@@ -33,10 +30,14 @@ const userId = name => sql(`SELECT user_id FROM xf_user WHERE username='${name}'
 const phrase = title => sql(`SELECT phrase_text FROM xf_phrase WHERE language_id=0 AND title='${title}'`) || `[missing phrase ${title}]`;
 const errorLogCount = () => Number(sql('SELECT COUNT(*) FROM xf_error_log'));
 const text = async page => (await page.textContent('body')).replace(/\s+/g, ' ');
+// Minecraft head images come from outside services; a blank image keeps the tests offline.
+const HEAD_HOSTS = /^https:\/\/(mc-heads\.net|crafatar\.com|minotar\.net)\//;
+const BLANK_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 const openPage = async browser => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
+  await page.route(HEAD_HOSTS, route => route.fulfill({ contentType: 'image/png', body: BLANK_PNG }));
   return page;
 };
 const submitLogin = async page => Promise.all([page.waitForNavigation(), page.press('input[name=password]', 'Enter')]);
@@ -122,7 +123,6 @@ const submitForm = async (page, formSelector) => {
   await outcome;
   await page.waitForLoadState('networkidle');
 };
-const done = () => { console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0); };
-module.exports = { D, E, sql, php, check, done, apiCall, keyOf, idOf, launch, pub, acp, userId, phrase,
+module.exports = { D, E, sql, php, check, apiCall, keyOf, idOf, launch, pub, acp, userId, phrase,
   errorLogCount, text, openPage, login, acpLogin, shots, NOTCH, JEB, reset, dev, withOptions, group,
   secondary, linkPlayer, newCode, linkUrl, shows, submitForm };

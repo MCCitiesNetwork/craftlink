@@ -40,7 +40,7 @@ A linked member's Minecraft name and head show beside their posts, on their prof
 
 ## Testing
 
-`display.js` (browser) uses a thread posted by a linked test member:
+`display.spec.js` (browser) uses a thread posted by a linked test member:
 - the head and name show under the post, on the profile and in the hover card
 - an unlinked member shows none
 - a blank name shows "Minecraft account"

@@ -1,6 +1,7 @@
 // The import from the old add-on, against a fixture of its two xf_user columns. Installing the old
 // add-on itself would need its third-party vendor folder and touch a forum other add-ons share.
-const { D, sql, check, done, launch, acp, userId, errorLogCount, text, openPage, acpLogin, reset, dev, linkPlayer, shows, group } = require('./lib');
+const { D, sql, check, launch, acp, userId, errorLogCount, text, openPage, acpLogin, reset, dev, linkPlayer, shows, group } = require('./lib');
+const { test } = require('@playwright/test');
 const U = { ok: 'aaaaaaaa-0000-4000-8000-000000000001', flat: 'AAAAAAAA000040008000000000000002',
   dup: 'aaaaaaaa-0000-4000-8000-000000000003', taken: 'aaaaaaaa-0000-4000-8000-000000000004',
   noname: 'aaaaaaaa-0000-4000-8000-000000000005' };
@@ -32,7 +33,7 @@ const oldData = () => sql("SELECT GROUP_CONCAT(CONCAT(user_id, ':', ncms_uuid, '
 const links = () => sql("SELECT GROUP_CONCAT(CONCAT(u.username, ':', l.minecraft_uuid, ':', l.minecraft_name) ORDER BY u.username) FROM xf_mcn_craftlink_link l JOIN xf_user u USING (user_id) WHERE u.username LIKE 'cl\\_imp\\_%'");
 const report = () => JSON.parse(dev('importReport') || 'null') || {};
 
-(async () => {
+test('The import from the old add-on, against a fixture of its two xf_user columns', async () => {
   reset();
   dropFixture();
   sql("DELETE FROM xf_data_registry WHERE data_key='mcnCraftlinkImport'");
@@ -95,5 +96,4 @@ const report = () => JSON.parse(dev('importReport') || 'null') || {};
     sql('DELETE FROM xf_mcn_craftlink_mapping');
     for (const [name] of PEOPLE) dev('deleteUser', name);
   }
-  done();
-})().catch(e => { console.error(e); process.exit(2); });
+});

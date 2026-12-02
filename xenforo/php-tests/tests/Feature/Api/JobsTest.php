@@ -6,7 +6,7 @@ use Hampel\Testing\Concerns\UsesDatabaseTransactions;
 use MinecraftCitiesNetwork\craftlink\Cron\CleanUp;
 use Tests\TestCase;
 
-/** The job queue: claiming, leases, completing and failing. Two servers racing is in dev/e2e/api_http.js. */
+/** The job queue: claiming, leases, completing and failing. Two servers racing is in dev/e2e/api_http.spec.js. */
 class JobsTest extends TestCase
 {
 	use UsesDatabaseTransactions;

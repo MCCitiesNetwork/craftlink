@@ -1,12 +1,13 @@
 // The link page: log in, confirm, and every way a link can be refused.
-const { sql, php, check, done, idOf, launch, userId, errorLogCount, text, openPage, shots, NOTCH, JEB, reset, newCode, linkUrl, shows, linkPlayer } = require('./lib');
+const { sql, php, check, idOf, launch, userId, errorLogCount, text, openPage, shots, NOTCH, JEB, reset, newCode, linkUrl, shows, linkPlayer } = require('./lib');
+const { test } = require('@playwright/test');
 const confirm = page => Promise.all([page.waitForNavigation(), page.click('.p-body button[type=submit]')]);
 const setLinkPermission = value => {
   sql(`UPDATE xf_permission_entry SET permission_value='${value}' WHERE user_group_id=2 AND user_id=0 AND permission_group_id='mcnCraftlink' AND permission_id='link'`);
   php('rebuild.php');
 };
 
-(async () => {
+test('The link page', async () => {
   reset();
   const errorsBefore = errorLogCount();
   const browser = await launch();
@@ -63,5 +64,4 @@ const setLinkPermission = value => {
   } finally {
     await browser.close();
   }
-  done();
-})().catch(e => { console.error(e); process.exit(2); });
+});

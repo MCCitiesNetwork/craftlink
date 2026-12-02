@@ -1,9 +1,10 @@
 // The ACP user editor's Minecraft account section: link, unlink, and validation.
-const { D, sql, check, done, launch, acp, userId, errorLogCount, openPage, acpLogin, NOTCH, JEB, reset, submitForm, linkPlayer, shows } = require('./lib');
+const { D, sql, check, launch, acp, userId, errorLogCount, openPage, acpLogin, NOTCH, JEB, reset, submitForm, linkPlayer, shows } = require('./lib');
+const { test } = require('@playwright/test');
 const jobs = () => sql('SELECT GROUP_CONCAT(CONCAT(job_type, \',\', target_api_key_id) ORDER BY job_id SEPARATOR \' | \') FROM xf_mcn_craftlink_job');
 const linkOf = id => sql(`SELECT CONCAT(minecraft_uuid, ',', minecraft_name) FROM xf_mcn_craftlink_link WHERE user_id=${id}`);
 
-(async () => {
+test('The ACP user editor\'s Minecraft account section', async () => {
   reset();
   const errorsBefore = errorLogCount();
   const other = userId('cl_other');
@@ -52,5 +53,4 @@ const linkOf = id => sql(`SELECT CONCAT(minecraft_uuid, ',', minecraft_name) FRO
   } finally {
     await browser.close();
   }
-  done();
-})().catch(e => { console.error(e); process.exit(2); });
+});

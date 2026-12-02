@@ -1,6 +1,7 @@
 // Signing up from /link: the guest choice page, the registration form, linking on sign-up, and the
 // option that requires it. The forum's captcha and registration timer are switched off for the run.
-const { sql, check, done, idOf, launch, pub, userId, phrase, errorLogCount, text, openPage, shots, NOTCH, JEB, reset, dev, withOptions, newCode, linkUrl, shows, submitForm } = require('./lib');
+const { sql, check, idOf, launch, pub, userId, phrase, errorLogCount, text, openPage, shots, NOTCH, JEB, reset, dev, withOptions, newCode, linkUrl, shows, submitForm } = require('./lib');
+const { test } = require('@playwright/test');
 const NEW_USERS = ['cl_signup', 'cl_signup2', 'cl_signup3'];
 const fillRegistration = async (page, username) => {
   await page.fill('form[action*="register/register"] input[autocomplete=username]', username);
@@ -11,7 +12,7 @@ const fillRegistration = async (page, username) => {
   await submitForm(page, 'form[action*="register/register"]');
 };
 
-(async () => {
+test('Signing up from /link', async () => {
   reset();
   for (const name of NEW_USERS) dev('deleteUser', name);
   // The captcha and the minimum time on the form would stop an automated sign-up.
@@ -70,5 +71,4 @@ const fillRegistration = async (page, username) => {
       for (const name of NEW_USERS) dev('deleteUser', name);
     }
   });
-  done();
-})().catch(e => { console.error(e); process.exit(2); });
+});
