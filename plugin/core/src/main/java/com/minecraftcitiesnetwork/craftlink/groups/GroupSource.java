@@ -1,6 +1,5 @@
 package com.minecraftcitiesnetwork.craftlink.groups;
 
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jetbrains.annotations.NotNull;
@@ -9,6 +8,9 @@ import org.jetbrains.annotations.NotNull;
 @FunctionalInterface
 public interface GroupSource {
 
-    /** The player's groups, or empty when the permission plugin has never seen them. */
-    @NotNull CompletableFuture<Optional<PlayerGroups>> load(@NotNull UUID player);
+    /**
+     * The player's groups. A player the permission plugin has never seen has its default groups:
+     * LuckPerms makes a fresh user for an unknown UUID rather than reporting none.
+     */
+    @NotNull CompletableFuture<PlayerGroups> load(@NotNull UUID player);
 }

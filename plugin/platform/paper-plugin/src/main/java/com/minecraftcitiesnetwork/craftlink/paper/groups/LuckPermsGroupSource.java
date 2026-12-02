@@ -5,7 +5,6 @@ import com.minecraftcitiesnetwork.craftlink.groups.PlayerGroups;
 import com.minecraftcitiesnetwork.craftlink.groups.TrackRule;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -36,18 +35,15 @@ public final class LuckPermsGroupSource implements GroupSource {
     }
 
     @Override
-    public @NotNull CompletableFuture<Optional<PlayerGroups>> load(@NotNull UUID player) {
+    public @NotNull CompletableFuture<PlayerGroups> load(@NotNull UUID player) {
         UserManager users = this.luckPerms.getUserManager();
         User online = users.getUser(player);
         CompletableFuture<User> loading = online != null ? CompletableFuture.completedFuture(online) : users.loadUser(player);
         return loading.thenApply(user -> {
-            if (user == null) {
-                return Optional.empty();
-            }
             Set<String> groups = user.getInheritedGroups(GLOBAL).stream().map(Group::getName).collect(Collectors.toSet());
             Map<String, List<String>> tracks = this.luckPerms.getTrackManager().getLoadedTracks().stream()
                     .collect(Collectors.toMap(Track::getName, Track::getGroups));
-            return Optional.of(new PlayerGroups(groups, TrackRule.tracksHolding(groups, tracks)));
+            return new PlayerGroups(groups, TrackRule.tracksHolding(groups, tracks));
         });
     }
 }

@@ -5,7 +5,6 @@ import com.minecraftcitiesnetwork.craftlink.RecordingLog;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -24,7 +23,7 @@ class GroupReporterTest {
     private final Map<UUID, PlayerGroups> players = Map.of(
             NOTCH, new PlayerGroups(Set.of("vip"), Set.of("donor")),
             JEB, new PlayerGroups(Set.of("default"), Set.of()));
-    private final GroupSource source = player -> CompletableFuture.completedFuture(Optional.ofNullable(this.players.get(player)));
+    private final GroupSource source = player -> CompletableFuture.completedFuture(this.players.get(player));
     private final GroupReporter reporter = new GroupReporter(this.forum, this.source, this.log.logger);
 
     @Test
@@ -41,7 +40,7 @@ class GroupReporterTest {
     @Test
     void aFlushReportsAtMostTheLimitAndLeavesTheRestForTheNext() {
         GroupReporter everyone = new GroupReporter(this.forum,
-                player -> CompletableFuture.completedFuture(Optional.of(new PlayerGroups(Set.of("default"), Set.of()))),
+                player -> CompletableFuture.completedFuture(new PlayerGroups(Set.of("default"), Set.of())),
                 this.log.logger);
         for (int i = 0; i < GroupReporter.FLUSH_LIMIT + 5; i++) {
             everyone.mark(UUID.randomUUID(), null);
@@ -118,14 +117,11 @@ class GroupReporterTest {
     }
 
     @Test
-    void aPlayerLuckPermsDoesNotKnowIsUnmarkedWithOneWarning() {
-        this.reporter.mark(UUID.randomUUID(), null);
+    void aResyncFailsWhenLuckPermsCannotLoadThePlayer() {
+        GroupReporter failingSource = new GroupReporter(this.forum,
+                player -> CompletableFuture.failedFuture(new IllegalStateException("storage down")), this.log.logger);
 
-        this.reporter.flush().join();
-        this.reporter.flush().join();
-
-        Assertions.assertTrue(this.forum.reports.isEmpty());
-        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+        Assertions.assertThrows(CompletionException.class, () -> failingSource.resync(NOTCH).join());
     }
 
     @Test
@@ -133,11 +129,6 @@ class GroupReporterTest {
         this.reporter.resync(NOTCH).join();
 
         Assertions.assertEquals(List.of(NOTCH + " null [vip] [donor]"), this.forum.reports);
-    }
-
-    @Test
-    void aResyncOfAPlayerLuckPermsDoesNotKnowFails() {
-        Assertions.assertThrows(CompletionException.class, () -> this.reporter.resync(UUID.randomUUID()).join());
     }
 
     @Test

@@ -62,13 +62,9 @@ public final class GroupReporter {
         return chain;
     }
 
-    /** Loads and reports one player now. Fails when LuckPerms has no such player or the forum can't be told. */
+    /** Loads and reports one player now. Fails when LuckPerms can't load them or the forum can't be told. */
     public @NotNull CompletableFuture<Void> resync(@NotNull UUID player) {
-        return loadAndReport(player, null).thenAccept(reported -> {
-            if (!reported) {
-                throw new IllegalStateException("LuckPerms has no player " + player);
-            }
-        });
+        return loadAndReport(player, null);
     }
 
     private @NotNull CompletableFuture<Void> flushOne(@NotNull UUID player) {
@@ -77,7 +73,7 @@ public final class GroupReporter {
         if (name == null) {
             return CompletableFuture.completedFuture(null);
         }
-        return loadAndReport(player, name.orElse(null)).handle((reported, ex) -> {
+        return loadAndReport(player, name.orElse(null)).handle((ignored, ex) -> {
             if (ex != null) {
                 ForumException failure = ForumFailures.unwrap(ex);
                 // Anything but a bad response is about the connection, so worth retrying for everyone.
@@ -87,20 +83,14 @@ public final class GroupReporter {
                 }
                 this.logger.warning("Could not report the groups of player " + player + ": " + failure.getMessage()
                         + ". They are reported again on their next change or join.");
-                return null;
-            }
-            if (!reported) {
-                this.logger.warning("LuckPerms has no player " + player + "; not reporting their groups.");
             }
             return null;
         });
     }
 
-    /** Completes with false when LuckPerms has no such player. */
-    private @NotNull CompletableFuture<Boolean> loadAndReport(@NotNull UUID player, @Nullable String name) {
-        return this.source.load(player).thenCompose(groups -> groups.isEmpty()
-                ? CompletableFuture.completedFuture(false)
-                : this.forum.reportGroups(player, name, groups.get().groups(), groups.get().tracks()).thenApply(v -> true));
+    private @NotNull CompletableFuture<Void> loadAndReport(@NotNull UUID player, @Nullable String name) {
+        return this.source.load(player)
+                .thenCompose(groups -> this.forum.reportGroups(player, name, groups.groups(), groups.tracks()));
     }
 
     private static @NotNull Optional<String> newerName(@NotNull Optional<String> current, @NotNull Optional<String> incoming) {
