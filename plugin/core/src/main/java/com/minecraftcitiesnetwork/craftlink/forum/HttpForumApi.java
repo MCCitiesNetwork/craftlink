@@ -2,7 +2,6 @@ package com.minecraftcitiesnetwork.craftlink.forum;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -12,7 +11,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -23,7 +25,6 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class HttpForumApi implements ForumApi {
 
-    private static final Duration TIMEOUT = Duration.ofSeconds(10);
     private static final String ALREADY_LINKED = "craftlink_already_linked";
     private static final String NOT_HELD = "craftlink_job_not_held";
     private static final String NOT_LINKED = "craftlink_not_linked";
@@ -32,14 +33,21 @@ public final class HttpForumApi implements ForumApi {
 
     private final HttpClient http;
     private final Supplier<ForumConnection> connection;
+    private final Duration timeout;
 
     /**
      * @param http built with HTTP/1.1, so no server is offered an h2c upgrade it may reject
      * @param connection read on every request, so a reload takes effect at once
      */
     public HttpForumApi(@NotNull HttpClient http, @NotNull Supplier<ForumConnection> connection) {
+        this(http, connection, REQUEST_TIMEOUT);
+    }
+
+    /** @param timeout the most one request may take; shorter in tests */
+    HttpForumApi(@NotNull HttpClient http, @NotNull Supplier<ForumConnection> connection, @NotNull Duration timeout) {
         this.http = http;
         this.connection = connection;
+        this.timeout = timeout;
     }
 
     @Override
@@ -108,7 +116,7 @@ public final class HttpForumApi implements ForumApi {
             throw new ForumException(ForumException.Kind.UNREACHABLE,
                     "forum-url is not a valid address: " + target.baseUrl(), ex);
         }
-        request.timeout(TIMEOUT).header("XF-Api-Key", target.apiKey());
+        request.timeout(this.timeout).header("XF-Api-Key", target.apiKey());
         if (body == null) {
             request.method(method, HttpRequest.BodyPublishers.noBody());
         } else {
@@ -116,16 +124,23 @@ public final class HttpForumApi implements ForumApi {
             request.header("Content-Type", "application/json")
                     .method(method, HttpRequest.BodyPublishers.ofString(body.toString()));
         }
+        // The request's own timeout stops once the headers arrive, so the whole exchange, body
+        // included, is bounded here.
+        CompletableFuture<HttpResponse<String>> exchange =
+                this.http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString());
         try {
-            HttpResponse<String> response = this.http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = exchange.get(this.timeout.toNanos(), TimeUnit.NANOSECONDS);
             return new Reply(response.statusCode(), response.body());
-        } catch (IOException ex) {
-            throw new ForumException(ForumException.Kind.UNREACHABLE, "Can't reach " + target.baseUrl() + ": " + ex, ex);
+        } catch (TimeoutException ex) {
+            exchange.cancel(true);
+            throw new ForumException(ForumException.Kind.UNREACHABLE,
+                    "No complete reply from " + target.baseUrl() + " within " + this.timeout.toMillis() + " ms", ex);
+        } catch (ExecutionException ex) {
+            throw new ForumException(ForumException.Kind.UNREACHABLE,
+                    "Can't reach " + target.baseUrl() + ": " + ex.getCause(), ex.getCause());
         } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            CancellationException stopping = new CancellationException("CraftLink is stopping");
-            stopping.initCause(ex);
-            throw stopping;
+            exchange.cancel(true);
+            throw ForumApi.stopping(ex);
         }
     }
 

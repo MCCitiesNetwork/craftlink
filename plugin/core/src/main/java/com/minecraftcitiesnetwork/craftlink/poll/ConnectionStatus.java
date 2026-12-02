@@ -16,6 +16,11 @@ public record ConnectionStatus(@NotNull State state, @Nullable String serverName
         /** The forum refused the key. Polling waits for a reload. */
         KEY_REJECTED,
         /** The forum speaks another API version. Polling waits for a reload. */
-        VERSION_MISMATCH
+        VERSION_MISMATCH;
+
+        /** The setup is wrong, so nothing is sent to the forum until staff fix it and reload. */
+        public boolean needsReload() {
+            return this == KEY_REJECTED || this == VERSION_MISMATCH;
+        }
     }
 }

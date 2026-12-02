@@ -79,7 +79,6 @@ public final class GroupReporter {
             }
             dropped(player, failure);
         } catch (CancellationException stopping) {
-            this.marked.merge(player, name, (newer, stale) -> newerName(stale, newer));
             throw stopping;
         } catch (RuntimeException failure) {
             // LuckPerms couldn't load the player.

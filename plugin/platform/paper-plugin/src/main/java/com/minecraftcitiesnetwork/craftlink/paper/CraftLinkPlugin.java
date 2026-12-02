@@ -39,6 +39,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -67,6 +68,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
     private final MessageContainer messages = new MessageContainer();
     // Stopped in onDisable.
     private @Nullable Background background;
+    private @Nullable Poller poller;
 
     @Override
     public void onEnable() {
@@ -93,12 +95,13 @@ public final class CraftLinkPlugin extends JavaPlugin {
         JobDispatcher dispatcher = new JobDispatcher(forum, Map.of(
                 "linked", new LinkedJobHandler(this.settings, this.messages, id -> getServer().getPlayer(id),
                         command -> getServer().dispatchCommand(getServer().getConsoleSender(), command), events,
-                        groups::mark, mainThread, clock),
+                        groups::mark, mainThread, clock, getLogger()),
                 "unlinked", new UnlinkedJobHandler(events, mainThread, clock),
                 "resync", (job, deadline) -> groups.resync(job.player())));
-        StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(mainThread), clock);
+        StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(mainThread, clock), clock);
         Poller poller = new Poller(forum, dispatcher, List.of(groups::flush, status::report),
                 new Backoff(() -> this.settings.get().pollIntervalSeconds()), clock, getLogger());
+        this.poller = poller;
 
         GroupChangeListener groupChanges = new GroupChangeListener(groups::mark);
         getServer().getPluginManager().registerEvents(groupChanges, this);
@@ -111,7 +114,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
             event.registrar().register(LinkCommand.create(links, linkReplies, this.messages, mainThread),
                     LinkCommand.DESCRIPTION);
             event.registrar().register(CraftLinkCommand.create(poller, statusReplies,
-                    () -> this.settings.get().forumUrl(), () -> reload(poller, pollThread, mainThread), this.messages,
+                    () -> this.settings.get().forumUrl(), () -> reload(poller, background.requests(), pollThread, mainThread), this.messages,
                     mainThread), CraftLinkCommand.DESCRIPTION);
         });
 
@@ -121,23 +124,25 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        Background running = this.background;
+        Poller running = this.poller;
         if (running != null) {
-            running.stop(getLogger());
+            // Between jobs, not mid-job: a job whose work ran still reports back before the threads stop.
+            running.stop();
+        }
+        Background threads = this.background;
+        if (threads != null) {
+            threads.stop(getLogger());
         }
     }
 
     /** The player counts, read on the main thread; empty when it is too busy to answer in time. */
-    private @NotNull Optional<ServerStatus> statusSnapshot(@NotNull Executor mainThread) {
+    private @NotNull Optional<ServerStatus> statusSnapshot(@NotNull Executor mainThread, @NotNull Clock clock) {
         try {
             return Optional.of(Handoff.call(mainThread,
                     () -> new ServerStatus(getServer().getOnlinePlayers().size(), getServer().getMaxPlayers()),
-                    STATUS_SNAPSHOT_LIMIT));
+                    clock.instant().plus(STATUS_SNAPSHOT_LIMIT), clock));
         } catch (TimeoutException busy) {
             return Optional.empty();
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw new CancellationException("CraftLink is stopping");
         }
     }
 
@@ -148,9 +153,15 @@ public final class CraftLinkPlugin extends JavaPlugin {
     private record Background(@NotNull ScheduledExecutorService poll, @NotNull ExecutorService requests,
                               @NotNull HttpClient http) {
 
+        /** How long a stop waits for the cycle in progress to finish its job before interrupting it. */
+        private static final long GRACE_SECONDS = 5;
+
         static @NotNull Background start(@NotNull ClassLoader pluginClassLoader) {
+            ScheduledThreadPoolExecutor poll = new ScheduledThreadPoolExecutor(1, threads("CraftLink", pluginClassLoader));
+            // A stop drops the next scheduled cycle rather than running it.
+            poll.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
             return new Background(
-                    Executors.newSingleThreadScheduledExecutor(threads("CraftLink", pluginClassLoader)),
+                    poll,
                     Executors.newFixedThreadPool(2, threads("CraftLink /link", pluginClassLoader)),
                     // The client's own default executor: the poll thread blocks on send(), so it can't also
                     // process the replies.
@@ -160,14 +171,21 @@ public final class CraftLinkPlugin extends JavaPlugin {
                             .build());
         }
 
-        /** Stops everything. Interrupting the poll thread ends a request in progress; that is not a forum failure. */
+        /**
+         * Stops everything. The cycle in progress gets a few seconds to finish the job it is on and
+         * report it; after that it is interrupted, which ends a request or wait as "stopping", not as
+         * a forum failure.
+         */
         void stop(@NotNull Logger logger) {
-            this.poll.shutdownNow();
-            this.requests.shutdownNow();
-            this.http.shutdownNow();
+            this.poll.shutdown();
+            this.requests.shutdown();
             try {
-                if (!this.poll.awaitTermination(10, TimeUnit.SECONDS)
-                        || !this.requests.awaitTermination(10, TimeUnit.SECONDS)) {
+                this.poll.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS);
+                this.poll.shutdownNow();
+                this.requests.shutdownNow();
+                this.http.shutdownNow();
+                if (!this.poll.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)
+                        || !this.requests.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS)) {
                     logger.severe("CraftLink's background threads did not stop in time.");
                 }
             } catch (InterruptedException ex) {
@@ -212,13 +230,14 @@ public final class CraftLinkPlugin extends JavaPlugin {
     }
 
     /**
-     * Reads both files on the poll thread and swaps them in on the main thread, only when both loaded;
-     * a broken file leaves the previous settings in force. Then reconnects with a handshake, queued on
-     * the poll thread like a cycle, so it can't race one in flight (a reply to the old key must not
-     * undo the new one).
+     * Reads both files on a background thread; a broken file keeps the previous settings in force.
+     * The messages are swapped in on the main thread. The settings are swapped in on the poll thread,
+     * between cycles, together with the handshake for them: a cycle never sees settings change
+     * half-way (claiming from one forum and reporting to another), and a reply to the old key can't
+     * undo the new one.
      */
-    private @NotNull CompletableFuture<Boolean> reload(@NotNull Poller poller, @NotNull Executor pollThread,
-                                                       @NotNull Executor mainThread) {
+    private @NotNull CompletableFuture<Boolean> reload(@NotNull Poller poller, @NotNull Executor files,
+                                                       @NotNull Executor pollThread, @NotNull Executor mainThread) {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 return new Loaded(loadSettings(), loadMessages());
@@ -226,22 +245,22 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 getLogger().log(Level.WARNING, "Reload failed; keeping the previous settings.", ex);
                 return null;
             }
-        }, pollThread).thenApplyAsync(loaded -> {
+        }, files).thenApplyAsync(loaded -> {
+            if (loaded != null) {
+                this.messages.load(loaded.messages());
+            }
+            return loaded;
+        }, mainThread).thenApplyAsync(loaded -> {
             if (loaded == null) {
                 return false;
             }
             this.settings.set(loaded.settings());
-            this.messages.load(loaded.messages());
-            return true;
-        }, mainThread).thenApplyAsync(loaded -> {
-            if (loaded) {
-                try {
-                    poller.handshake();
-                } catch (ForumException unreachable) {
-                    // /craftlink status shows it, and the next cycle tries again.
-                }
+            try {
+                poller.handshake();
+            } catch (ForumException unreachable) {
+                // /craftlink status shows it, and the next cycle tries again.
             }
-            return loaded;
+            return true;
         }, pollThread);
     }
 

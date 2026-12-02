@@ -1,7 +1,9 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
+import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,6 +14,20 @@ import org.jetbrains.annotations.Nullable;
  * because the plugin is stopping.
  */
 public interface ForumApi {
+
+    /** The most one request may take, from sending to the last byte of the reply. */
+    Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+
+    /**
+     * What an interrupted wait becomes anywhere in the sync loop: the plugin is stopping. Keeps the
+     * thread's interrupt flag set for the caller.
+     */
+    static @NotNull CancellationException stopping(@NotNull InterruptedException interrupted) {
+        Thread.currentThread().interrupt();
+        CancellationException stopping = new CancellationException("CraftLink is stopping");
+        stopping.initCause(interrupted);
+        return stopping;
+    }
 
     @NotNull Handshake handshake();
 

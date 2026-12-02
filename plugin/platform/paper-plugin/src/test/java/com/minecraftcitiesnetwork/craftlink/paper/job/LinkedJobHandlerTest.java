@@ -18,6 +18,10 @@ import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import org.bukkit.event.Event;
@@ -46,6 +50,8 @@ class LinkedJobHandlerTest {
     private final List<String> console = new ArrayList<>();
     private final List<Event> events = new ArrayList<>();
     private final List<String> markedForGroups = new ArrayList<>();
+    private final List<LogRecord> logged = new ArrayList<>();
+    private final Logger log = quietLogger(this.logged);
 
     @Test
     void everyOnLinkCommandRunsWithItsPlaceholdersFilled() throws Exception {
@@ -101,6 +107,29 @@ class LinkedJobHandlerTest {
     }
 
     @Test
+    void aFailingCommandIsLoggedAndTheRestOfTheLinkStillRuns() throws Exception {
+        List<String> ran = new ArrayList<>();
+        AtomicReference<CraftLinkSettings> settings = new AtomicReference<>(new CraftLinkSettings("https://f", "k", 10,
+                new OnLinkSettings(List.of("say one", "explode", "say three"))));
+        LinkedJobHandler handler = new LinkedJobHandler(settings, this.messages, id -> this.audience, command -> {
+            if (command.equals("explode")) {
+                throw new IllegalStateException("another plugin's command broke");
+            }
+            ran.add(command);
+        }, this.events::add, (player, name) -> this.markedForGroups.add(player + " " + name), Runnable::run,
+                Clock.fixed(NOW, ZoneOffset.UTC), this.log);
+
+        // Doesn't throw: once started, the job counts as done, so the commands that worked never run twice.
+        handler.handle(job(true), DEADLINE);
+
+        Assertions.assertEquals(List.of("say one", "say three"), ran);
+        Assertions.assertEquals(1, this.events.size());
+        Assertions.assertEquals(List.of(PLAYER + " Notch"), this.markedForGroups);
+        Assertions.assertEquals(1, this.logged.size());
+        Assertions.assertEquals(Level.WARNING, this.logged.get(0).getLevel());
+    }
+
+    @Test
     void aJobWithoutTheForumAccountFailsAndRunsNothing() throws Exception {
         // The dispatcher turns the throw into a failed job.
         Assertions.assertThrows(ForumException.class, () -> handler(this.audience, List.of("say hi")).handle(job(false), DEADLINE));
@@ -117,7 +146,27 @@ class LinkedJobHandlerTest {
                 new CraftLinkSettings("https://f", "k", 10, new OnLinkSettings(commands)));
         return new LinkedJobHandler(settings, this.messages, id -> online, this.console::add, this.events::add,
                 (player, name) -> this.markedForGroups.add(player + " " + name), mainThread,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), this.log);
+    }
+
+    private static @NotNull Logger quietLogger(@NotNull List<LogRecord> records) {
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                records.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        return logger;
     }
 
     private static @NotNull Job job(boolean withForumUser) {

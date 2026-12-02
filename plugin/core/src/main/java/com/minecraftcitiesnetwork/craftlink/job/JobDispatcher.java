@@ -9,8 +9,9 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Hands each job to the handler for its type, then tells the forum how it went. A handler's
- * failure is reported to the forum, which retries the job. Only a failure to tell the forum
- * escapes, as a {@code ForumException}, so the poller can see an outage.
+ * failure is reported to the forum, which retries the job. Two things escape: a failure to tell the
+ * forum, as a {@code ForumException}, so the poller can see an outage; and a stop, as a
+ * {@link CancellationException}, which reports nothing.
  */
 public final class JobDispatcher {
 
@@ -31,9 +32,6 @@ public final class JobDispatcher {
         }
         try {
             handler.handle(job, deadline);
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw new CancellationException("CraftLink is stopping");
         } catch (CancellationException ex) {
             throw ex;
         } catch (Exception ex) {

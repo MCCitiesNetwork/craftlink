@@ -89,10 +89,10 @@ class StatusReporterTest {
 
     @Test
     void aFailedReportIsSentAgainNextTime() {
-        this.forum.statusReply = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
+        this.forum.statusReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
         Assertions.assertThrows(ForumException.class, this.reporter::report);
 
-        this.forum.statusReply = () -> null;
+        this.forum.statusReply = () -> { };
         this.reporter.report();
 
         Assertions.assertEquals(List.of(FIVE, FIVE), this.forum.statuses);

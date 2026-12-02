@@ -30,7 +30,7 @@ public final class LinkService {
     /** Never fails: every outcome, including errors, is a {@link LinkResult}. */
     public @NotNull CompletableFuture<LinkResult> requestLink(@NotNull UUID player, @NotNull String name) {
         ConnectionStatus.State current = this.state.get();
-        if (current == ConnectionStatus.State.KEY_REJECTED || current == ConnectionStatus.State.VERSION_MISMATCH) {
+        if (current.needsReload()) {
             return CompletableFuture.completedFuture(new LinkResult.Unavailable());
         }
         // NOT_CONNECTED still asks: the forum may be back before the next poll notices.

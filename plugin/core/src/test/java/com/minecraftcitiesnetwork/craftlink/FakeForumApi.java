@@ -27,8 +27,8 @@ public final class FakeForumApi implements ForumApi {
     public Supplier<Handshake> handshake = () -> new Handshake(1, "Survival");
     public Supplier<ClaimedJobs> claim = () -> claimed(List.of());
     public Supplier<LinkCodeOutcome> linkCode = failing(ForumException.Kind.SERVER_ERROR);
-    public Supplier<Void> groupReply = () -> null;
-    public Supplier<Void> statusReply = () -> null;
+    public Runnable groupReply = () -> { };
+    public Runnable statusReply = () -> { };
     /** One entry per report: the player, name, sorted groups and sorted tracks. */
     public final List<String> reports = new ArrayList<>();
     public final List<ServerStatus> statuses = new ArrayList<>();
@@ -40,6 +40,13 @@ public final class FakeForumApi implements ForumApi {
 
     /** A reply that throws this kind of failure. */
     public static <T> @NotNull Supplier<T> failing(ForumException.@NotNull Kind kind) {
+        return () -> {
+            throw new ForumException(kind, kind.name());
+        };
+    }
+
+    /** A call that throws this kind of failure. */
+    public static @NotNull Runnable failingCall(ForumException.@NotNull Kind kind) {
         return () -> {
             throw new ForumException(kind, kind.name());
         };
@@ -71,13 +78,13 @@ public final class FakeForumApi implements ForumApi {
     public void reportGroups(@NotNull UUID player, @Nullable String name, @NotNull Set<String> groups,
                              @NotNull Set<String> tracks) {
         this.reports.add(player + " " + name + " " + new TreeSet<>(groups) + " " + new TreeSet<>(tracks));
-        this.groupReply.get();
+        this.groupReply.run();
     }
 
     @Override
     public void reportStatus(@NotNull ServerStatus status) {
         this.statuses.add(status);
-        this.statusReply.get();
+        this.statusReply.run();
     }
 
     @Override

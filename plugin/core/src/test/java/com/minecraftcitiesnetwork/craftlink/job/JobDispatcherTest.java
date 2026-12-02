@@ -64,12 +64,11 @@ class JobDispatcherTest {
     @Test
     void stoppingIsNeitherCompletedNorFailed() {
         JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> {
-            throw new InterruptedException();
+            throw new CancellationException("CraftLink is stopping");
         }));
 
         Assertions.assertThrows(CancellationException.class, () -> dispatcher.dispatch(job(12, "linked"), DEADLINE));
 
-        Assertions.assertTrue(Thread.interrupted(), "the interrupt is kept for the caller");
         Assertions.assertTrue(this.forum.completed.isEmpty());
         Assertions.assertTrue(this.forum.failed.isEmpty());
     }

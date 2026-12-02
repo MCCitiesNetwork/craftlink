@@ -5,6 +5,7 @@ import com.minecraftcitiesnetwork.craftlink.ContractSamples;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -34,6 +35,18 @@ class HttpForumApiTest {
     }
 
     @Test
+    void aReplyThatStallsAfterItsHeadersTimesOut() {
+        this.server.respond(200, ContractSamples.read("handshake.response.json"));
+        this.server.stallBody(5000);
+        HttpForumApi quick = new HttpForumApi(HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(),
+                () -> new ForumConnection(this.server.baseUrl(), "test-key"), Duration.ofMillis(300));
+
+        long started = System.nanoTime();
+        Assertions.assertEquals(ForumException.Kind.UNREACHABLE, failureKind(quick::handshake));
+        Assertions.assertTrue(Duration.ofNanos(System.nanoTime() - started).toMillis() < 3000);
+    }
+
+    @Test
     void anInterruptedRequestMeansStoppingNotAForumFailure() {
         this.server.respond(200, ContractSamples.read("handshake.response.json"));
         Thread.currentThread().interrupt();
@@ -43,7 +56,7 @@ class HttpForumApiTest {
     }
 
     @Test
-    void theHandshakeSendsTheKeyAndReadsTheReply() throws Exception {
+    void theHandshakeSendsTheKeyAndReadsTheReply() {
         this.server.respond(200, ContractSamples.read("handshake.response.json"));
 
         Handshake handshake = this.api.handshake();
@@ -57,7 +70,7 @@ class HttpForumApiTest {
     }
 
     @Test
-    void aLinkCodeRequestSendsTheContractBodyWithAnExactContentType() throws Exception {
+    void aLinkCodeRequestSendsTheContractBodyWithAnExactContentType() {
         this.server.respond(200, ContractSamples.read("link-codes.response.json"));
 
         LinkCodeOutcome outcome = this.api.requestLinkCode(NOTCH, "Notch");
@@ -73,7 +86,7 @@ class HttpForumApiTest {
     }
 
     @Test
-    void anAlreadyLinkedConflictNamesTheForumUser() throws Exception {
+    void anAlreadyLinkedConflictNamesTheForumUser() {
         this.server.respond(409, ContractSamples.read("link-codes.already-linked.response.json"));
 
         LinkCodeOutcome outcome = this.api.requestLinkCode(NOTCH, "Notch");
@@ -130,7 +143,7 @@ class HttpForumApiTest {
     }
 
     @Test
-    void claimingSendsTheLimitAndReadsTheJobs() throws Exception {
+    void claimingSendsTheLimitAndReadsTheJobs() {
         this.server.respond(200, ContractSamples.read("jobs-claim.response.json"));
 
         Assertions.assertEquals(2, this.api.claimJobs(20).jobs().size());
@@ -141,7 +154,7 @@ class HttpForumApiTest {
     }
 
     @Test
-    void completingPostsToTheJobsPath() throws Exception {
+    void completingPostsToTheJobsPath() {
         this.server.respond(200, ContractSamples.read("job-complete.response.json"));
 
         this.api.complete(12);
@@ -159,7 +172,7 @@ class HttpForumApiTest {
     }
 
     @Test
-    void failingSendsTheReason() throws Exception {
+    void failingSendsTheReason() {
         this.server.respond(200, ContractSamples.read("job-fail.response.json"));
 
         this.api.fail(12, "Unknown job type: renamed");
@@ -171,7 +184,7 @@ class HttpForumApiTest {
     }
 
     @Test
-    void aGroupReportSendsTheContractBody() throws Exception {
+    void aGroupReportSendsTheContractBody() {
         this.server.respond(200, ContractSamples.read("players-groups.response.json"));
 
         this.api.reportGroups(NOTCH, "Notch", Set.of("vip", "default"), Set.of("donor"));
@@ -184,7 +197,7 @@ class HttpForumApiTest {
     }
 
     @Test
-    void aGroupReportWithoutANameLeavesTheNameOut() throws Exception {
+    void aGroupReportWithoutANameLeavesTheNameOut() {
         this.server.respond(200, ContractSamples.read("players-groups.response.json"));
 
         this.api.reportGroups(NOTCH, null, Set.of(), Set.of());
@@ -209,7 +222,7 @@ class HttpForumApiTest {
     }
 
     @Test
-    void aStatusReportSendsTheContractBody() throws Exception {
+    void aStatusReportSendsTheContractBody() {
         this.server.respond(200, ContractSamples.read("servers-status.response.json"));
 
         this.api.reportStatus(new ServerStatus(12, 100));

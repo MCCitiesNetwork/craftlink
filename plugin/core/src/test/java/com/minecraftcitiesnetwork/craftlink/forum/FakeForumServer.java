@@ -22,6 +22,7 @@ final class FakeForumServer implements AutoCloseable {
     private final HttpServer server;
     private volatile int status = 200;
     private volatile String responseBody = "{}";
+    private volatile long stallMillis;
 
     FakeForumServer() throws IOException {
         this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -36,11 +37,25 @@ final class FakeForumServer implements AutoCloseable {
             byte[] bytes = this.responseBody.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(this.status, bytes.length);
+            sleep(this.stallMillis);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(bytes);
             }
         });
         this.server.start();
+    }
+
+    /** Sends the headers at once, then waits this long before the body, as a stalled proxy would. */
+    void stallBody(long millis) {
+        this.stallMillis = millis;
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     void respond(int newStatus, @NotNull String body) {

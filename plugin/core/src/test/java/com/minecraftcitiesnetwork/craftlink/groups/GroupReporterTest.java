@@ -73,14 +73,14 @@ class GroupReporterTest {
 
     @Test
     void aForumFailureStopsTheFlushAndKeepsEveryoneMarked() {
-        this.forum.groupReply = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
+        this.forum.groupReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
         this.reporter.mark(NOTCH, "Notch");
         this.reporter.mark(JEB, null);
 
         Assertions.assertThrows(ForumException.class, this.reporter::flush);
         Assertions.assertEquals(1, this.forum.reports.size());
 
-        this.forum.groupReply = () -> null;
+        this.forum.groupReply = () -> { };
         this.reporter.flush();
 
         Assertions.assertEquals(3, this.forum.reports.size());
@@ -97,7 +97,7 @@ class GroupReporterTest {
         };
         Assertions.assertThrows(ForumException.class, this.reporter::flush);
 
-        this.forum.groupReply = () -> null;
+        this.forum.groupReply = () -> { };
         this.reporter.flush();
 
         Assertions.assertEquals(NOTCH + " NewName [vip] [donor]", this.forum.reports.getLast());
@@ -105,12 +105,12 @@ class GroupReporterTest {
 
     @Test
     void aReportTheForumTurnsDownDropsOnlyThatPlayer() {
-        this.forum.groupReply = FakeForumApi.failing(ForumException.Kind.BAD_RESPONSE);
+        this.forum.groupReply = FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE);
         this.reporter.mark(NOTCH, "Notch");
         this.reporter.mark(JEB, null);
 
         this.reporter.flush();
-        this.forum.groupReply = () -> null;
+        this.forum.groupReply = () -> { };
         this.reporter.flush();
 
         Assertions.assertEquals(2, this.forum.reports.size());
@@ -151,7 +151,7 @@ class GroupReporterTest {
 
     @Test
     void aResyncFailsWhenTheForumCannotBeReached() {
-        this.forum.groupReply = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
+        this.forum.groupReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
 
         Assertions.assertThrows(ForumException.class, () -> this.reporter.resync(NOTCH));
     }

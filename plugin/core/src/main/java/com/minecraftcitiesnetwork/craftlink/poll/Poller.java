@@ -27,8 +27,11 @@ public final class Poller {
 
     public static final int API_VERSION = 1;
     public static final int CLAIM_LIMIT = 20;
-    /** Jobs stop starting this long before their lease runs out, so one in progress can still report back. */
-    public static final Duration LEASE_MARGIN = Duration.ofSeconds(10);
+    /**
+     * Jobs stop starting this long before their lease runs out: time for the work itself, then a
+     * full request to report it, so the report lands while this server still holds the job.
+     */
+    public static final Duration LEASE_MARGIN = ForumApi.REQUEST_TIMEOUT.plusSeconds(5);
 
     private final ForumApi forum;
     private final JobDispatcher dispatcher;
@@ -40,6 +43,7 @@ public final class Poller {
     private volatile ConnectionStatus.State state = ConnectionStatus.State.NOT_CONNECTED;
     private volatile @Nullable String serverName;
     private volatile @Nullable Instant lastSuccess;
+    private volatile boolean stopping;
 
     /** @param followUps work run in order after the jobs of each connected cycle; a failure to reach the forum throws */
     public Poller(@NotNull ForumApi forum, @NotNull JobDispatcher dispatcher, @NotNull List<Runnable> followUps,
@@ -85,7 +89,7 @@ public final class Poller {
     /** Runs one cycle and returns how many seconds to wait before the next. Throws only when the plugin is stopping. */
     public long pollOnce() {
         try {
-            if (this.state == ConnectionStatus.State.KEY_REJECTED || this.state == ConnectionStatus.State.VERSION_MISMATCH) {
+            if (this.stopping || this.state.needsReload()) {
                 return this.backoff.delaySeconds();
             }
             if (this.state == ConnectionStatus.State.NOT_CONNECTED && handshake() != ConnectionStatus.State.CONNECTED) {
@@ -101,6 +105,14 @@ public final class Poller {
         }
     }
 
+    /**
+     * Asks the cycle in progress to stop between jobs, so a job whose work ran still reports back.
+     * Safe from any thread; nothing after this starts a job or a follow-up.
+     */
+    public void stop() {
+        this.stopping = true;
+    }
+
     public @NotNull ConnectionStatus.State state() {
         return this.state;
     }
@@ -110,15 +122,26 @@ public final class Poller {
                 this.backoff.backingOff());
     }
 
-    /** Claims and runs jobs one at a time, then runs the follow-ups. Returns the number of jobs. */
+    /**
+     * Claims and runs jobs one at a time, then runs the follow-ups. Returns the number of jobs. Jobs
+     * left when the deadline passes are not started: the forum hands them out again when the lease
+     * ends, without a request and without counting a failed attempt.
+     */
     private int cycle() {
+        // Read before the claim is sent, so the deadline errs early, never late.
         Instant claimedAt = this.clock.instant();
         ClaimedJobs claimed = this.forum.claimJobs(CLAIM_LIMIT);
         Instant deadline = claimedAt.plus(claimed.lease()).minus(LEASE_MARGIN);
         for (Job job : claimed.jobs()) {
+            if (this.stopping || !this.clock.instant().isBefore(deadline)) {
+                return claimed.jobs().size();
+            }
             this.dispatcher.dispatch(job, deadline);
         }
         for (Runnable followUp : this.followUps) {
+            if (this.stopping) {
+                break;
+            }
             followUp.run();
         }
         return claimed.jobs().size();
