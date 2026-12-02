@@ -6,6 +6,7 @@ import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
 import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -17,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Asks the forum for a link code when a player types /link. The request runs on its own executor,
- * not the poll thread, so a player never waits behind a sync cycle. A player has at most one request
+ * not the CraftLink thread, so a player never waits behind a sync cycle. A player has at most one request
  * in flight: typing /link again while one is waiting shares its result, so nobody can fill the queue.
  */
 public final class LinkService {
@@ -67,6 +68,8 @@ public final class LinkService {
             return failure.kind() == ForumException.Kind.UNREACHABLE || failure.kind() == ForumException.Kind.SERVER_ERROR
                     ? new LinkResult.Unreachable()
                     : new LinkResult.Unavailable();
+        } catch (CancellationException stopping) {
+            throw stopping;
         } catch (RuntimeException | LinkageError bug) {
             // The player still gets an answer; staff get the cause.
             this.logger.log(Level.SEVERE, "/link failed unexpectedly for " + name, bug);

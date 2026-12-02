@@ -84,7 +84,6 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
         Background background = Background.start(getClass().getClassLoader());
         this.background = background;
-        ScheduledExecutorService pollThread = background.poll();
         Executor mainThread = mainThreadExecutor();
         ForumApi forum = new HttpForumApi(background.http(), () -> this.settings.get().connection());
         Clock clock = Clock.systemUTC();
@@ -110,7 +109,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(groupChanges, this);
         groupChanges.subscribe(luckPerms, this);
 
-        PollLoop loop = new PollLoop(pollThread, poller, getLogger());
+        PollLoop loop = new PollLoop(background.craftLink(), poller, getLogger());
         LinkService links = new LinkService(forum, poller::state, background.requests(), getLogger());
         LinkReplies linkReplies = new LinkReplies(this.messages);
         StatusReplies statusReplies = new StatusReplies(this.messages, ZoneId.systemDefault());
@@ -172,11 +171,11 @@ public final class CraftLinkPlugin extends JavaPlugin {
     }
 
     /**
-     * The threads and connections CraftLink runs on: the poll thread for cycles and the settings half
+     * The threads and connections CraftLink runs on: the CraftLink thread for cycles and the settings half
      * of reloads; a small pool for /link requests, so players never wait behind a cycle; a thread for
      * reload's file reads, so a reload never waits behind either; and the HTTP client.
      */
-    private record Background(@NotNull ScheduledExecutorService poll, @NotNull ExecutorService requests,
+    private record Background(@NotNull ScheduledExecutorService craftLink, @NotNull ExecutorService requests,
                               @NotNull ExecutorService reloads, @NotNull HttpClient http) {
 
         /**
@@ -187,16 +186,16 @@ public final class CraftLinkPlugin extends JavaPlugin {
         private static final long GRACE_SECONDS = ForumApi.REQUEST_TIMEOUT.toSeconds();
 
         static @NotNull Background start(@NotNull ClassLoader pluginClassLoader) {
-            ScheduledThreadPoolExecutor poll = new ScheduledThreadPoolExecutor(1, threads("CraftLink", pluginClassLoader));
+            ScheduledThreadPoolExecutor craftLink = new ScheduledThreadPoolExecutor(1, threads("CraftLink", pluginClassLoader));
             // A stop drops a cycle that is still waiting for its time, rather than running it.
-            poll.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+            craftLink.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
             return new Background(
-                    poll,
+                    craftLink,
                     Executors.newFixedThreadPool(2, threads("CraftLink /link", pluginClassLoader)),
                     // Its own thread, in order: a reload never waits behind /link requests to an
                     // unreachable forum, which is when it is needed most.
                     Executors.newSingleThreadExecutor(threads("CraftLink reload", pluginClassLoader)),
-                    // The client's own default executor: the poll thread waits on each reply, so it can't also
+                    // The client's own default executor: the CraftLink thread waits on each reply, so it can't also
                     // process them. Requests are bounded as a whole in HttpForumApi.
                     HttpClient.newBuilder()
                             .version(HttpClient.Version.HTTP_1_1)
@@ -209,10 +208,10 @@ public final class CraftLinkPlugin extends JavaPlugin {
          * a forum failure.
          */
         void stop(@NotNull Logger logger) {
-            List<ExecutorService> threads = List.of(this.poll, this.requests, this.reloads);
+            List<ExecutorService> threads = List.of(this.craftLink, this.requests, this.reloads);
             threads.forEach(ExecutorService::shutdown);
             try {
-                this.poll.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS);
+                this.craftLink.awaitTermination(GRACE_SECONDS, TimeUnit.SECONDS);
                 threads.forEach(ExecutorService::shutdownNow);
                 this.http.shutdownNow();
                 for (ExecutorService thread : threads) {
@@ -239,7 +238,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
     /**
      * Reads both files on a background thread; a broken file keeps the previous settings in force.
-     * The messages are swapped in on the main thread. The settings are swapped in on the poll thread,
+     * The messages are swapped in on the main thread. The settings are swapped in on the CraftLink thread,
      * between cycles, and the loop reconnects with them at once: a cycle never sees settings change
      * half-way (claiming from one forum and reporting to another), and a reply to the old key can't
      * undo the new one.

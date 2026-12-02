@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Sends this server's status when it changes, and at least every {@link #HEARTBEAT}, well inside the
- * forum widget's one-minute offline threshold. Used from the poll thread only.
+ * forum widget's one-minute offline threshold. Used from the CraftLink thread only.
  */
 public final class StatusReporter {
 

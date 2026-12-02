@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * How long to wait before the next poll. While the forum answers, the wait is the configured
  * interval. Each failure doubles it, up to {@link #MAX_SECONDS}, so an outage doesn't flood the
- * forum or the console. Only the poll thread changes it; other threads may read it.
+ * forum or the console. Only the CraftLink thread changes it; other threads may read it.
  */
 public final class Backoff {
 

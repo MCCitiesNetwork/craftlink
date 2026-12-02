@@ -2,13 +2,16 @@ package com.minecraftcitiesnetwork.craftlink.link;
 
 import com.minecraftcitiesnetwork.craftlink.FakeForumApi;
 import com.minecraftcitiesnetwork.craftlink.RecordingLog;
+import com.minecraftcitiesnetwork.craftlink.Stopping;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
 import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.logging.Level;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -109,6 +112,20 @@ class LinkServiceTest {
         Assertions.assertInstanceOf(LinkResult.Unavailable.class,
                 service(ConnectionStatus.State.CONNECTED).requestLink(PLAYER, "Notch").join());
         Assertions.assertEquals(1, this.log.count(Level.SEVERE));
+    }
+
+    @Test
+    void aStopWhileARequestIsInFlightFailsItQuietly() {
+        this.forum.linkCode = () -> {
+            throw Stopping.interrupted(new InterruptedException());
+        };
+
+        CompletableFuture<LinkResult> result = service(ConnectionStatus.State.CONNECTED).requestLink(PLAYER, "Notch");
+
+        Assertions.assertTrue(Thread.interrupted(), "the interrupt is kept");
+        CompletionException failed = Assertions.assertThrows(CompletionException.class, result::join);
+        Assertions.assertInstanceOf(CancellationException.class, failed.getCause());
+        Assertions.assertEquals(0, this.log.count(Level.SEVERE), "a stop isn't a bug");
     }
 
     @Test

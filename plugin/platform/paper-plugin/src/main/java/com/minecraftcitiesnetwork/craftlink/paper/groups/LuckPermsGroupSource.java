@@ -25,7 +25,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Reads a player's groups from LuckPerms: online players from memory, offline players from its
- * database, waiting on the poll thread for the load. LuckPerms' API is thread-safe, so this runs off
+ * database, waiting on the CraftLink thread for the load. LuckPerms' API is thread-safe, so this runs off
  * the main thread. Verified live; the rules it uses are unit tested.
  */
 public final class LuckPermsGroupSource implements GroupSource {

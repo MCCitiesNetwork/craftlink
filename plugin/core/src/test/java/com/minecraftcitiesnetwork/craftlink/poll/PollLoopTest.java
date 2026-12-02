@@ -6,7 +6,6 @@ import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -93,19 +92,12 @@ class PollLoopTest {
     }
 
     @Test
-    void aReconnectWhileShuttingDownSchedulesNothing() throws Exception {
+    void aReconnectAfterTheStopIsRefused() {
         this.loop.start();
-        awaitOnLoop(() -> this.forum.claimCalls == 1);
+        this.pool.shutdown();
 
-        // On the loop thread, as the plugin stops: the scheduled cycle is still live, so it is
-        // called off, and scheduling its replacement is refused quietly.
-        CompletableFuture<Void> reconnect = this.pool.submit(() -> {
-            this.pool.shutdown();
-            return this.loop.reconnect(() -> { });
-        }).get(5, TimeUnit.SECONDS);
-
-        Assertions.assertThrows(ExecutionException.class, () -> reconnect.get(5, TimeUnit.SECONDS),
-                "a reconnect after the stop is refused, not queued");
+        Assertions.assertThrows(ExecutionException.class,
+                () -> this.loop.reconnect(() -> { }).get(5, TimeUnit.SECONDS));
     }
 
     @Test

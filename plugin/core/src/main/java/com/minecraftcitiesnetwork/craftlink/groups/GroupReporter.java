@@ -49,7 +49,7 @@ public final class GroupReporter {
     }
 
     /**
-     * Reports up to {@link #FLUSH_LIMIT} marked players, one at a time, on the poll thread. Throws
+     * Reports up to {@link #FLUSH_LIMIT} marked players, one at a time, on the CraftLink thread. Throws
      * the {@link ForumException}, leaving the rest marked, when the connection fails. Stops early,
      * also leaving the rest marked, when the permission plugin can't load players right now.
      */

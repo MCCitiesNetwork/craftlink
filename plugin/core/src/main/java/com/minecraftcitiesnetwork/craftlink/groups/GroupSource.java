@@ -3,7 +3,7 @@ package com.minecraftcitiesnetwork.craftlink.groups;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
-/** Where a player's groups come from: LuckPerms on a server, a map in tests. Called on the poll thread. */
+/** Where a player's groups come from: LuckPerms on a server, a map in tests. Called on the CraftLink thread. */
 @FunctionalInterface
 public interface GroupSource {
 
