@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.job;
 
 import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.FakeForumApi;
+import com.minecraftcitiesnetwork.craftlink.RecordingLog;
 import com.minecraftcitiesnetwork.craftlink.Stopping;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
+import java.util.logging.Level;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -20,10 +22,13 @@ class JobDispatcherTest {
     private static final Instant DEADLINE = Instant.parse("2026-12-01T12:00:50Z");
 
     private final FakeForumApi forum = new FakeForumApi();
+    private final RecordingLog log = new RecordingLog();
+    private int runs;
+    private final JobDispatcher counting = dispatcher("linked", (job, deadline) -> this.runs++);
 
     @Test
     void aHandledJobIsCompleted() {
-        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> { }));
+        JobDispatcher dispatcher = dispatcher("linked", (job, deadline) -> { });
 
         dispatcher.dispatch(job(12, "linked"), DEADLINE);
 
@@ -34,7 +39,7 @@ class JobDispatcherTest {
     @Test
     void theHandlerGetsTheJobsDeadline() {
         Instant[] seen = new Instant[1];
-        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> seen[0] = deadline));
+        JobDispatcher dispatcher = dispatcher("linked", (job, deadline) -> seen[0] = deadline);
 
         dispatcher.dispatch(job(12, "linked"), DEADLINE);
 
@@ -43,9 +48,9 @@ class JobDispatcherTest {
 
     @Test
     void aHandlerFailureIsReportedWithItsMessage() {
-        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> {
+        JobDispatcher dispatcher = dispatcher("linked", (job, deadline) -> {
             throw new IllegalStateException("no forum user");
-        }));
+        });
 
         dispatcher.dispatch(job(12, "linked"), DEADLINE);
 
@@ -55,9 +60,9 @@ class JobDispatcherTest {
 
     @Test
     void aFailureWithoutAMessageIsReportedByItsType() {
-        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> {
+        JobDispatcher dispatcher = dispatcher("linked", (job, deadline) -> {
             throw new NullPointerException();
-        }));
+        });
 
         dispatcher.dispatch(job(12, "linked"), DEADLINE);
 
@@ -66,9 +71,9 @@ class JobDispatcherTest {
 
     @Test
     void stoppingIsNeitherCompletedNorFailed() {
-        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> {
+        JobDispatcher dispatcher = dispatcher("linked", (job, deadline) -> {
             throw Stopping.now();
-        }));
+        });
 
         Assertions.assertThrows(CancellationException.class, () -> dispatcher.dispatch(job(12, "linked"), DEADLINE));
 
@@ -79,9 +84,9 @@ class JobDispatcherTest {
     @Test
     void aConnectionFailureInAHandlerIsThrownAndUsesNoAttempt() {
         for (ForumException.Kind kind : List.of(ForumException.Kind.UNREACHABLE, ForumException.Kind.KEY_REJECTED)) {
-            JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
+            JobDispatcher dispatcher = dispatcher("resync", (job, deadline) -> {
                 throw new ForumException(kind, kind.name());
-            }));
+            });
 
             ForumException thrown = Assertions.assertThrows(ForumException.class,
                     () -> dispatcher.dispatch(job(12, "resync"), DEADLINE));
@@ -95,9 +100,9 @@ class JobDispatcherTest {
     @Test
     void aServerErrorInAHandlerFailsThatJob() {
         // It may come from this one record, so it counts against the job, which is set aside after 10 attempts.
-        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
+        JobDispatcher dispatcher = dispatcher("resync", (job, deadline) -> {
             throw new ForumException(ForumException.Kind.SERVER_ERROR, "The forum had an error: HTTP 500");
-        }));
+        });
 
         dispatcher.dispatch(job(12, "resync"), DEADLINE);
 
@@ -107,9 +112,9 @@ class JobDispatcherTest {
     @Test
     void aServerErrorAcrossTheForumIsThrownWhenFailingTheJobSoNoAttemptIsUsed() {
         this.forum.failReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
-        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
+        JobDispatcher dispatcher = dispatcher("resync", (job, deadline) -> {
             throw new ForumException(ForumException.Kind.SERVER_ERROR, "HTTP 500");
-        }));
+        });
 
         ForumException thrown = Assertions.assertThrows(ForumException.class,
                 () -> dispatcher.dispatch(job(12, "resync"), DEADLINE));
@@ -120,9 +125,9 @@ class JobDispatcherTest {
 
     @Test
     void aBadResponseInAHandlerFailsTheJob() {
-        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
+        JobDispatcher dispatcher = dispatcher("resync", (job, deadline) -> {
             throw new ForumException(ForumException.Kind.BAD_RESPONSE, "not linked");
-        }));
+        });
 
         dispatcher.dispatch(job(12, "resync"), DEADLINE);
 
@@ -131,9 +136,9 @@ class JobDispatcherTest {
 
     @Test
     void aPermissionPluginOutageInAHandlerIsThrownAndUsesNoAttempt() {
-        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
+        JobDispatcher dispatcher = dispatcher("resync", (job, deadline) -> {
             throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
-        }));
+        });
 
         Assertions.assertThrows(GroupSource.Unavailable.class, () -> dispatcher.dispatch(job(12, "resync"), DEADLINE));
 
@@ -142,12 +147,88 @@ class JobDispatcherTest {
     }
 
     @Test
+    void aReportThatCantReachTheForumAfterTheWorkRanIsOwedAndSentNextTime() {
+        this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
+
+        Assertions.assertThrows(ForumException.class, () -> this.counting.dispatch(job(12, "linked"), DEADLINE));
+        Assertions.assertTrue(this.forum.completed.isEmpty());
+
+        this.forum.completeReply = () -> { };
+        this.counting.sendOwedReports();
+        this.counting.sendOwedReports();
+
+        Assertions.assertEquals(List.of(12L), this.forum.completed, "sent once, then cleared");
+        Assertions.assertEquals(1, this.runs);
+    }
+
+    @Test
+    void anOwedJobClaimedAgainIsReportedWithoutRunningAgain() {
+        this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
+        Assertions.assertThrows(ForumException.class, () -> this.counting.dispatch(job(12, "linked"), DEADLINE));
+
+        this.forum.completeReply = () -> { };
+        this.counting.dispatch(job(12, "linked"), DEADLINE);
+
+        Assertions.assertEquals(1, this.runs, "the on-link commands must not run twice");
+        Assertions.assertEquals(List.of(12L), this.forum.completed);
+    }
+
+    @Test
+    void anOwedReportOutlastsSeveralOutages() {
+        this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
+        Assertions.assertThrows(ForumException.class, () -> this.counting.dispatch(job(12, "linked"), DEADLINE));
+
+        Assertions.assertThrows(ForumException.class, this.counting::sendOwedReports);
+        Assertions.assertThrows(ForumException.class, this.counting::sendOwedReports);
+        this.forum.completeReply = () -> { };
+        this.counting.sendOwedReports();
+
+        Assertions.assertEquals(List.of(12L), this.forum.completed);
+    }
+
+    @Test
+    void aServerErrorOnTheReportKeepsItOwedWithoutStoppingTheCycle() {
+        // It may be about this one job, so it must not hold up every other job and report.
+        this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+
+        this.counting.dispatch(job(12, "linked"), DEADLINE);
+        this.counting.sendOwedReports();
+        this.forum.completeReply = () -> { };
+        this.counting.sendOwedReports();
+
+        Assertions.assertEquals(List.of(12L), this.forum.completed);
+        Assertions.assertEquals(1, this.runs);
+    }
+
+    @Test
+    void aReportTheForumTurnsDownStaysOwedWithOneWarning() {
+        // A later report always ends it: the forum deletes the job or says another server holds it.
+        this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE);
+
+        this.counting.dispatch(job(12, "linked"), DEADLINE);
+        this.counting.sendOwedReports();
+        this.forum.completeReply = () -> { };
+        this.counting.sendOwedReports();
+
+        Assertions.assertEquals(List.of(12L), this.forum.completed);
+        Assertions.assertEquals(1, this.log.count(Level.WARNING), "one warning, not one per cycle");
+    }
+
+    @Test
     void anUnknownTypeIsFailedWithoutAHandler() {
-        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of());
+        JobDispatcher dispatcher = dispatcher();
 
         dispatcher.dispatch(job(13, "renamed"), DEADLINE);
 
         Assertions.assertEquals(Map.of(13L, "Unknown job type: renamed"), this.forum.failed);
+    }
+
+    private @NotNull JobDispatcher dispatcher(@NotNull String type, @NotNull JobHandler handler) {
+        return new JobDispatcher(this.forum, Map.of(type, handler), this.log.logger);
+    }
+
+    private @NotNull JobDispatcher dispatcher() {
+        return new JobDispatcher(this.forum, Map.of(), this.log.logger);
     }
 
     private static @NotNull Job job(long id, @NotNull String type) {

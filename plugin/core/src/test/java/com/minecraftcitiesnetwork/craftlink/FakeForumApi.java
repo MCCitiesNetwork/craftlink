@@ -30,6 +30,7 @@ public final class FakeForumApi implements ForumApi {
     public Runnable groupReply = () -> { };
     public Runnable statusReply = () -> { };
     public Runnable failReply = () -> { };
+    public Runnable completeReply = () -> { };
     /** One entry per report: the player, name, sorted groups and sorted tracks. */
     public final List<String> reports = new ArrayList<>();
     public final List<ServerStatus> statuses = new ArrayList<>();
@@ -88,6 +89,7 @@ public final class FakeForumApi implements ForumApi {
 
     @Override
     public void complete(long jobId) {
+        this.completeReply.run();
         this.completed.add(jobId);
     }
 

@@ -238,7 +238,7 @@ class PollerTest {
     @Test
     void aPermissionPluginOutageInOneFollowUpStillRunsTheNext() {
         List<String> ran = new ArrayList<>();
-        Poller outage = new Poller(this.forum, new JobDispatcher(this.forum, Map.of()), List.of(
+        Poller outage = new Poller(this.forum, new JobDispatcher(this.forum, Map.of(), this.log.logger), List.of(
                 stopping -> {
                     throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
                 },
@@ -288,6 +288,36 @@ class PollerTest {
         down[0] = false;
         this.poller.pollOnce();
         Assertions.assertNull(this.poller.status().heldUpBy());
+    }
+
+    @Test
+    void anOwedReportIsSentBeforeTheNextClaim() {
+        this.forum.claim = () -> FakeForumApi.claimed(List.of(job(1)));
+        this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
+        Assertions.assertEquals(20, this.poller.pollOnce());
+
+        this.forum.completeReply = () -> { };
+        List<List<Long>> completedAtClaim = new ArrayList<>();
+        this.forum.claim = () -> {
+            completedAtClaim.add(List.copyOf(this.forum.completed));
+            return FakeForumApi.claimed(List.of());
+        };
+        this.poller.pollOnce();
+
+        Assertions.assertEquals(List.of(List.of(1L)), completedAtClaim);
+        Assertions.assertEquals(List.of(1L), this.handled, "the job ran once");
+    }
+
+    @Test
+    void anOwedReportThatKeepsGettingAServerErrorDoesntHoldUpSync() {
+        this.forum.claim = () -> FakeForumApi.claimed(List.of(job(1)));
+        this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+
+        List<Long> delays = List.of(this.poller.pollOnce(), this.poller.pollOnce());
+
+        Assertions.assertEquals(List.of(10L, 10L), delays);
+        Assertions.assertEquals(List.of("follow-up", "follow-up"), this.followUpsRun, "the status report still goes out");
+        Assertions.assertEquals(List.of(1L), this.handled, "claimed again, but not run again");
     }
 
     @Test
@@ -354,7 +384,7 @@ class PollerTest {
 
     /** A poller whose "linked" jobs go to this handler, with one follow-up and a 10-second base interval. */
     private @NotNull Poller poller(@NotNull JobHandler linked, @NotNull Clock clock) {
-        return new Poller(this.forum, new JobDispatcher(this.forum, Map.of("linked", linked)),
+        return new Poller(this.forum, new JobDispatcher(this.forum, Map.of("linked", linked), this.log.logger),
                 List.of(stopping -> this.followUp.run(stopping)), new Backoff(() -> 10), clock, this.log.logger);
     }
 

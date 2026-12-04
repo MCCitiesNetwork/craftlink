@@ -100,7 +100,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                         command -> getServer().dispatchCommand(getServer().getConsoleSender(), command), events,
                         groups::mark, toMainThread, getLogger()),
                 "unlinked", new UnlinkedJobHandler(events, toMainThread),
-                "resync", (job, deadline) -> groups.resync(job.player())));
+                "resync", (job, deadline) -> groups.resync(job.player())), getLogger());
         StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock), clock);
         Poller poller = new Poller(forum, dispatcher, List.of(groups::flush, stopping -> status.report()),
                 new Backoff(() -> this.settings.get().pollIntervalSeconds()), clock, getLogger());

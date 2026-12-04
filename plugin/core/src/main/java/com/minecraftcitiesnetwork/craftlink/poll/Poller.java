@@ -144,17 +144,20 @@ public final class Poller {
     }
 
     /**
-     * Claims and runs jobs one at a time, then runs the follow-ups. Jobs left when the deadline passes
-     * are not started: the forum hands them out again when the lease ends, without a request and
-     * without counting a failed attempt. So are the jobs left after one meets an {@link Outage}, since
-     * they would likely meet it too. A lease too short to leave any time for work is a bad response,
-     * so it is logged rather than skipping every job in silence.
+     * Sends the reports owed from earlier cycles, then claims and runs jobs one at a time, then runs the
+     * follow-ups. Jobs left when the deadline passes are not started: the forum hands them out again
+     * when the lease ends, without a request and without counting a failed attempt. So are the jobs
+     * left after one meets an {@link Outage}, since they would likely meet it too. A lease too short
+     * to leave any time for work is a bad response, so it is logged rather than skipping every job in
+     * silence.
      *
      * @return whether more jobs are likely waiting, so the next cycle can start at once: the batch was
      *         full and none met an outage (a batch an outage stopped is still held, so claiming again
      *         at once would only loop)
      */
     private boolean cycle() {
+        // First, so a job whose work ran here is reported before it can be claimed again.
+        this.dispatcher.sendOwedReports();
         // Read before the claim is sent, so the deadline errs early, never late.
         Instant claimedAt = this.clock.instant();
         ClaimedJobs claimed = this.forum.claimJobs(CLAIM_LIMIT);
