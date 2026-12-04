@@ -139,6 +139,24 @@ class LinkedJobHandlerTest {
     }
 
     @Test
+    void anErrorFromAnotherPluginIsAFailedStepSoTheJobIsNotRunAgain() throws Exception {
+        List<String> ran = new ArrayList<>();
+        LinkedJobHandler handler = handler(this.audience, List.of("say one", "recurse", "say three"), Runnable::run,
+                command -> {
+                    if (command.equals("recurse")) {
+                        throw new StackOverflowError();
+                    }
+                    ran.add(command);
+                });
+
+        handler.handle(job(true), DEADLINE);
+
+        Assertions.assertEquals(List.of("say one", "say three"), ran);
+        Assertions.assertEquals(1, this.events.size());
+        Assertions.assertEquals(1, this.logged.size());
+    }
+
+    @Test
     void aJobWithoutTheForumAccountFailsAndRunsNothing() throws Exception {
         // The dispatcher turns the throw into a failed job.
         Assertions.assertThrows(ForumException.class, () -> handler(this.audience, List.of("say hi")).handle(job(false), DEADLINE));

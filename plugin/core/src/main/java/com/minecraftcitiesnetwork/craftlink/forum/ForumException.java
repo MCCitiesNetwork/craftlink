@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
+import com.minecraftcitiesnetwork.craftlink.Outage;
 import org.jetbrains.annotations.NotNull;
 
 /** A request to the forum that did not succeed, and which kind of failure it was. */
@@ -34,5 +35,15 @@ public final class ForumException extends RuntimeException {
 
     public @NotNull Kind kind() {
         return this.kind;
+    }
+
+    /**
+     * Whether a failure is an outage, nobody's fault in particular and worth retrying for everyone: a
+     * forum failure about the connection rather than one request, or any other {@link Outage}. Both
+     * are runtime exceptions.
+     */
+    public static boolean isOutage(@NotNull Throwable failure) {
+        return failure instanceof Outage
+                || failure instanceof ForumException forum && forum.kind() != Kind.BAD_RESPONSE;
     }
 }

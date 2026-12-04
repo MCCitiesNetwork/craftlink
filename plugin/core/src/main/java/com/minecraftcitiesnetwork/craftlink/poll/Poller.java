@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.poll;
 
+import com.minecraftcitiesnetwork.craftlink.Outage;
 import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
@@ -10,6 +11,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,7 +19,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Runs one sync cycle with the forum and keeps track of the connection. A cycle claims and runs jobs,
  * then the follow-up work (group reports, server status), all while connected. Any forum failure in
- * the cycle backs off; a rejected key stops cycles until a reload.
+ * the cycle backs off; a rejected key stops cycles until a reload. An {@link Outage} elsewhere, such
+ * as the permission plugin's storage, doesn't back off, because the forum still works and the
+ * server's status report must keep arriving: the cycle starts no more jobs, and the follow-ups still
+ * run.
  *
  * <p>Everything here runs on the CraftLink thread, one call at a time: {@link PollLoop} queues the
  * cycles and a reload's reconnect on that thread, so they can't overlap or race. The status is also read
@@ -35,7 +40,7 @@ public final class Poller {
 
     private final ForumApi forum;
     private final JobDispatcher dispatcher;
-    private final List<Runnable> followUps;
+    private final List<FollowUp> followUps;
     private final Backoff backoff;
     private final Clock clock;
     private final Logger logger;
@@ -44,9 +49,11 @@ public final class Poller {
     private volatile @Nullable String serverName;
     private volatile @Nullable Instant lastSuccess;
     private volatile boolean stopping;
+    // Whether the outage in progress was logged. Only used on the CraftLink thread.
+    private boolean outageLogged;
 
     /** @param followUps work run in order after the jobs of each connected cycle; a failure to reach the forum throws */
-    public Poller(@NotNull ForumApi forum, @NotNull JobDispatcher dispatcher, @NotNull List<Runnable> followUps,
+    public Poller(@NotNull ForumApi forum, @NotNull JobDispatcher dispatcher, @NotNull List<FollowUp> followUps,
                   @NotNull Backoff backoff, @NotNull Clock clock, @NotNull Logger logger) {
         this.forum = forum;
         this.dispatcher = dispatcher;
@@ -98,7 +105,8 @@ public final class Poller {
 
     /**
      * Asks the cycle in progress to stop between jobs, so a job whose work ran still reports back.
-     * Safe from any thread; nothing after this starts a job or a follow-up.
+     * Safe from any thread; nothing after this starts a job or a follow-up, and a follow-up already
+     * running sees it through the check it was given.
      */
     public void stop() {
         this.stopping = true;
@@ -139,13 +147,21 @@ public final class Poller {
     /**
      * Claims and runs jobs one at a time, then runs the follow-ups. Returns the number of jobs. Jobs
      * left when the deadline passes are not started: the forum hands them out again when the lease
-     * ends, without a request and without counting a failed attempt.
+     * ends, without a request and without counting a failed attempt. So are the jobs left after one
+     * meets an {@link Outage}, since they would likely meet it too. A lease too short to leave any time
+     * for work is a bad response, so it is logged rather than skipping every job in silence.
      */
     private int cycle() {
         // Read before the claim is sent, so the deadline errs early, never late.
         Instant claimedAt = this.clock.instant();
         ClaimedJobs claimed = this.forum.claimJobs(CLAIM_LIMIT);
+        if (claimed.lease().compareTo(LEASE_MARGIN) <= 0) {
+            throw new ForumException(ForumException.Kind.BAD_RESPONSE, "The forum holds jobs for "
+                    + claimed.lease().toSeconds() + " seconds, which leaves no time to run them. It must be over "
+                    + LEASE_MARGIN.toSeconds() + " seconds");
+        }
         Instant deadline = claimedAt.plus(claimed.lease()).minus(LEASE_MARGIN);
+        Outage outage = null;
         for (Job job : claimed.jobs()) {
             if (this.stopping) {
                 break;
@@ -154,15 +170,45 @@ public final class Poller {
                 // Out of lease: leave the rest for later, but still send the group and status reports.
                 break;
             }
-            this.dispatcher.dispatch(job, deadline);
+            try {
+                this.dispatcher.dispatch(job, deadline);
+            } catch (Outage met) {
+                outage = met;
+                break;
+            }
         }
-        for (Runnable followUp : this.followUps) {
+        for (FollowUp followUp : this.followUps) {
             if (this.stopping) {
                 break;
             }
-            followUp.run();
+            try {
+                followUp.run(this::stopping);
+            } catch (Outage met) {
+                outage = met;
+            }
         }
+        recordOutage(outage);
         return claimed.jobs().size();
+    }
+
+    /** Logs the start of an outage once, and its end once. */
+    private void recordOutage(@Nullable Outage outage) {
+        if (outage != null && !this.outageLogged) {
+            this.outageLogged = true;
+            this.logger.warning("Sync is held up: " + outage.getMessage() + ". Jobs and group reports wait, and are "
+                    + "tried again each sync.");
+        } else if (outage == null && this.outageLogged) {
+            this.outageLogged = false;
+            this.logger.info("Sync is no longer held up.");
+        }
+    }
+
+    /** Work run after the jobs of a connected cycle. */
+    @FunctionalInterface
+    public interface FollowUp {
+
+        /** @param stopping whether CraftLink is stopping, so long work can end early */
+        void run(@NotNull BooleanSupplier stopping);
     }
 
     private void recordSuccess() {

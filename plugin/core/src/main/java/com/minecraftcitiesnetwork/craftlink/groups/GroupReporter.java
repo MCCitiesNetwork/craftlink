@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,10 +15,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Reports players' groups to the forum. Changes are marked from any thread and reported together on
  * the next flush, so a burst of changes to one player sends one report. A flush stops at the first
- * connection failure and leaves the rest marked, so an outage costs one request, not one per player.
- * A failure that concerns only one player (the forum turns the report down) is logged and that player
- * dropped, so it can't hold up everyone else. When the permission plugin can't load players at all,
- * the flush stops and everyone stays marked.
+ * outage, of the forum or the permission plugin, and leaves the rest marked, so an outage costs one
+ * request, not one per player. A failure that concerns only one player (the forum turns the report
+ * down) is logged and that player dropped, so it can't hold up everyone else.
  *
  * <p>A flush reports at most {@link #FLUSH_LIMIT} players, so a backlog built up during an outage is
  * worked off over several cycles instead of holding up one cycle's jobs.
@@ -50,14 +50,17 @@ public final class GroupReporter {
 
     /**
      * Reports up to {@link #FLUSH_LIMIT} marked players, one at a time, on the CraftLink thread. Throws
-     * the {@link ForumException}, leaving the rest marked, when the connection fails. Stops early,
-     * also leaving the rest marked, when the permission plugin can't load players right now.
+     * an outage, a {@link ForumException} about the connection or {@link GroupSource.Unavailable},
+     * leaving the rest marked. Stops early, also leaving the rest marked, when CraftLink is stopping.
+     *
+     * @param stopping whether CraftLink is stopping, checked before each player
      */
-    public void flush() {
+    public void flush(@NotNull BooleanSupplier stopping) {
         for (UUID player : this.marked.keySet().stream().limit(FLUSH_LIMIT).toList()) {
-            if (!flushOne(player)) {
+            if (stopping.getAsBoolean()) {
                 return;
             }
+            flushOne(player);
         }
     }
 
@@ -66,34 +69,24 @@ public final class GroupReporter {
         report(player, null);
     }
 
-    /** Returns false when the flush should stop here, the player still marked. */
-    private boolean flushOne(@NotNull UUID player) {
+    private void flushOne(@NotNull UUID player) {
         // Unmarked first, so a change arriving while this report is in flight marks the player again.
         Optional<String> name = this.marked.remove(player);
         if (name == null) {
-            return true;
+            return;
         }
         try {
             report(player, name.orElse(null));
-        } catch (ForumException failure) {
-            // Anything but a bad response is about the connection, so worth retrying for everyone.
-            if (failure.kind() != ForumException.Kind.BAD_RESPONSE) {
-                putBack(player, name);
-                throw failure;
-            }
-            dropped(player, failure);
-        } catch (GroupSource.Unavailable outage) {
-            putBack(player, name);
-            this.logger.warning("Can't load players' groups right now (" + outage.getMessage()
-                    + "). Their reports wait for the next sync.");
-            return false;
         } catch (CancellationException stopping) {
             throw stopping;
         } catch (RuntimeException failure) {
+            if (ForumException.isOutage(failure)) {
+                putBack(player, name);
+                throw failure;
+            }
             // Something about this one player.
             dropped(player, failure);
         }
-        return true;
     }
 
     /** A mark made while the report was in flight is newer, so it wins. */

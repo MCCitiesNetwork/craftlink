@@ -8,6 +8,7 @@ import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
+import com.minecraftcitiesnetwork.craftlink.groups.GroupSource;
 import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import com.minecraftcitiesnetwork.craftlink.job.JobHandler;
 import java.time.Clock;
@@ -33,7 +34,7 @@ class PollerTest {
     private final List<Long> handled = new ArrayList<>();
     private final List<Instant> deadlines = new ArrayList<>();
     private final List<String> followUpsRun = new ArrayList<>();
-    private Runnable followUp = () -> this.followUpsRun.add("follow-up");
+    private Poller.FollowUp followUp = stopping -> this.followUpsRun.add("follow-up");
     private final Poller poller = poller((job, deadline) -> {
         this.handled.add(job.id());
         this.deadlines.add(deadline);
@@ -168,6 +169,89 @@ class PollerTest {
     }
 
     @Test
+    void aFollowUpSeesAStopMadeWhileItRuns() {
+        List<Boolean> seen = new ArrayList<>();
+        this.followUp = stopping -> {
+            seen.add(stopping.getAsBoolean());
+            this.poller.stop();
+            seen.add(stopping.getAsBoolean());
+        };
+
+        this.poller.pollOnce();
+
+        Assertions.assertEquals(List.of(false, true), seen);
+    }
+
+    @Test
+    void aLeaseNoLongerThanTheMarginIsABadResponseAndRunsNothing() {
+        Duration tooShort = Poller.LEASE_MARGIN;
+        this.forum.claim = () -> new ClaimedJobs(List.of(job(1)), tooShort);
+
+        Assertions.assertEquals(20, this.poller.pollOnce());
+
+        Assertions.assertTrue(this.handled.isEmpty());
+        Assertions.assertTrue(this.forum.failed.isEmpty(), "the job comes back when its lease ends, with no attempt used");
+        Assertions.assertTrue(this.followUpsRun.isEmpty());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+        Assertions.assertTrue(this.log.last().contains(tooShort.toSeconds() + " seconds"), this.log.last());
+    }
+
+    @Test
+    void aLeaseJustOverTheMarginRunsTheJobs() {
+        this.forum.claim = () -> new ClaimedJobs(List.of(job(1)), Poller.LEASE_MARGIN.plusSeconds(1));
+
+        this.poller.pollOnce();
+
+        Assertions.assertEquals(List.of(1L), this.handled);
+    }
+
+    @Test
+    void aPermissionPluginOutageStopsTheJobsButTheReportsStillGoOutWithoutABackoff() {
+        boolean[] down = {true};
+        Poller outage = poller((job, deadline) -> {
+            this.handled.add(job.id());
+            if (down[0]) {
+                throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
+            }
+        }, Clock.fixed(NOW, ZoneOffset.UTC));
+        this.forum.claim = () -> FakeForumApi.claimed(List.of(job(1), job(2)));
+
+        // The forum is fine, so no backoff: the server's status report must keep arriving.
+        List<Long> delays = List.of(outage.pollOnce(), outage.pollOnce());
+
+        Assertions.assertEquals(List.of(10L, 10L), delays);
+        Assertions.assertEquals(List.of(1L, 1L), this.handled, "no job starts after the outage in its cycle");
+        Assertions.assertTrue(this.forum.failed.isEmpty(), "the jobs come back when their lease ends, with no attempt used");
+        Assertions.assertTrue(this.forum.completed.isEmpty());
+        Assertions.assertEquals(List.of("follow-up", "follow-up"), this.followUpsRun);
+        Assertions.assertEquals(1, this.log.count(Level.WARNING), "one warning per outage, not per cycle");
+        Assertions.assertEquals(0, this.log.count(Level.SEVERE));
+        Assertions.assertFalse(outage.status().backingOff());
+
+        down[0] = false;
+        outage.pollOnce();
+
+        Assertions.assertEquals(List.of(1L, 2L), this.forum.completed);
+        Assertions.assertEquals(1, this.log.count(Level.INFO), "the end of the outage is logged once");
+    }
+
+    @Test
+    void aPermissionPluginOutageInOneFollowUpStillRunsTheNext() {
+        List<String> ran = new ArrayList<>();
+        Poller outage = new Poller(this.forum, new JobDispatcher(this.forum, Map.of()), List.of(
+                stopping -> {
+                    throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
+                },
+                stopping -> ran.add("status")), new Backoff(() -> 10), Clock.fixed(NOW, ZoneOffset.UTC), this.log.logger);
+
+        List<Long> delays = List.of(outage.pollOnce(), outage.pollOnce());
+
+        Assertions.assertEquals(List.of(10L, 10L), delays);
+        Assertions.assertEquals(List.of("status", "status"), ran);
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+    }
+
+    @Test
     void aFullBatchOfJobsPollsAgainAtOnce() {
         this.forum.claim = () -> FakeForumApi.claimed(
                 IntStream.range(0, Poller.CLAIM_LIMIT).mapToObj(PollerTest::job).toList());
@@ -189,14 +273,14 @@ class PollerTest {
 
     @Test
     void aFailingFollowUpBacksOffToo() {
-        this.followUp = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+        this.followUp = stopping -> FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR).run();
 
         Assertions.assertEquals(20, this.poller.pollOnce());
     }
 
     @Test
     void aKeyRejectedDuringAFollowUpStopsPolling() {
-        this.followUp = FakeForumApi.failingCall(ForumException.Kind.KEY_REJECTED);
+        this.followUp = stopping -> FakeForumApi.failingCall(ForumException.Kind.KEY_REJECTED).run();
 
         this.poller.pollOnce();
         this.poller.pollOnce();
@@ -232,7 +316,7 @@ class PollerTest {
     /** A poller whose "linked" jobs go to this handler, with one follow-up and a 10-second base interval. */
     private @NotNull Poller poller(@NotNull JobHandler linked, @NotNull Clock clock) {
         return new Poller(this.forum, new JobDispatcher(this.forum, Map.of("linked", linked)),
-                List.of(() -> this.followUp.run()), new Backoff(() -> 10), clock, this.log.logger);
+                List.of(stopping -> this.followUp.run(stopping)), new Backoff(() -> 10), clock, this.log.logger);
     }
 
     private static @NotNull Job job(long id) {

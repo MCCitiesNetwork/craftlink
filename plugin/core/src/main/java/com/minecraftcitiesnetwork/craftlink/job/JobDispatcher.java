@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.craftlink.job;
 
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import java.time.Instant;
 import java.util.Map;
@@ -9,9 +10,11 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Hands each job to the handler for its type, then tells the forum how it went. A handler's
- * failure is reported to the forum, which retries the job. Two things escape: a failure to tell the
- * forum, as a {@code ForumException}, so the poller can see an outage; and a stop, as a
- * {@link CancellationException}, which reports nothing.
+ * failure is reported to the forum, which retries the job, up to a limit. An outage
+ * ({@link ForumException#isOutage}), from the handler or from telling the forum, is not the job's
+ * failure: it escapes without a report and uses up no attempt, and the job comes back when its
+ * lease runs out. A stop escapes too, as a {@link CancellationException}, and
+ * also reports nothing.
  */
 public final class JobDispatcher {
 
@@ -35,6 +38,9 @@ public final class JobDispatcher {
         } catch (CancellationException ex) {
             throw ex;
         } catch (Exception ex) {
+            if (ForumException.isOutage(ex)) {
+                throw (RuntimeException) ex;
+            }
             this.forum.fail(job.id(), reasonOf(ex));
             return;
         }

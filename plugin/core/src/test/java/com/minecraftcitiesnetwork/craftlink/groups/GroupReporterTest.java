@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,8 @@ class GroupReporterTest {
 
     private static final UUID NOTCH = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
     private static final UUID JEB = UUID.fromString("853c80ef-3c37-49fd-aa49-938b674adae6");
+
+    private static final BooleanSupplier KEEP_GOING = () -> false;
 
     private final FakeForumApi forum = new FakeForumApi();
     private final RecordingLog log = new RecordingLog();
@@ -36,7 +40,7 @@ class GroupReporterTest {
         this.reporter.mark(NOTCH, null);
         this.reporter.mark(NOTCH, null);
 
-        this.reporter.flush();
+        this.reporter.flush(KEEP_GOING);
 
         Assertions.assertEquals(List.of(NOTCH + " Notch [vip] [donor]"), this.forum.reports);
     }
@@ -50,18 +54,35 @@ class GroupReporterTest {
             everyone.mark(UUID.randomUUID(), null);
         }
 
-        everyone.flush();
+        everyone.flush(KEEP_GOING);
         Assertions.assertEquals(GroupReporter.FLUSH_LIMIT, this.forum.reports.size());
 
-        everyone.flush();
+        everyone.flush(KEEP_GOING);
         Assertions.assertEquals(GroupReporter.FLUSH_LIMIT + 5, this.forum.reports.size());
+    }
+
+    @Test
+    void aStopEndsTheFlushBetweenPlayersAndLeavesTheRestMarked() {
+        AtomicBoolean stopping = new AtomicBoolean();
+        GroupReporter stoppedAfterOne = new GroupReporter(this.forum, player -> {
+            stopping.set(true);
+            return this.players.get(player);
+        }, this.log.logger);
+        stoppedAfterOne.mark(NOTCH, "Notch");
+        stoppedAfterOne.mark(JEB, null);
+
+        stoppedAfterOne.flush(stopping::get);
+        Assertions.assertEquals(1, this.forum.reports.size());
+
+        stoppedAfterOne.flush(KEEP_GOING);
+        Assertions.assertEquals(2, this.forum.reports.size(), "the player not yet reported was still marked");
     }
 
     @Test
     void aPlayerMarkedWithoutANameIsReportedWithoutOne() {
         this.reporter.mark(JEB, null);
 
-        this.reporter.flush();
+        this.reporter.flush(KEEP_GOING);
 
         Assertions.assertEquals(List.of(JEB + " null [default] []"), this.forum.reports);
     }
@@ -71,8 +92,8 @@ class GroupReporterTest {
         this.reporter.mark(NOTCH, "Notch");
         this.reporter.mark(JEB, null);
 
-        this.reporter.flush();
-        this.reporter.flush();
+        this.reporter.flush(KEEP_GOING);
+        this.reporter.flush(KEEP_GOING);
 
         Assertions.assertEquals(2, this.forum.reports.size());
     }
@@ -83,11 +104,11 @@ class GroupReporterTest {
         this.reporter.mark(NOTCH, "Notch");
         this.reporter.mark(JEB, null);
 
-        Assertions.assertThrows(ForumException.class, this.reporter::flush);
+        Assertions.assertThrows(ForumException.class, () -> this.reporter.flush(KEEP_GOING));
         Assertions.assertEquals(1, this.forum.reports.size());
 
         this.forum.groupReply = () -> { };
-        this.reporter.flush();
+        this.reporter.flush(KEEP_GOING);
 
         Assertions.assertEquals(3, this.forum.reports.size());
         Assertions.assertTrue(this.forum.reports.contains(NOTCH + " Notch [vip] [donor]"));
@@ -101,10 +122,10 @@ class GroupReporterTest {
             this.reporter.mark(NOTCH, "NewName");
             throw new ForumException(ForumException.Kind.UNREACHABLE, "down");
         };
-        Assertions.assertThrows(ForumException.class, this.reporter::flush);
+        Assertions.assertThrows(ForumException.class, () -> this.reporter.flush(KEEP_GOING));
 
         this.forum.groupReply = () -> { };
-        this.reporter.flush();
+        this.reporter.flush(KEEP_GOING);
 
         Assertions.assertEquals(NOTCH + " NewName [vip] [donor]", this.forum.reports.getLast());
     }
@@ -115,9 +136,9 @@ class GroupReporterTest {
         this.reporter.mark(NOTCH, "Notch");
         this.reporter.mark(JEB, null);
 
-        this.reporter.flush();
+        this.reporter.flush(KEEP_GOING);
         this.forum.groupReply = () -> { };
-        this.reporter.flush();
+        this.reporter.flush(KEEP_GOING);
 
         Assertions.assertEquals(2, this.forum.reports.size());
         Assertions.assertEquals(2, this.log.count(Level.WARNING));
@@ -128,8 +149,8 @@ class GroupReporterTest {
         GroupReporter failingSource = reporterWhoseSourceThrows(new IllegalStateException("bad player data"));
         failingSource.mark(NOTCH, "Notch");
 
-        failingSource.flush();
-        failingSource.flush();
+        failingSource.flush(KEEP_GOING);
+        failingSource.flush(KEEP_GOING);
 
         Assertions.assertTrue(this.forum.reports.isEmpty());
         Assertions.assertEquals(1, this.log.count(Level.WARNING));
@@ -143,7 +164,7 @@ class GroupReporterTest {
     }
 
     @Test
-    void anUnavailableSourceStopsTheFlushAndKeepsEveryoneMarked() {
+    void anUnavailableSourceIsThrownAndKeepsEveryoneMarked() {
         boolean[] down = {true};
         GroupReporter reporter = new GroupReporter(this.forum, player -> {
             if (down[0]) {
@@ -154,12 +175,13 @@ class GroupReporterTest {
         reporter.mark(NOTCH, "Notch");
         reporter.mark(JEB, null);
 
-        reporter.flush();
+        // Thrown, so the poller logs the outage once and starts no more jobs.
+        Assertions.assertThrows(GroupSource.Unavailable.class, () -> reporter.flush(KEEP_GOING));
         Assertions.assertTrue(this.forum.reports.isEmpty());
-        Assertions.assertEquals(1, this.log.count(Level.WARNING), "one warning, not one per player");
+        Assertions.assertEquals(0, this.log.count(Level.WARNING), "the poller logs it, not each flush");
 
         down[0] = false;
-        reporter.flush();
+        reporter.flush(KEEP_GOING);
         Assertions.assertEquals(2, this.forum.reports.size(), "nobody's mark was lost");
     }
 

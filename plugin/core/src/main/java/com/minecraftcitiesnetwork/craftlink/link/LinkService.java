@@ -19,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Asks the forum for a link code when a player types /link. The request runs on its own executor,
  * not the CraftLink thread, so a player never waits behind a sync cycle. A player has at most one request
- * in flight: typing /link again while one is waiting shares its result, so nobody can fill the queue.
+ * in flight: typing /link again while one is waiting shares its result, so nobody can pile them up.
  */
 public final class LinkService {
 

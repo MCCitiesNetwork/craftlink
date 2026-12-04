@@ -89,7 +89,8 @@ public final class LinkedJobHandler implements JobHandler {
     private void step(@NotNull String what, @NotNull Job job, @NotNull Runnable work) {
         try {
             work.run();
-        } catch (RuntimeException | LinkageError ex) {
+        } catch (Throwable ex) {
+            // Even an error, such as a stack overflow in another plugin's command: the job must not run again.
             this.logger.log(Level.WARNING, "Linking " + job.playerName() + ": " + what + " failed. "
                     + "The rest of the link still ran, and the job isn't retried.", ex);
         }

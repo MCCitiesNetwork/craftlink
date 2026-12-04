@@ -3,7 +3,9 @@ package com.minecraftcitiesnetwork.craftlink.job;
 import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.FakeForumApi;
 import com.minecraftcitiesnetwork.craftlink.Stopping;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
+import com.minecraftcitiesnetwork.craftlink.groups.GroupSource;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -72,6 +74,46 @@ class JobDispatcherTest {
 
         Assertions.assertTrue(this.forum.completed.isEmpty());
         Assertions.assertTrue(this.forum.failed.isEmpty());
+    }
+
+    @Test
+    void aConnectionFailureInAHandlerIsThrownAndUsesNoAttempt() {
+        for (ForumException.Kind kind : List.of(ForumException.Kind.UNREACHABLE, ForumException.Kind.SERVER_ERROR,
+                ForumException.Kind.KEY_REJECTED)) {
+            JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
+                throw new ForumException(kind, kind.name());
+            }));
+
+            ForumException thrown = Assertions.assertThrows(ForumException.class,
+                    () -> dispatcher.dispatch(job(12, "resync"), DEADLINE));
+
+            Assertions.assertEquals(kind, thrown.kind());
+        }
+        Assertions.assertTrue(this.forum.failed.isEmpty(), "an outage is not the job's fault");
+        Assertions.assertTrue(this.forum.completed.isEmpty());
+    }
+
+    @Test
+    void aBadResponseInAHandlerFailsTheJob() {
+        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
+            throw new ForumException(ForumException.Kind.BAD_RESPONSE, "not linked");
+        }));
+
+        dispatcher.dispatch(job(12, "resync"), DEADLINE);
+
+        Assertions.assertEquals(Map.of(12L, "not linked"), this.forum.failed);
+    }
+
+    @Test
+    void aPermissionPluginOutageInAHandlerIsThrownAndUsesNoAttempt() {
+        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
+            throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
+        }));
+
+        Assertions.assertThrows(GroupSource.Unavailable.class, () -> dispatcher.dispatch(job(12, "resync"), DEADLINE));
+
+        Assertions.assertTrue(this.forum.failed.isEmpty());
+        Assertions.assertTrue(this.forum.completed.isEmpty());
     }
 
     @Test

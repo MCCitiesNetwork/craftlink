@@ -102,7 +102,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 "unlinked", new UnlinkedJobHandler(events, toMainThread),
                 "resync", (job, deadline) -> groups.resync(job.player())));
         StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock), clock);
-        Poller poller = new Poller(forum, dispatcher, List.of(groups::flush, status::report),
+        Poller poller = new Poller(forum, dispatcher, List.of(groups::flush, stopping -> status.report()),
                 new Backoff(() -> this.settings.get().pollIntervalSeconds()), clock, getLogger());
         this.poller = poller;
 
@@ -179,8 +179,9 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
     /**
      * The threads and connections CraftLink runs on: the CraftLink thread for cycles and the settings half
-     * of reloads; a small pool for /link requests, so players never wait behind a cycle; a thread for
-     * reload's file reads, so a reload never waits behind either; and the HTTP client.
+     * of reloads; a virtual thread per /link request, so players never wait behind a cycle or behind
+     * each other when the forum hangs; a thread for reload's file reads, which keeps reloads in order;
+     * and the HTTP client.
      */
     private record Background(@NotNull ScheduledExecutorService craftLink, @NotNull ExecutorService requests,
                               @NotNull ExecutorService reloads, @NotNull HttpClient http) {
@@ -193,15 +194,18 @@ public final class CraftLinkPlugin extends JavaPlugin {
         private static final long GRACE_SECONDS = ForumApi.REQUEST_TIMEOUT.toSeconds();
 
         static @NotNull Background start(@NotNull ClassLoader pluginClassLoader) {
-            ScheduledThreadPoolExecutor craftLink = new ScheduledThreadPoolExecutor(1, threads("CraftLink", pluginClassLoader));
+            ScheduledThreadPoolExecutor craftLink = new ScheduledThreadPoolExecutor(1,
+                    threads(Thread.ofPlatform().name("CraftLink").daemon(true), pluginClassLoader));
             // A stop drops a cycle that is still waiting for its time, rather than running it.
             craftLink.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
             return new Background(
                     craftLink,
-                    Executors.newFixedThreadPool(2, threads("CraftLink /link", pluginClassLoader)),
-                    // Its own thread, in order: a reload never waits behind /link requests to an
-                    // unreachable forum, which is when it is needed most.
-                    Executors.newSingleThreadExecutor(threads("CraftLink reload", pluginClassLoader)),
+                    // Requests to a hanging forum wait side by side, not in a queue. LinkService allows
+                    // each player one request at a time, which bounds how many there can be.
+                    Executors.newThreadPerTaskExecutor(threads(Thread.ofVirtual().name("CraftLink /link"), pluginClassLoader)),
+                    // One thread, so two reloads in a row apply in the order they were typed.
+                    Executors.newSingleThreadExecutor(
+                            threads(Thread.ofPlatform().name("CraftLink reload").daemon(true), pluginClassLoader)),
                     // The client's own default executor: the CraftLink thread waits on each reply, so it can't also
                     // process them. Requests are bounded as a whole in HttpForumApi.
                     HttpClient.newBuilder()
@@ -235,11 +239,11 @@ public final class CraftLinkPlugin extends JavaPlugin {
             }
         }
 
-        private static @NotNull ThreadFactory threads(@NotNull String name, @NotNull ClassLoader pluginClassLoader) {
+        private static @NotNull ThreadFactory threads(Thread.@NotNull Builder builder, @NotNull ClassLoader pluginClassLoader) {
+            ThreadFactory factory = builder.factory();
             return runnable -> {
-                Thread thread = new Thread(runnable, name);
+                Thread thread = factory.newThread(runnable);
                 thread.setContextClassLoader(pluginClassLoader);
-                thread.setDaemon(true);
                 return thread;
             };
         }
