@@ -12,14 +12,17 @@ public record CraftLinkSettings(
         @Setting("forum-url") @Required @NotNull String forumUrl,
         @Setting("api-key") @Required @NotNull String apiKey,
         @Setting("poll-interval-seconds") long pollIntervalSeconds,
-        @Setting("on-link") @Required @NotNull OnLinkSettings onLink) {
+        @Setting("on-link") @Required @NotNull OnLinkSettings onLink,
+        @Setting("link-request-limit") int linkRequestLimit) {
 
     private static final long DEFAULT_POLL_SECONDS = 10;
     private static final long MIN_POLL_SECONDS = 2;
+    private static final int DEFAULT_LINK_REQUEST_LIMIT = 8;
 
     public CraftLinkSettings {
         // An absent primitive key arrives as 0, so 0 means "use the default".
         pollIntervalSeconds = pollIntervalSeconds <= 0 ? DEFAULT_POLL_SECONDS : Math.max(MIN_POLL_SECONDS, pollIntervalSeconds);
+        linkRequestLimit = linkRequestLimit <= 0 ? DEFAULT_LINK_REQUEST_LIMIT : linkRequestLimit;
         while (forumUrl.endsWith("/")) {
             forumUrl = forumUrl.substring(0, forumUrl.length() - 1);
         }

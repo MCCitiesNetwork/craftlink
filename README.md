@@ -57,6 +57,7 @@ Only groups that apply on every server count. Groups given only on one server or
 | `forum-url` | `https://forum.example.com` | The forum's address |
 | `api-key` | empty | This server's API key |
 | `poll-interval-seconds` | `10` | How often the server asks the forum for work. Minimum 2. |
+| `link-request-limit` | `8` | How many `/link` requests may wait on the forum at once. Others wait their turn, up to 10 seconds. |
 | `on-link.commands` | none | Console commands run on this server when a player links here. Placeholders: `<player>`, `<uuid>`, `<forum_user>`. |
 
 Player messages are in `plugins/CraftLink/messages.yml`. After an upgrade, `plugins/CraftLink/defaults/` holds the shipped files, so you can compare them with yours.

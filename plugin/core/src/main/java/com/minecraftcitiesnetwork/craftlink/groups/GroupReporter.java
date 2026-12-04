@@ -17,7 +17,9 @@ import org.jetbrains.annotations.Nullable;
  * the next flush, so a burst of changes to one player sends one report. A flush stops at the first
  * outage, of the forum or the permission plugin, and leaves the rest marked, so an outage costs one
  * request, not one per player. A failure that concerns only one player (the forum turns the report
- * down) is logged and that player dropped, so it can't hold up everyone else.
+ * down, or answers with a server error) is logged and that player dropped, so it can't hold up
+ * everyone else. A server error also ends the flush: if it is the whole forum failing, one mark is
+ * lost, not fifty, and the next request to the forum backs the poll off.
  *
  * <p>A flush reports at most {@link #FLUSH_LIMIT} players, so a backlog built up during an outage is
  * worked off over several cycles instead of holding up one cycle's jobs.
@@ -51,16 +53,16 @@ public final class GroupReporter {
     /**
      * Reports up to {@link #FLUSH_LIMIT} marked players, one at a time, on the CraftLink thread. Throws
      * an outage, a {@link ForumException} about the connection or {@link GroupSource.Unavailable},
-     * leaving the rest marked. Stops early, also leaving the rest marked, when CraftLink is stopping.
+     * leaving the rest marked. Stops early, also leaving the rest marked, when CraftLink is stopping
+     * or after a server error, which drops that one player.
      *
      * @param stopping whether CraftLink is stopping, checked before each player
      */
     public void flush(@NotNull BooleanSupplier stopping) {
         for (UUID player : this.marked.keySet().stream().limit(FLUSH_LIMIT).toList()) {
-            if (stopping.getAsBoolean()) {
+            if (stopping.getAsBoolean() || !flushOne(player)) {
                 return;
             }
-            flushOne(player);
         }
     }
 
@@ -69,11 +71,12 @@ public final class GroupReporter {
         report(player, null);
     }
 
-    private void flushOne(@NotNull UUID player) {
+    /** Returns false when the flush should end here. */
+    private boolean flushOne(@NotNull UUID player) {
         // Unmarked first, so a change arriving while this report is in flight marks the player again.
         Optional<String> name = this.marked.remove(player);
         if (name == null) {
-            return;
+            return true;
         }
         try {
             report(player, name.orElse(null));
@@ -86,7 +89,9 @@ public final class GroupReporter {
             }
             // Something about this one player.
             dropped(player, failure);
+            return !(failure instanceof ForumException forum && forum.kind() == ForumException.Kind.SERVER_ERROR);
         }
+        return true;
     }
 
     /** A mark made while the report was in flight is newer, so it wins. */

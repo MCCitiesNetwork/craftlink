@@ -8,11 +8,14 @@ public final class ForumException extends RuntimeException {
 
     /** What went wrong, which decides how the plugin reacts. */
     public enum Kind {
-        /** The forum could not be reached at all. */
+        /** The forum could not be reached at all, or a proxy in front of it answered 502, 503 or 504. */
         UNREACHABLE,
         /** The forum refused the API key, or the key lacks the craftlink:server scope. */
         KEY_REJECTED,
-        /** The forum answered with a server error. */
+        /**
+         * The forum answered with a server error. It may be about the whole forum or only the one
+         * record the request was about, so work about one job or player counts it against that item.
+         */
         SERVER_ERROR,
         /**
          * The forum's reply isn't one this plugin can use: malformed, or an error it has no handling
@@ -38,12 +41,13 @@ public final class ForumException extends RuntimeException {
     }
 
     /**
-     * Whether a failure is an outage, nobody's fault in particular and worth retrying for everyone: a
-     * forum failure about the connection rather than one request, or any other {@link Outage}. Both
-     * are runtime exceptions.
+     * Whether a failure met while working on one job or player is an outage, nobody's fault in
+     * particular and worth retrying for everyone: the forum can't be reached or refuses the key, or
+     * any other {@link Outage}. A server error is not one, since it may come from that one record.
+     * Both kinds are runtime exceptions.
      */
     public static boolean isOutage(@NotNull Throwable failure) {
-        return failure instanceof Outage
-                || failure instanceof ForumException forum && forum.kind() != Kind.BAD_RESPONSE;
+        return failure instanceof Outage || failure instanceof ForumException forum
+                && (forum.kind() == Kind.UNREACHABLE || forum.kind() == Kind.KEY_REJECTED);
     }
 }

@@ -41,6 +41,9 @@ public final class StatusReplies {
             lines.add(this.messages.messageFor(MessageKeys.STATUS_BACKING_OFF,
                     MessageContainer.value("seconds", String.valueOf(status.nextDelaySeconds()))));
         }
+        if (status.heldUpBy() != null) {
+            lines.add(this.messages.messageFor(MessageKeys.STATUS_HELD_UP, MessageContainer.value("reason", status.heldUpBy())));
+        }
         return lines;
     }
 }

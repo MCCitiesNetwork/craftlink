@@ -115,6 +115,24 @@ class GroupReporterTest {
     }
 
     @Test
+    void aServerErrorDropsThatPlayerAndEndsTheFlushWithoutThrowing() {
+        this.forum.groupReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+        this.reporter.mark(NOTCH, "Notch");
+        this.reporter.mark(JEB, null);
+
+        // One bad player can't hold up sync; if the whole forum is failing, only one mark is lost.
+        this.reporter.flush(KEEP_GOING);
+        Assertions.assertEquals(1, this.forum.reports.size(), "the flush ends after the error");
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+
+        this.forum.groupReply = () -> { };
+        this.reporter.flush(KEEP_GOING);
+        this.reporter.flush(KEEP_GOING);
+
+        Assertions.assertEquals(2, this.forum.reports.size(), "the other player is reported, the dropped one isn't");
+    }
+
+    @Test
     void aNameMarkedWhileAFailedReportWasInFlightIsKept() {
         this.reporter.mark(NOTCH, "OldName");
         this.forum.groupReply = () -> {

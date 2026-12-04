@@ -26,6 +26,8 @@ status:
   never-polled: '<gray>No successful poll yet.'
   # <seconds>
   backing-off: '<gray>The last sync with the forum failed. Next try in <white><seconds></white> seconds.'
+  # <reason>
+  held-up: '<yellow>Sync is held up: <white><reason></white>. Jobs and group reports wait until it clears.'
 
 reload:
   success: '<prefix> <green>CraftLink reloaded.'

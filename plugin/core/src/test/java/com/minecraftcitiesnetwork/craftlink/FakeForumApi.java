@@ -29,6 +29,7 @@ public final class FakeForumApi implements ForumApi {
     public Supplier<LinkCodeOutcome> linkCode = failing(ForumException.Kind.SERVER_ERROR);
     public Runnable groupReply = () -> { };
     public Runnable statusReply = () -> { };
+    public Runnable failReply = () -> { };
     /** One entry per report: the player, name, sorted groups and sorted tracks. */
     public final List<String> reports = new ArrayList<>();
     public final List<ServerStatus> statuses = new ArrayList<>();
@@ -92,6 +93,7 @@ public final class FakeForumApi implements ForumApi {
 
     @Override
     public void fail(long jobId, @NotNull String reason) {
+        this.failReply.run();
         this.failed.put(jobId, reason);
     }
 }

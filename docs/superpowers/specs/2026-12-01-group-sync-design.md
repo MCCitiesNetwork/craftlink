@@ -94,7 +94,8 @@ Join, change and post-link reports are batched. The plugin collects changed play
 |---|---|
 | LuckPerms can't load players (slow or unreachable storage) | One WARNING when it starts and one INFO line when it ends. The flush stops and everyone not yet reported stays marked. The cycle starts no more jobs, but the status report still goes out and the poll doesn't back off. A `resync` job is left unreported and comes back when its lease runs out, without using an attempt. |
 | Something about one player fails, or the forum turns one report down (400) | Logged at WARNING, and the player is unmarked so the rest still report. |
-| The forum is unreachable, erroring or refusing the key during a flush | The flush stops; changed players stay marked and are retried on the next flush. The poller's backoff already covers the outage. |
+| The forum is unreachable or refusing the key during a flush | The flush stops; changed players stay marked and are retried on the next flush. The poller's backoff already covers the outage. |
+| The forum answers one report with a server error (5xx other than 502/503/504) | It may be about that one player, so they are dropped with a WARNING and reported again on their next change or join. The flush ends there, so a forum-wide error loses only one mark, and the next request to the forum backs the poll off. |
 | `craftlink_not_linked` | Done. The player is unmarked. |
 | A mapping names a deleted forum group | Ignored when applying. The ACP list shows it as missing. |
 | A mapping is deleted or loses a forum group | The background job re-applies every linked member's stored report. Sync still owns the groups it applied earlier, so those are removed. |

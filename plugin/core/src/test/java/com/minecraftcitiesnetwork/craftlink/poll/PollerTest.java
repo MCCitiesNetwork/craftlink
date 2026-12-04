@@ -252,6 +252,45 @@ class PollerTest {
     }
 
     @Test
+    void aFullBatchStoppedByAnOutageWaitsTheNormalInterval() {
+        Poller outage = poller((job, deadline) -> {
+            throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
+        }, Clock.fixed(NOW, ZoneOffset.UTC));
+        this.forum.claim = () -> FakeForumApi.claimed(
+                IntStream.range(0, Poller.CLAIM_LIMIT).mapToObj(PollerTest::job).toList());
+
+        Assertions.assertEquals(10, outage.pollOnce(), "the rest of the batch is still held; claiming more would loop");
+    }
+
+    @Test
+    void aFullBatchThatRanStillPollsAgainAtOnceWhenOnlyAFollowUpMetAnOutage() {
+        this.followUp = stopping -> {
+            throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
+        };
+        this.forum.claim = () -> FakeForumApi.claimed(
+                IntStream.range(0, Poller.CLAIM_LIMIT).mapToObj(PollerTest::job).toList());
+
+        Assertions.assertEquals(0, this.poller.pollOnce());
+    }
+
+    @Test
+    void theStatusNamesWhatHoldsSyncUpUntilItClears() {
+        boolean[] down = {true};
+        this.followUp = stopping -> {
+            if (down[0]) {
+                throw new GroupSource.Unavailable("LuckPerms took over 10 seconds", new IllegalStateException());
+            }
+        };
+
+        this.poller.pollOnce();
+        Assertions.assertEquals("LuckPerms took over 10 seconds", this.poller.status().heldUpBy());
+
+        down[0] = false;
+        this.poller.pollOnce();
+        Assertions.assertNull(this.poller.status().heldUpBy());
+    }
+
+    @Test
     void aFullBatchOfJobsPollsAgainAtOnce() {
         this.forum.claim = () -> FakeForumApi.claimed(
                 IntStream.range(0, Poller.CLAIM_LIMIT).mapToObj(PollerTest::job).toList());

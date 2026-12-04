@@ -17,6 +17,7 @@ public final class MessageKeys {
     public static final String STATUS_LAST_POLL = "status.last-poll";
     public static final String STATUS_NEVER_POLLED = "status.never-polled";
     public static final String STATUS_BACKING_OFF = "status.backing-off";
+    public static final String STATUS_HELD_UP = "status.held-up";
 
     public static final String RELOAD_SUCCESS = "reload.success";
     public static final String RELOAD_FAILED = "reload.failed";

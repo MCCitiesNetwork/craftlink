@@ -8,6 +8,10 @@ api-key: ''
 # How often this server asks the forum for new work, in seconds. Minimum 2.
 poll-interval-seconds: 10
 
+# How many /link requests may wait on the forum at once. Others wait their turn, and a player who
+# waits longer than 10 seconds is told the forum can't be reached. 0 uses the default, 8.
+link-request-limit: 8
+
 on-link:
   # Console commands run on this server when a player links their account here.
   # Placeholders: <player> (Minecraft name), <uuid>, <forum_user> (forum username).

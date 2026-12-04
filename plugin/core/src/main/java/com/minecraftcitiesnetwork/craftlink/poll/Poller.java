@@ -49,8 +49,8 @@ public final class Poller {
     private volatile @Nullable String serverName;
     private volatile @Nullable Instant lastSuccess;
     private volatile boolean stopping;
-    // Whether the outage in progress was logged. Only used on the CraftLink thread.
-    private boolean outageLogged;
+    // What holds sync up right now, or null. Written on the CraftLink thread, read by /craftlink status.
+    private volatile @Nullable String heldUpBy;
 
     /** @param followUps work run in order after the jobs of each connected cycle; a failure to reach the forum throws */
     public Poller(@NotNull ForumApi forum, @NotNull JobDispatcher dispatcher, @NotNull List<FollowUp> followUps,
@@ -93,10 +93,9 @@ public final class Poller {
             if (this.state == ConnectionStatus.State.NOT_CONNECTED && !connect()) {
                 return this.backoff.delaySeconds();
             }
-            int jobCount = cycle();
+            boolean moreWaiting = cycle();
             recordSuccess();
-            // A full batch means more work is likely waiting: poll again at once.
-            return jobCount >= CLAIM_LIMIT ? 0 : this.backoff.delaySeconds();
+            return moreWaiting ? 0 : this.backoff.delaySeconds();
         } catch (ForumException failure) {
             recordFailure(failure);
             return this.backoff.delaySeconds();
@@ -141,17 +140,21 @@ public final class Poller {
 
     public @NotNull ConnectionStatus status() {
         return new ConnectionStatus(this.state, this.serverName, this.lastSuccess, this.backoff.delaySeconds(),
-                this.backoff.backingOff());
+                this.backoff.backingOff(), this.heldUpBy);
     }
 
     /**
-     * Claims and runs jobs one at a time, then runs the follow-ups. Returns the number of jobs. Jobs
-     * left when the deadline passes are not started: the forum hands them out again when the lease
-     * ends, without a request and without counting a failed attempt. So are the jobs left after one
-     * meets an {@link Outage}, since they would likely meet it too. A lease too short to leave any time
-     * for work is a bad response, so it is logged rather than skipping every job in silence.
+     * Claims and runs jobs one at a time, then runs the follow-ups. Jobs left when the deadline passes
+     * are not started: the forum hands them out again when the lease ends, without a request and
+     * without counting a failed attempt. So are the jobs left after one meets an {@link Outage}, since
+     * they would likely meet it too. A lease too short to leave any time for work is a bad response,
+     * so it is logged rather than skipping every job in silence.
+     *
+     * @return whether more jobs are likely waiting, so the next cycle can start at once: the batch was
+     *         full and none met an outage (a batch an outage stopped is still held, so claiming again
+     *         at once would only loop)
      */
-    private int cycle() {
+    private boolean cycle() {
         // Read before the claim is sent, so the deadline errs early, never late.
         Instant claimedAt = this.clock.instant();
         ClaimedJobs claimed = this.forum.claimJobs(CLAIM_LIMIT);
@@ -177,6 +180,7 @@ public final class Poller {
                 break;
             }
         }
+        boolean moreWaiting = outage == null && claimed.jobs().size() >= CLAIM_LIMIT;
         for (FollowUp followUp : this.followUps) {
             if (this.stopping) {
                 break;
@@ -188,19 +192,19 @@ public final class Poller {
             }
         }
         recordOutage(outage);
-        return claimed.jobs().size();
+        return moreWaiting;
     }
 
-    /** Logs the start of an outage once, and its end once. */
+    /** Keeps what holds sync up for the status, and logs the start of an outage once and its end once. */
     private void recordOutage(@Nullable Outage outage) {
-        if (outage != null && !this.outageLogged) {
-            this.outageLogged = true;
-            this.logger.warning("Sync is held up: " + outage.getMessage() + ". Jobs and group reports wait, and are "
-                    + "tried again each sync.");
-        } else if (outage == null && this.outageLogged) {
-            this.outageLogged = false;
+        String reason = outage == null ? null : outage.getMessage();
+        if (reason != null && this.heldUpBy == null) {
+            this.logger.warning("Sync is held up: " + reason + ". Jobs and group reports wait, and are tried again "
+                    + "each sync.");
+        } else if (reason == null && this.heldUpBy != null) {
             this.logger.info("Sync is no longer held up.");
         }
+        this.heldUpBy = reason;
     }
 
     /** Work run after the jobs of a connected cycle. */

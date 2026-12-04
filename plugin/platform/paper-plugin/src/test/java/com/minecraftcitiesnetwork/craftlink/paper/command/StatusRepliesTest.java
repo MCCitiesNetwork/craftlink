@@ -18,7 +18,7 @@ class StatusRepliesTest {
     @Test
     void aConnectedServerShowsItsNameAndLastPoll() {
         ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival",
-                Instant.parse("2026-12-01T12:00:00Z"), 10, false);
+                Instant.parse("2026-12-01T12:00:00Z"), 10, false, null);
 
         Assertions.assertEquals(List.of(
                 this.messages.messageFor(MessageKeys.STATUS_CONNECTED, MessageContainer.value("url", "https://f"),
@@ -30,7 +30,7 @@ class StatusRepliesTest {
 
     @Test
     void aServerThatNeverPolledSaysSo() {
-        ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.NOT_CONNECTED, null, null, 10, false);
+        ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.NOT_CONNECTED, null, null, 10, false, null);
 
         Assertions.assertEquals(List.of(
                 this.messages.messageFor(MessageKeys.STATUS_NOT_CONNECTED, MessageContainer.value("url", "https://f")),
@@ -40,7 +40,7 @@ class StatusRepliesTest {
 
     @Test
     void backingOffAddsTheWaitTime() {
-        ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 40, true);
+        ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 40, true, null);
 
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_BACKING_OFF,
                         MessageContainer.value("seconds", "40")),
@@ -48,10 +48,20 @@ class StatusRepliesTest {
     }
 
     @Test
+    void anOutageHoldingSyncUpAddsWhatItIs() {
+        ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 10, false,
+                "LuckPerms took over 10 seconds to load <red>x");
+
+        Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_HELD_UP,
+                        MessageContainer.value("reason", "LuckPerms took over 10 seconds to load <red>x")),
+                this.replies.lines(status, "https://f").get(2));
+    }
+
+    @Test
     void aRejectedKeyAndAVersionMismatchHaveTheirOwnFirstLine() {
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_KEY_REJECTED), this.replies.lines(
-                new ConnectionStatus(ConnectionStatus.State.KEY_REJECTED, null, null, 10, false), "https://f").get(0));
+                new ConnectionStatus(ConnectionStatus.State.KEY_REJECTED, null, null, 10, false, null), "https://f").get(0));
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_VERSION_MISMATCH), this.replies.lines(
-                new ConnectionStatus(ConnectionStatus.State.VERSION_MISMATCH, null, null, 10, false), "https://f").get(0));
+                new ConnectionStatus(ConnectionStatus.State.VERSION_MISMATCH, null, null, 10, false, null), "https://f").get(0));
     }
 }

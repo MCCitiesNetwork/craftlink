@@ -111,7 +111,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
         groupChanges.subscribe(luckPerms, this);
 
         PollLoop loop = new PollLoop(background.craftLink(), poller, getLogger());
-        LinkService links = new LinkService(forum, poller::state, background.requests(), getLogger());
+        LinkService links = new LinkService(forum, poller::state, background.requests(),
+                () -> this.settings.get().linkRequestLimit(), ForumApi.REQUEST_TIMEOUT, getLogger());
         LinkReplies linkReplies = new LinkReplies(this.messages);
         StatusReplies statusReplies = new StatusReplies(this.messages, ZoneId.systemDefault());
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
@@ -179,9 +180,9 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
     /**
      * The threads and connections CraftLink runs on: the CraftLink thread for cycles and the settings half
-     * of reloads; a virtual thread per /link request, so players never wait behind a cycle or behind
-     * each other when the forum hangs; a thread for reload's file reads, which keeps reloads in order;
-     * and the HTTP client.
+     * of reloads; a virtual thread per /link request, so players never wait behind a cycle (LinkService
+     * caps how many reach the forum at once); a thread for reload's file reads, which keeps reloads in
+     * order; and the HTTP client.
      */
     private record Background(@NotNull ScheduledExecutorService craftLink, @NotNull ExecutorService requests,
                               @NotNull ExecutorService reloads, @NotNull HttpClient http) {
@@ -200,8 +201,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
             craftLink.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
             return new Background(
                     craftLink,
-                    // Requests to a hanging forum wait side by side, not in a queue. LinkService allows
-                    // each player one request at a time, which bounds how many there can be.
+                    // A thread each, which costs little while waiting: LinkService allows each player one request
+                    // and caps how many reach the forum at once, so the rest wait their turn here.
                     Executors.newThreadPerTaskExecutor(threads(Thread.ofVirtual().name("CraftLink /link"), pluginClassLoader)),
                     // One thread, so two reloads in a row apply in the order they were typed.
                     Executors.newSingleThreadExecutor(

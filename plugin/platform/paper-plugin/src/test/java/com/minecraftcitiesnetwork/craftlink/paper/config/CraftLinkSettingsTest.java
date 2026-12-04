@@ -18,6 +18,7 @@ class CraftLinkSettingsTest {
         Assertions.assertEquals("https://forum.example.com", settings.forumUrl());
         Assertions.assertEquals("", settings.apiKey());
         Assertions.assertEquals(10, settings.pollIntervalSeconds());
+        Assertions.assertEquals(8, settings.linkRequestLimit());
         Assertions.assertTrue(settings.onLink().commands().isEmpty());
     }
 
@@ -35,6 +36,22 @@ class CraftLinkSettingsTest {
     void aMissingPollIntervalUsesTenSeconds() throws IOException {
         Assertions.assertEquals(10, parse("forum-url: https://f\napi-key: k\non-link:\n  commands: []\n")
                 .pollIntervalSeconds());
+    }
+
+    @Test
+    void aMissingLinkRequestLimitUsesEight() throws IOException {
+        Assertions.assertEquals(8, parse(yaml("10")).linkRequestLimit());
+    }
+
+    @Test
+    void aLinkRequestLimitOfZeroOrLessUsesEight() throws IOException {
+        Assertions.assertEquals(8, parse(yaml("10") + "link-request-limit: 0\n").linkRequestLimit());
+        Assertions.assertEquals(8, parse(yaml("10") + "link-request-limit: -3\n").linkRequestLimit());
+    }
+
+    @Test
+    void aLinkRequestLimitOfOneIsKept() throws IOException {
+        Assertions.assertEquals(1, parse(yaml("10") + "link-request-limit: 1\n").linkRequestLimit());
     }
 
     @Test

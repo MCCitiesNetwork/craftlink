@@ -178,6 +178,10 @@ public final class HttpForumApi implements ForumApi {
             if (this.status == 401 || this.status == 403 || error.map(e -> KEY_ERRORS.contains(e.code())).orElse(false)) {
                 throw new ForumException(ForumException.Kind.KEY_REJECTED, detail);
             }
+            if (this.status == 502 || this.status == 503 || this.status == 504) {
+                // A proxy in front of the forum answered: the forum itself wasn't reached.
+                throw new ForumException(ForumException.Kind.UNREACHABLE, "The forum can't be reached: " + detail);
+            }
             if (this.status >= 500) {
                 throw new ForumException(ForumException.Kind.SERVER_ERROR, "The forum had an error: " + detail);
             }

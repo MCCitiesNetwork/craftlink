@@ -4,9 +4,13 @@ import java.time.Instant;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** A snapshot of this server's connection to the forum, for /craftlink status. */
+/**
+ * A snapshot of this server's connection to the forum, for /craftlink status.
+ *
+ * @param heldUpBy what holds sync up in the last cycle, such as the permission plugin's storage, or null
+ */
 public record ConnectionStatus(@NotNull State state, @Nullable String serverName, @Nullable Instant lastSuccess,
-                               long nextDelaySeconds, boolean backingOff) {
+                               long nextDelaySeconds, boolean backingOff, @Nullable String heldUpBy) {
 
     /** Where the connection stands. */
     public enum State {

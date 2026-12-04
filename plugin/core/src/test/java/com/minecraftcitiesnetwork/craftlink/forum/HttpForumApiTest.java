@@ -123,6 +123,15 @@ class HttpForumApiTest {
     }
 
     @Test
+    void aGatewayErrorMeansTheForumCantBeReached() {
+        for (int status : new int[] {502, 503, 504}) {
+            this.server.respond(status, "bad gateway");
+
+            Assertions.assertEquals(ForumException.Kind.UNREACHABLE, failureKind(() -> this.api.handshake()), "HTTP " + status);
+        }
+    }
+
+    @Test
     void anUnexpectedClientErrorIsABadResponse() {
         this.server.respond(400, errorBody("craftlink_invalid_uuid"));
 

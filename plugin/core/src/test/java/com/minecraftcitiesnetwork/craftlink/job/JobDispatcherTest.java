@@ -78,8 +78,7 @@ class JobDispatcherTest {
 
     @Test
     void aConnectionFailureInAHandlerIsThrownAndUsesNoAttempt() {
-        for (ForumException.Kind kind : List.of(ForumException.Kind.UNREACHABLE, ForumException.Kind.SERVER_ERROR,
-                ForumException.Kind.KEY_REJECTED)) {
+        for (ForumException.Kind kind : List.of(ForumException.Kind.UNREACHABLE, ForumException.Kind.KEY_REJECTED)) {
             JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
                 throw new ForumException(kind, kind.name());
             }));
@@ -91,6 +90,32 @@ class JobDispatcherTest {
         }
         Assertions.assertTrue(this.forum.failed.isEmpty(), "an outage is not the job's fault");
         Assertions.assertTrue(this.forum.completed.isEmpty());
+    }
+
+    @Test
+    void aServerErrorInAHandlerFailsThatJob() {
+        // It may come from this one record, so it counts against the job, which is set aside after 10 attempts.
+        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
+            throw new ForumException(ForumException.Kind.SERVER_ERROR, "The forum had an error: HTTP 500");
+        }));
+
+        dispatcher.dispatch(job(12, "resync"), DEADLINE);
+
+        Assertions.assertEquals(Map.of(12L, "The forum had an error: HTTP 500"), this.forum.failed);
+    }
+
+    @Test
+    void aServerErrorAcrossTheForumIsThrownWhenFailingTheJobSoNoAttemptIsUsed() {
+        this.forum.failReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+        JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("resync", (job, deadline) -> {
+            throw new ForumException(ForumException.Kind.SERVER_ERROR, "HTTP 500");
+        }));
+
+        ForumException thrown = Assertions.assertThrows(ForumException.class,
+                () -> dispatcher.dispatch(job(12, "resync"), DEADLINE));
+
+        Assertions.assertEquals(ForumException.Kind.SERVER_ERROR, thrown.kind());
+        Assertions.assertTrue(this.forum.failed.isEmpty());
     }
 
     @Test
