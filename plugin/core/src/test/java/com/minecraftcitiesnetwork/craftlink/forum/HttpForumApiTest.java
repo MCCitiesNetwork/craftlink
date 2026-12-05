@@ -19,6 +19,7 @@ import org.junit.jupiter.api.function.Executable;
 class HttpForumApiTest {
 
     private static final UUID NOTCH = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
+    private static final UUID INSTANCE = UUID.fromString("5b4c7f0e-2d2a-4f8e-9a51-3c1e7b2f6d90");
 
     private FakeForumServer server;
     private HttpForumApi api;
@@ -132,6 +133,33 @@ class HttpForumApiTest {
     }
 
     @Test
+    void cloudflareErrorsMeanTheForumCantBeReached() {
+        for (int status : new int[] {520, 521, 522, 523, 524, 525, 526, 530}) {
+            this.server.respond(status, "origin down");
+
+            Assertions.assertEquals(ForumException.Kind.UNREACHABLE, failureKind(() -> this.api.handshake()), "HTTP " + status);
+        }
+    }
+
+    @Test
+    void rateLimitingHoldsSyncUpLikeAnOutageAndSaysSo() {
+        this.server.respond(429, "slow down");
+
+        ForumException failure = Assertions.assertThrows(ForumException.class, () -> this.api.handshake());
+        Assertions.assertEquals(ForumException.Kind.UNREACHABLE, failure.kind());
+        Assertions.assertTrue(failure.getMessage().contains("too many requests"), failure.getMessage());
+    }
+
+    @Test
+    void aServerErrorNextToTheProxyCodesIsStillAServerError() {
+        for (int status : new int[] {501, 505, 519, 527, 529}) {
+            this.server.respond(status, "oops");
+
+            Assertions.assertEquals(ForumException.Kind.SERVER_ERROR, failureKind(() -> this.api.handshake()), "HTTP " + status);
+        }
+    }
+
+    @Test
     void anUnexpectedClientErrorIsABadResponse() {
         this.server.respond(400, errorBody("craftlink_invalid_uuid"));
 
@@ -230,16 +258,38 @@ class HttpForumApiTest {
     }
 
     @Test
-    void aStatusReportSendsTheContractBody() {
+    void aStatusReportSendsTheContractBodyAndReadsTheReply() {
         this.server.respond(200, ContractSamples.read("servers-status.response.json"));
 
-        this.api.reportStatus(new ServerStatus(12, 100));
+        Assertions.assertFalse(this.api.reportStatus(new ServerStatus(12, 100), INSTANCE));
 
         FakeForumServer.Request request = this.server.onlyRequest();
         Assertions.assertEquals("api/craftlink/servers/status", request.route());
         Assertions.assertEquals("application/json", request.contentType());
         Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("servers-status.request.json")),
                 JsonParser.parseString(request.body()));
+    }
+
+    @Test
+    void aStatusReplyCanSayTheKeyIsShared() {
+        this.server.respond(200, ContractSamples.read("servers-status.shared-key.response.json"));
+
+        Assertions.assertTrue(this.api.reportStatus(new ServerStatus(12, 100), INSTANCE));
+    }
+
+    @Test
+    void aStatusReplyWithoutTheSharedKeyFieldMeansItIsNotShared() {
+        this.server.respond(200, "{\"success\": true}");
+
+        Assertions.assertFalse(this.api.reportStatus(new ServerStatus(12, 100), INSTANCE));
+    }
+
+    @Test
+    void aSharedKeyFieldThatIsNotTrueOrFalseIsABadResponse() {
+        this.server.respond(200, "{\"success\": true, \"shared_key\": \"yes\"}");
+
+        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE,
+                failureKind(() -> this.api.reportStatus(new ServerStatus(12, 100), INSTANCE)));
     }
 
     private static @NotNull HttpForumApi apiFor(@NotNull String baseUrl) {

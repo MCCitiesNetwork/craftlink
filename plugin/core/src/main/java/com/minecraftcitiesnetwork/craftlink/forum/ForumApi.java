@@ -31,8 +31,13 @@ public interface ForumApi {
     void reportGroups(@NotNull UUID player, @Nullable String name, @NotNull Set<String> groups,
                       @NotNull Set<String> tracks);
 
-    /** Reports this server's player counts for the forum's status widget. */
-    void reportStatus(@NotNull ServerStatus status);
+    /**
+     * Reports this server's player counts for the forum's status widget.
+     *
+     * @param instance this run of the plugin, made when it starts, so the forum can tell servers sharing a key apart
+     * @return whether another running server reports with this API key too
+     */
+    boolean reportStatus(@NotNull ServerStatus status, @NotNull UUID instance);
 
     /** Reports a job done. Succeeds too when another server now holds the job, since it will finish it. */
     void complete(long jobId);

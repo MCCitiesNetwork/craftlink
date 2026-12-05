@@ -22,7 +22,8 @@ public final class StatusReplies {
         this.timeFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(zone);
     }
 
-    public @NotNull List<Component> lines(@NotNull ConnectionStatus status, @NotNull String forumUrl) {
+    /** @param sharedKey whether the forum last said another server reports with this API key */
+    public @NotNull List<Component> lines(@NotNull ConnectionStatus status, boolean sharedKey, @NotNull String forumUrl) {
         List<Component> lines = new ArrayList<>();
         lines.add(switch (status.state()) {
             case CONNECTED -> this.messages.messageFor(MessageKeys.STATUS_CONNECTED,
@@ -41,8 +42,13 @@ public final class StatusReplies {
             lines.add(this.messages.messageFor(MessageKeys.STATUS_BACKING_OFF,
                     MessageContainer.value("seconds", String.valueOf(status.nextDelaySeconds()))));
         }
-        if (status.heldUpBy() != null) {
+        // Only while the forum answers: what a cycle found before an outage may no longer be so.
+        boolean answering = status.state() == ConnectionStatus.State.CONNECTED && !status.backingOff();
+        if (answering && status.heldUpBy() != null) {
             lines.add(this.messages.messageFor(MessageKeys.STATUS_HELD_UP, MessageContainer.value("reason", status.heldUpBy())));
+        }
+        if (answering && sharedKey) {
+            lines.add(this.messages.messageFor(MessageKeys.STATUS_SHARED_KEY));
         }
         return lines;
     }

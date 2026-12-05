@@ -24,7 +24,7 @@ Members need the **Can link a Minecraft account** permission, which registered m
 1. Put `craftlink-paper-<version>.jar` in the server's `plugins` folder and start the server once.
 2. In `plugins/CraftLink/config.yml`, set:
    - `forum-url`: the forum's address, without a trailing slash.
-   - `api-key`: that server's key.
+   - `api-key`: that server's key. Never copy one server's key to another: servers sharing a key get each other's jobs. If they do, the console, `/craftlink status` and the forum's error log say so.
 3. Run `/craftlink reload`, then `/craftlink status` to check the connection.
 
 ## Signing up from the game

@@ -16,8 +16,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.stream.IntStream;
@@ -318,6 +320,106 @@ class PollerTest {
         Assertions.assertEquals(List.of(10L, 10L), delays);
         Assertions.assertEquals(List.of("follow-up", "follow-up"), this.followUpsRun, "the status report still goes out");
         Assertions.assertEquals(List.of(1L), this.handled, "claimed again, but not run again");
+    }
+
+    @Test
+    void whileJobReportsKeepFailingFewReportsGoOutEachCycleAndNoMoreJobsAreClaimed() {
+        long[] nextId = {1};
+        this.forum.claim = () -> FakeForumApi.claimed(
+                IntStream.range(0, Poller.CLAIM_LIMIT).mapToObj(i -> job(nextId[0]++)).toList());
+        int[] reportsSent = {0};
+        boolean[] failing = {true};
+        this.forum.completeReply = () -> {
+            reportsSent[0]++;
+            if (failing[0]) {
+                throw new ForumException(ForumException.Kind.SERVER_ERROR, "500");
+            }
+        };
+
+        List<Integer> reportsPerCycle = new ArrayList<>();
+        List<Long> delays = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            reportsSent[0] = 0;
+            delays.add(this.poller.pollOnce());
+            reportsPerCycle.add(reportsSent[0]);
+        }
+
+        Assertions.assertTrue(reportsPerCycle.stream().allMatch(sent -> sent <= 2 * Poller.CLAIM_LIMIT), reportsPerCycle.toString());
+        Assertions.assertTrue(this.forum.claimCalls <= 2, "claiming pauses: " + this.forum.claimCalls);
+        Assertions.assertEquals(10L, delays.getLast(), "a paused cycle doesn't poll again at once");
+        Assertions.assertEquals(10, this.followUpsRun.size(), "the status report still goes out every cycle");
+        Assertions.assertEquals(Poller.REPORTS_NOT_LANDING, this.poller.status().heldUpBy());
+        long warnings = this.log.messages().stream().filter(line -> line.startsWith("Sync is held up")).count();
+        Assertions.assertEquals(1, warnings, this.log.messages().toString());
+
+        failing[0] = false;
+        for (int i = 0; i < 10; i++) {
+            this.poller.pollOnce();
+        }
+
+        Assertions.assertEquals(new TreeSet<>(this.handled), new TreeSet<>(this.forum.completed),
+                "every job that ran is reported in the end");
+        Assertions.assertEquals(this.handled.size(), new HashSet<>(this.handled).size(), "no job ran twice");
+        Assertions.assertTrue(this.forum.claimCalls > 2, "claiming starts again");
+        Assertions.assertNull(this.poller.status().heldUpBy());
+    }
+
+    @Test
+    void aForumFailureForgetsWhatHeldSyncUpWithoutLoggingThatItEnded() {
+        boolean[] down = {true};
+        this.followUp = stopping -> {
+            if (down[0]) {
+                throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
+            }
+        };
+        this.poller.pollOnce();
+        Assertions.assertEquals("storage timed out", this.poller.status().heldUpBy());
+
+        down[0] = false;
+        this.forum.claim = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
+        this.poller.pollOnce();
+        Assertions.assertNull(this.poller.status().heldUpBy(), "nothing is known about it while the forum is down");
+
+        this.forum.claim = () -> FakeForumApi.claimed(List.of());
+        this.poller.pollOnce();
+        Assertions.assertTrue(this.log.messages().stream().noneMatch(line -> line.contains("no longer held up")),
+                this.log.messages().toString());
+    }
+
+    @Test
+    void aReconnectForgetsWhatHeldSyncUp() {
+        // A reload may end in a version mismatch, and no cycle runs to say the old cause is gone.
+        this.followUp = stopping -> {
+            throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
+        };
+        this.poller.pollOnce();
+
+        this.poller.reconnect();
+
+        Assertions.assertNull(this.poller.status().heldUpBy());
+    }
+
+    @Test
+    void aRejectedKeyForgetsWhatHeldSyncUp() {
+        this.followUp = stopping -> {
+            throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
+        };
+        this.poller.pollOnce();
+
+        this.forum.claim = FakeForumApi.failing(ForumException.Kind.KEY_REJECTED);
+        this.poller.pollOnce();
+
+        Assertions.assertNull(this.poller.status().heldUpBy());
+    }
+
+    @Test
+    void aFullBatchThatRanOutOfLeaseStillPollsAgainAtOnce() {
+        MutableClock moving = new MutableClock(NOW);
+        Poller slow = poller((job, deadline) -> moving.now = deadline, moving);
+        this.forum.claim = () -> FakeForumApi.claimed(
+                IntStream.range(0, Poller.CLAIM_LIMIT).mapToObj(PollerTest::job).toList());
+
+        Assertions.assertEquals(0, slow.pollOnce(), "the rest are held, but more jobs are likely waiting");
     }
 
     @Test

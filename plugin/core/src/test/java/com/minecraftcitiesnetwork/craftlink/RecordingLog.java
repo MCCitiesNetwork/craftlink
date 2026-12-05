@@ -24,6 +24,11 @@ public final class RecordingLog extends Handler {
         return this.records.stream().filter(r -> r.getLevel().equals(level)).count();
     }
 
+    /** Every message logged so far, oldest first. */
+    public @NotNull List<String> messages() {
+        return this.records.stream().map(LogRecord::getMessage).toList();
+    }
+
     public @NotNull String last() {
         return this.records.get(this.records.size() - 1).getMessage();
     }

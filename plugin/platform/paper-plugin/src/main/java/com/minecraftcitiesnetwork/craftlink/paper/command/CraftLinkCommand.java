@@ -9,6 +9,7 @@ import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
@@ -26,12 +27,14 @@ public final class CraftLinkCommand {
     }
 
     /**
+     * @param sharedKey whether the forum last said another server reports with this API key
      * @param reload reloads the files and applies them on the CraftLink thread; completes with false,
      *               keeping the old settings, when they don't load, and fails when CraftLink is
      *               stopping. The handshake runs in the next cycle, brought forward; /craftlink
      *               status shows how it went.
      */
     public static @NotNull LiteralCommandNode<CommandSourceStack> create(@NotNull Poller poller,
+                                                                        @NotNull BooleanSupplier sharedKey,
                                                                         @NotNull StatusReplies status,
                                                                         @NotNull Supplier<String> forumUrl,
                                                                         @NotNull Supplier<CompletableFuture<Boolean>> reload,
@@ -44,7 +47,7 @@ public final class CraftLinkCommand {
                         .requires(source -> source.getSender().hasPermission(STATUS_PERMISSION))
                         .executes(context -> {
                             CommandSender sender = context.getSource().getSender();
-                            for (Component line : status.lines(poller.status(), forumUrl.get())) {
+                            for (Component line : status.lines(poller.status(), sharedKey.getAsBoolean(), forumUrl.get())) {
                                 sender.sendMessage(line);
                             }
                             return Command.SINGLE_SUCCESS;

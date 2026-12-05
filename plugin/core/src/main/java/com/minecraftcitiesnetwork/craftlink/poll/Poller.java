@@ -37,6 +37,7 @@ public final class Poller {
      * full request to report it, so the report lands while this server still holds the job.
      */
     public static final Duration LEASE_MARGIN = ForumApi.REQUEST_TIMEOUT.plusSeconds(5);
+    static final String REPORTS_NOT_LANDING = "job reports aren't getting through to the forum";
 
     private final ForumApi forum;
     private final JobDispatcher dispatcher;
@@ -97,6 +98,8 @@ public final class Poller {
             recordSuccess();
             return moreWaiting ? 0 : this.backoff.delaySeconds();
         } catch (ForumException failure) {
+            // Whatever held sync up can't be checked until the forum answers, so it isn't shown meanwhile.
+            this.heldUpBy = null;
             recordFailure(failure);
             return this.backoff.delaySeconds();
         }
@@ -118,6 +121,7 @@ public final class Poller {
      */
     void reconnect() {
         this.state = ConnectionStatus.State.NOT_CONNECTED;
+        this.heldUpBy = null;
         this.backoff.recordSuccess();
     }
 
@@ -130,6 +134,7 @@ public final class Poller {
      * failure, so it backs off like an outage. Returns the delay before the next cycle.
      */
     long recordUnexpectedFailure() {
+        this.heldUpBy = null;
         this.backoff.recordFailure();
         return this.backoff.delaySeconds();
     }
@@ -144,12 +149,9 @@ public final class Poller {
     }
 
     /**
-     * Sends the reports owed from earlier cycles, then claims and runs jobs one at a time, then runs the
-     * follow-ups. Jobs left when the deadline passes are not started: the forum hands them out again
-     * when the lease ends, without a request and without counting a failed attempt. So are the jobs
-     * left after one meets an {@link Outage}, since they would likely meet it too. A lease too short
-     * to leave any time for work is a bad response, so it is logged rather than skipping every job in
-     * silence.
+     * Sends some of the reports owed from earlier cycles, then claims and runs jobs, then runs the
+     * follow-ups. While a full batch of reports is still owed, nothing is claimed: more jobs whose
+     * reports can't land would only add to them.
      *
      * @return whether more jobs are likely waiting, so the next cycle can start at once: the batch was
      *         full and none met an outage (a batch an outage stopped is still held, so claiming again
@@ -157,7 +159,39 @@ public final class Poller {
      */
     private boolean cycle() {
         // First, so a job whose work ran here is reported before it can be claimed again.
-        this.dispatcher.sendOwedReports();
+        this.dispatcher.sendOwedReports(CLAIM_LIMIT);
+        boolean claiming = this.dispatcher.owedCount() < CLAIM_LIMIT;
+        String heldUp = claiming ? null : REPORTS_NOT_LANDING;
+        boolean moreWaiting = false;
+        try {
+            moreWaiting = claiming && claimAndRun();
+        } catch (Outage met) {
+            heldUp = met.getMessage();
+        }
+        for (FollowUp followUp : this.followUps) {
+            if (this.stopping) {
+                break;
+            }
+            try {
+                followUp.run(this::stopping);
+            } catch (Outage met) {
+                heldUp = met.getMessage();
+            }
+        }
+        recordHeldUp(heldUp);
+        return moreWaiting;
+    }
+
+    /**
+     * Claims jobs and runs them one at a time. Jobs left when the deadline passes are not started: the
+     * forum hands them out again when the lease ends, without a request and without counting a failed
+     * attempt. So are the jobs left after one meets an {@link Outage}, which is thrown, since they would
+     * likely meet it too. A lease too short to leave any time for work is a bad response, so it is
+     * logged rather than skipping every job in silence.
+     *
+     * @return whether the batch was full and none met an outage
+     */
+    private boolean claimAndRun() {
         // Read before the claim is sent, so the deadline errs early, never late.
         Instant claimedAt = this.clock.instant();
         ClaimedJobs claimed = this.forum.claimJobs(CLAIM_LIMIT);
@@ -167,43 +201,20 @@ public final class Poller {
                     + LEASE_MARGIN.toSeconds() + " seconds");
         }
         Instant deadline = claimedAt.plus(claimed.lease()).minus(LEASE_MARGIN);
-        Outage outage = null;
         for (Job job : claimed.jobs()) {
-            if (this.stopping) {
+            if (this.stopping || !this.clock.instant().isBefore(deadline)) {
+                // Stopping, or out of lease: leave the rest for later, but still send the group and status reports.
                 break;
             }
-            if (!this.clock.instant().isBefore(deadline)) {
-                // Out of lease: leave the rest for later, but still send the group and status reports.
-                break;
-            }
-            try {
-                this.dispatcher.dispatch(job, deadline);
-            } catch (Outage met) {
-                outage = met;
-                break;
-            }
+            this.dispatcher.dispatch(job, deadline);
         }
-        boolean moreWaiting = outage == null && claimed.jobs().size() >= CLAIM_LIMIT;
-        for (FollowUp followUp : this.followUps) {
-            if (this.stopping) {
-                break;
-            }
-            try {
-                followUp.run(this::stopping);
-            } catch (Outage met) {
-                outage = met;
-            }
-        }
-        recordOutage(outage);
-        return moreWaiting;
+        return claimed.jobs().size() >= CLAIM_LIMIT;
     }
 
-    /** Keeps what holds sync up for the status, and logs the start of an outage once and its end once. */
-    private void recordOutage(@Nullable Outage outage) {
-        String reason = outage == null ? null : outage.getMessage();
+    /** Keeps what holds sync up for the status, and logs when it starts once and when it ends once. */
+    private void recordHeldUp(@Nullable String reason) {
         if (reason != null && this.heldUpBy == null) {
-            this.logger.warning("Sync is held up: " + reason + ". Jobs and group reports wait, and are tried again "
-                    + "each sync.");
+            this.logger.warning("Sync is held up: " + reason + ". What waits is tried again each sync.");
         } else if (reason == null && this.heldUpBy != null) {
             this.logger.info("Sync is no longer held up.");
         }

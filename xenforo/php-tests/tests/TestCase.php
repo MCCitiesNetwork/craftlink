@@ -42,7 +42,7 @@ abstract class TestCase extends \Hampel\Testing\TestCase
 		// rolled back with it.
 		if (in_array(\Hampel\Testing\Concerns\UsesDatabaseTransactions::class, class_uses($this), true))
 		{
-			foreach (['link', 'link_code', 'job', 'reported', 'mapping', 'server'] AS $table)
+			foreach (['link', 'link_code', 'job', 'reported', 'mapping', 'server', 'server_instance'] AS $table)
 			{
 				\XF::db()->delete("xf_mcn_craftlink_$table", '1=1');
 			}

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 class JobDispatcherTest {
 
     private static final Instant DEADLINE = Instant.parse("2026-12-01T12:00:50Z");
+    private static final int LIMIT = 20;
 
     private final FakeForumApi forum = new FakeForumApi();
     private final RecordingLog log = new RecordingLog();
@@ -154,8 +155,8 @@ class JobDispatcherTest {
         Assertions.assertTrue(this.forum.completed.isEmpty());
 
         this.forum.completeReply = () -> { };
-        this.counting.sendOwedReports();
-        this.counting.sendOwedReports();
+        this.counting.sendOwedReports(LIMIT);
+        this.counting.sendOwedReports(LIMIT);
 
         Assertions.assertEquals(List.of(12L), this.forum.completed, "sent once, then cleared");
         Assertions.assertEquals(1, this.runs);
@@ -178,10 +179,10 @@ class JobDispatcherTest {
         this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
         Assertions.assertThrows(ForumException.class, () -> this.counting.dispatch(job(12, "linked"), DEADLINE));
 
-        Assertions.assertThrows(ForumException.class, this.counting::sendOwedReports);
-        Assertions.assertThrows(ForumException.class, this.counting::sendOwedReports);
+        Assertions.assertThrows(ForumException.class, () -> this.counting.sendOwedReports(LIMIT));
+        Assertions.assertThrows(ForumException.class, () -> this.counting.sendOwedReports(LIMIT));
         this.forum.completeReply = () -> { };
-        this.counting.sendOwedReports();
+        this.counting.sendOwedReports(LIMIT);
 
         Assertions.assertEquals(List.of(12L), this.forum.completed);
     }
@@ -192,9 +193,9 @@ class JobDispatcherTest {
         this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
 
         this.counting.dispatch(job(12, "linked"), DEADLINE);
-        this.counting.sendOwedReports();
+        this.counting.sendOwedReports(LIMIT);
         this.forum.completeReply = () -> { };
-        this.counting.sendOwedReports();
+        this.counting.sendOwedReports(LIMIT);
 
         Assertions.assertEquals(List.of(12L), this.forum.completed);
         Assertions.assertEquals(1, this.runs);
@@ -206,12 +207,76 @@ class JobDispatcherTest {
         this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE);
 
         this.counting.dispatch(job(12, "linked"), DEADLINE);
-        this.counting.sendOwedReports();
+        this.counting.sendOwedReports(LIMIT);
         this.forum.completeReply = () -> { };
-        this.counting.sendOwedReports();
+        this.counting.sendOwedReports(LIMIT);
 
         Assertions.assertEquals(List.of(12L), this.forum.completed);
         Assertions.assertEquals(1, this.log.count(Level.WARNING), "one warning, not one per cycle");
+    }
+
+    @Test
+    void eachRoundSendsAtMostTheLimitOldestFirstAndOneThatFailsAgainGoesToTheBack() {
+        int[] tried = {0};
+        boolean[] failing = {true};
+        this.forum.completeReply = () -> {
+            tried[0]++;
+            if (failing[0]) {
+                throw new ForumException(ForumException.Kind.BAD_RESPONSE, "400");
+            }
+        };
+        for (long id = 1; id <= 5; id++) {
+            this.counting.dispatch(job(id, "linked"), DEADLINE);
+        }
+        Assertions.assertEquals(5, this.counting.owedCount());
+
+        tried[0] = 0;
+        this.counting.sendOwedReports(2);
+        Assertions.assertEquals(2, tried[0], "no more than the limit");
+
+        failing[0] = false;
+        this.counting.sendOwedReports(2);
+        Assertions.assertEquals(List.of(3L, 4L), this.forum.completed, "the two that failed again went to the back");
+        this.counting.sendOwedReports(2);
+        this.counting.sendOwedReports(2);
+
+        Assertions.assertEquals(List.of(3L, 4L, 5L, 1L, 2L), this.forum.completed);
+        Assertions.assertEquals(0, this.counting.owedCount());
+        Assertions.assertEquals(5, this.log.count(Level.WARNING), "one warning per job, not one per round");
+    }
+
+    @Test
+    void aServerErrorEndsTheRoundAndThatReportGoesToTheBack() {
+        this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+        for (long id = 1; id <= 3; id++) {
+            this.counting.dispatch(job(id, "linked"), DEADLINE);
+        }
+        int[] tried = {0};
+        this.forum.completeReply = () -> {
+            tried[0]++;
+            throw new ForumException(ForumException.Kind.SERVER_ERROR, "500");
+        };
+
+        this.counting.sendOwedReports(LIMIT);
+        Assertions.assertEquals(1, tried[0], "if the whole forum is failing, one request is enough");
+
+        this.forum.completeReply = () -> { };
+        this.counting.sendOwedReports(1);
+        Assertions.assertEquals(List.of(2L), this.forum.completed);
+    }
+
+    @Test
+    void anOwedReportThatCantReachTheForumKeepsItsPlace() {
+        this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+        this.counting.dispatch(job(1, "linked"), DEADLINE);
+        this.counting.dispatch(job(2, "linked"), DEADLINE);
+
+        this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
+        Assertions.assertThrows(ForumException.class, () -> this.counting.sendOwedReports(1));
+        this.forum.completeReply = () -> { };
+        this.counting.sendOwedReports(1);
+
+        Assertions.assertEquals(List.of(1L), this.forum.completed, "the oldest still goes first");
     }
 
     @Test

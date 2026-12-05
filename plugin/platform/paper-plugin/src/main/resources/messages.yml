@@ -27,7 +27,8 @@ status:
   # <seconds>
   backing-off: '<gray>The last sync with the forum failed. Next try in <white><seconds></white> seconds.'
   # <reason>
-  held-up: '<yellow>Sync is held up: <white><reason></white>. Jobs and group reports wait until it clears.'
+  held-up: '<yellow>Sync is held up: <white><reason></white>. What waits is tried again each sync.'
+  shared-key: '<red>Another server reports to the forum with this API key. Give each server its own key.'
 
 reload:
   success: '<prefix> <green>CraftLink reloaded.'

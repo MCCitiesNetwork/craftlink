@@ -40,6 +40,13 @@ test('The API over real HTTP, as the plugin calls it', async () => {
   same('group report', (await call('POST', 'players/groups', A, sample('players-groups.request.json'))).json, 'players-groups.response.json');
   same('group report, not linked', (await call('POST', 'players/groups', A, { ...sample('players-groups.request.json'), uuid: '00000000-0000-4000-8000-0000000000ff' })).json, 'players-groups.not-linked.response.json');
   same('status report', (await call('POST', 'servers/status', A, sample('servers-status.request.json'))).json, 'servers-status.response.json');
+  // Another instance reported with A's key since the sample's instance last did: two servers share the key.
+  const keyIdA = sql("SELECT api_key_id FROM xf_api_key WHERE title='CraftLink test A'");
+  sql(`UPDATE xf_mcn_craftlink_server_instance SET report_date = report_date - 10 WHERE api_key_id = ${keyIdA}`);
+  sql(`INSERT INTO xf_mcn_craftlink_server_instance (api_key_id, instance_id, report_date) VALUES (${keyIdA}, '0f8e2a4c-6b1d-4e3f-8a7c-9d5b3e1f2a60', UNIX_TIMESTAMP())`);
+  const shared = (await call('POST', 'servers/status', A, sample('servers-status.request.json'))).json;
+  same('status report, shared key', shared, 'servers-status.shared-key.response.json');
+  check('a shared key is reported', shared.shared_key, true);
   same('empty claim', (await call('POST', 'jobs/claim', A, sample('jobs-claim.request.json'))).json, 'jobs-claim.empty.response.json');
   sql(`INSERT INTO xf_mcn_craftlink_job (job_type, minecraft_uuid, minecraft_name, payload, create_date) VALUES ('linked', '${NOTCH}', 'Notch', '{"forum_user_id":3,"forum_username":"Steve"}', 0)`);
   const claimed = (await call('POST', 'jobs/claim', A, sample('jobs-claim.request.json'))).json;

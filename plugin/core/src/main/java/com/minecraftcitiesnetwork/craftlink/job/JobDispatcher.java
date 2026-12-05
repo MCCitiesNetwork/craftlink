@@ -5,7 +5,6 @@ import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import java.time.Instant;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
@@ -27,7 +26,9 @@ import org.jetbrains.annotations.NotNull;
  * as done: so every owed report ends once one gets through. In an outage (the forum unreachable or
  * the key rejected), the report is thrown and waits for it; any other failure, which may be about
  * this one job, keeps it owed with one warning and doesn't hold up the rest. Owed reports live in
- * memory, so a restart before the forum is back loses them.
+ * memory, so a restart before the forum is back loses them. The poller sends a limited number each
+ * cycle and stops claiming while many are owed, so a forum that keeps turning them down can't make
+ * the set, or each cycle, grow without end.
  */
 public final class JobDispatcher {
 
@@ -69,17 +70,36 @@ public final class JobDispatcher {
         reportDone(job.id());
     }
 
-    /** Sends the reports that didn't land before. Throws when the forum can't be reached, keeping them owed. */
-    public void sendOwedReports() {
-        for (long jobId : List.copyOf(this.owed)) {
-            reportDone(jobId);
+    /**
+     * Sends up to {@code limit} of the reports that didn't land before, oldest first, so a forum that
+     * keeps turning them down costs each cycle a fixed number of requests. One that fails again goes
+     * to the back, so it can't hold up the ones behind it. A server error ends the round: if it is
+     * the whole forum failing, one request is enough. Throws when the forum can't be reached, keeping
+     * them owed in the same order.
+     */
+    public void sendOwedReports(int limit) {
+        for (long jobId : this.owed.stream().limit(limit).toList()) {
+            boolean goOn = reportDone(jobId);
+            if (this.owed.remove(jobId)) {
+                this.owed.add(jobId);
+            }
+            if (!goOn) {
+                return;
+            }
         }
     }
 
-    private void reportDone(long jobId) {
+    /** How many jobs ran here without their report landing yet. */
+    public int owedCount() {
+        return this.owed.size();
+    }
+
+    /** Returns false after a server error, when the forum may be failing as a whole. */
+    private boolean reportDone(long jobId) {
         try {
             this.forum.complete(jobId);
             this.owed.remove(jobId);
+            return true;
         } catch (ForumException failure) {
             boolean newlyOwed = this.owed.add(jobId);
             if (ForumException.isOutage(failure)) {
@@ -89,6 +109,7 @@ public final class JobDispatcher {
                 this.logger.warning("Could not tell the forum that job " + jobId + " is done (" + failure.getMessage()
                         + "). Trying again each sync; it won't run again here meanwhile.");
             }
+            return failure.kind() != ForumException.Kind.SERVER_ERROR;
         }
     }
 

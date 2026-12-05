@@ -25,7 +25,7 @@ class StatusRepliesTest {
                         MessageContainer.value("server", "Survival")),
                 this.messages.messageFor(MessageKeys.STATUS_LAST_POLL,
                         MessageContainer.value("time", "2026-12-01 12:00:00"))),
-                this.replies.lines(status, "https://f"));
+                this.replies.lines(status, false, "https://f"));
     }
 
     @Test
@@ -35,7 +35,7 @@ class StatusRepliesTest {
         Assertions.assertEquals(List.of(
                 this.messages.messageFor(MessageKeys.STATUS_NOT_CONNECTED, MessageContainer.value("url", "https://f")),
                 this.messages.messageFor(MessageKeys.STATUS_NEVER_POLLED)),
-                this.replies.lines(status, "https://f"));
+                this.replies.lines(status, false, "https://f"));
     }
 
     @Test
@@ -44,7 +44,7 @@ class StatusRepliesTest {
 
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_BACKING_OFF,
                         MessageContainer.value("seconds", "40")),
-                this.replies.lines(status, "https://f").get(2));
+                this.replies.lines(status, false, "https://f").get(2));
     }
 
     @Test
@@ -54,14 +54,32 @@ class StatusRepliesTest {
 
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_HELD_UP,
                         MessageContainer.value("reason", "LuckPerms took over 10 seconds to load <red>x")),
-                this.replies.lines(status, "https://f").get(2));
+                this.replies.lines(status, false, "https://f").get(2));
     }
 
     @Test
     void aRejectedKeyAndAVersionMismatchHaveTheirOwnFirstLine() {
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_KEY_REJECTED), this.replies.lines(
-                new ConnectionStatus(ConnectionStatus.State.KEY_REJECTED, null, null, 10, false, null), "https://f").get(0));
+                new ConnectionStatus(ConnectionStatus.State.KEY_REJECTED, null, null, 10, false, null), false, "https://f").get(0));
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_VERSION_MISMATCH), this.replies.lines(
-                new ConnectionStatus(ConnectionStatus.State.VERSION_MISMATCH, null, null, 10, false, null), "https://f").get(0));
+                new ConnectionStatus(ConnectionStatus.State.VERSION_MISMATCH, null, null, 10, false, null), false, "https://f").get(0));
+    }
+
+    @Test
+    void aSharedKeyIsShownWhileConnected() {
+        ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 10, false, null);
+
+        Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_SHARED_KEY),
+                this.replies.lines(status, true, "https://f").getLast());
+    }
+
+    @Test
+    void whatTheLastCyclesFoundIsNotShownWhileTheForumCantBeReached() {
+        // Nothing is known about it until the forum answers again.
+        ConnectionStatus held = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 40, true,
+                "storage timed out");
+        ConnectionStatus clear = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 40, true, null);
+
+        Assertions.assertEquals(this.replies.lines(clear, false, "https://f"), this.replies.lines(held, true, "https://f"));
     }
 }

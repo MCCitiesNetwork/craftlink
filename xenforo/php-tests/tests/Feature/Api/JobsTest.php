@@ -108,6 +108,19 @@ class JobsTest extends TestCase
 		$this->assertApiError($this->api('POST', "jobs/$job/complete"), 404, 'craftlink_job_not_held');
 	}
 
+	public function test_two_claims_with_one_key_in_the_same_second_never_get_the_same_job(): void
+	{
+		// Two servers sharing a key both picked the same candidates; only the first update takes them.
+		$jobs = [$this->queueJob('linked'), $this->queueJob('linked')];
+		$repository = \XF::repository('MinecraftCitiesNetwork\craftlink:JobRepository');
+
+		$first = $repository->take($jobs, self::A, 60);
+		$second = $repository->take($jobs, self::A, 60);
+
+		$this->assertSame($jobs, array_map('intval', array_column($first, 'job_id')));
+		$this->assertSame([], $second);
+	}
+
 	public function test_a_claim_takes_at_most_50_and_20_by_default(): void
 	{
 		for ($i = 0; $i < 80; $i++)

@@ -55,6 +55,8 @@ class Setup extends AbstractSetup
 			$table->addColumn('target_api_key_id', 'int')->setDefault(0);
 			$table->addColumn('claimed_by', 'int')->setDefault(0);
 			$table->addColumn('claimed_until', 'int')->setDefault(0);
+			// Set by each claim, so a claim reads back only the jobs it took
+			$table->addColumn('claim_token', 'varchar', 32)->setDefault('');
 			$table->addColumn('attempts', 'int')->setDefault(0);
 			$table->addColumn('failed', 'tinyint', 3)->setDefault(0);
 			$table->addColumn('create_date', 'int');
@@ -80,7 +82,18 @@ class Setup extends AbstractSetup
 			$table->addColumn('players_online', 'int')->setDefault(0);
 			$table->addColumn('players_max', 'int')->setDefault(0);
 			$table->addColumn('report_date', 'int');
+			// When more than one game server last reported with this key, 0 if never
+			$table->addColumn('shared_key_date', 'int')->setDefault(0);
 			$table->addPrimaryKey('api_key_id');
+		});
+
+		// Each running plugin reporting with a key, in the last few minutes. Finds keys shared by servers.
+		$sm->createTable('xf_mcn_craftlink_server_instance', function (Create $table)
+		{
+			$table->addColumn('api_key_id', 'int');
+			$table->addColumn('instance_id', 'varchar', 36);
+			$table->addColumn('report_date', 'int');
+			$table->addPrimaryKey(['api_key_id', 'instance_id']);
 		});
 
 		// LuckPerms group or track -> forum group. One row per forum group.
@@ -109,5 +122,6 @@ class Setup extends AbstractSetup
 		$sm->dropTable('xf_mcn_craftlink_mapping');
 		$sm->dropTable('xf_mcn_craftlink_reported');
 		$sm->dropTable('xf_mcn_craftlink_server');
+		$sm->dropTable('xf_mcn_craftlink_server_instance');
 	}
 }

@@ -32,6 +32,18 @@ public final class ForumJson {
         return string(object(body), "url");
     }
 
+    /** Whether a status reply says another server reports with this key. A forum that doesn't say means no. */
+    public static boolean sharedKey(@NotNull String body) {
+        JsonElement element = object(body).get("shared_key");
+        if (element == null) {
+            return false;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
+            throw missing("shared_key");
+        }
+        return element.getAsBoolean();
+    }
+
     /** The jobs in a claim reply, and the lease the forum holds them for. */
     public static @NotNull ClaimedJobs claim(@NotNull String body) {
         JsonObject root = object(body);

@@ -49,32 +49,38 @@ class JobRepository extends Repository
 	/** Claims up to $limit jobs for the key and returns their rows. */
 	public function claim(int $apiKeyId, int $limit, int $leaseSeconds): array
 	{
-		$db = $this->db();
-		$now = \XF::$time;
-		$until = $now + $leaseSeconds;
-		$candidates = $db->fetchAllColumn(
+		$candidates = $this->db()->fetchAllColumn(
 			'SELECT job_id FROM ' . self::TABLE . '
 			WHERE failed = 0 AND claimed_until < ? AND target_api_key_id IN (0, ?)
 			ORDER BY job_id
 			LIMIT ' . $limit,
-			[$now, $apiKeyId]
+			[\XF::$time, $apiKeyId]
 		);
-		if (!$candidates)
-		{
-			return [];
-		}
 
-		// The update repeats the check, so of two servers racing for a job only one takes it.
-		$ids = $db->quote($candidates);
+		return $candidates ? $this->take($candidates, $apiKeyId, $leaseSeconds) : [];
+	}
+
+	/**
+	 * Takes those of these jobs no one holds, and returns the rows of the ones this call took. The
+	 * update repeats the check, so of two claims racing for a job only one takes it. Each claim marks
+	 * its jobs with its own token and reads back by it, so a claim never gets a job another claim
+	 * took, even one made with the same key in the same second.
+	 */
+	public function take(array $jobIds, int $apiKeyId, int $leaseSeconds): array
+	{
+		$db = $this->db();
+		$now = \XF::$time;
+		$token = bin2hex(random_bytes(16));
+		$ids = $db->quote($jobIds);
 		$db->query(
-			'UPDATE ' . self::TABLE . ' SET claimed_by = ?, claimed_until = ?
+			'UPDATE ' . self::TABLE . ' SET claimed_by = ?, claimed_until = ?, claim_token = ?
 			WHERE job_id IN (' . $ids . ') AND failed = 0 AND claimed_until < ?',
-			[$apiKeyId, $until, $now]
+			[$apiKeyId, $now + $leaseSeconds, $token, $now]
 		);
 
 		return $db->fetchAll(
-			'SELECT * FROM ' . self::TABLE . ' WHERE job_id IN (' . $ids . ') AND claimed_by = ? AND claimed_until = ? ORDER BY job_id',
-			[$apiKeyId, $until]
+			'SELECT * FROM ' . self::TABLE . ' WHERE job_id IN (' . $ids . ') AND claim_token = ? ORDER BY job_id',
+			$token
 		);
 	}
 

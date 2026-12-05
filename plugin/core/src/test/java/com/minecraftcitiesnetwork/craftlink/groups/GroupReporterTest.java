@@ -115,21 +115,108 @@ class GroupReporterTest {
     }
 
     @Test
-    void aServerErrorDropsThatPlayerAndEndsTheFlushWithoutThrowing() {
+    void aServerErrorEndsTheFlushWithoutThrowingAndThePlayerIsTriedAgainNextTime() {
+        this.forum.groupReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+        this.reporter.mark(NOTCH, "Notch");
+
+        this.reporter.flush(KEEP_GOING);
+        Assertions.assertEquals(0, this.log.count(Level.WARNING), "one server error may be a blip");
+
+        this.forum.groupReply = () -> { };
+        this.reporter.flush(KEEP_GOING);
+
+        Assertions.assertEquals(List.of(NOTCH + " Notch [vip] [donor]", NOTCH + " Notch [vip] [donor]"), this.forum.reports,
+                "tried again with the name it was marked with");
+    }
+
+    @Test
+    void aServerErrorEndsTheFlushSoTheNextPlayerWaits() {
         this.forum.groupReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
         this.reporter.mark(NOTCH, "Notch");
         this.reporter.mark(JEB, null);
 
-        // One bad player can't hold up sync; if the whole forum is failing, only one mark is lost.
         this.reporter.flush(KEEP_GOING);
-        Assertions.assertEquals(1, this.forum.reports.size(), "the flush ends after the error");
+
+        Assertions.assertEquals(1, this.forum.reports.size(), "if the whole forum is failing, one request is enough");
+    }
+
+    @Test
+    void aPlayerWhoGetsAServerErrorThreeTimesInARowIsDroppedWithOneWarning() {
+        this.forum.groupReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+        this.reporter.mark(NOTCH, "Notch");
+
+        flushTimes(GroupReporter.SERVER_ERROR_TRIES + 2);
+
+        Assertions.assertEquals(GroupReporter.SERVER_ERROR_TRIES, this.forum.reports.size());
         Assertions.assertEquals(1, this.log.count(Level.WARNING));
+    }
+
+    @Test
+    void aPlayerTriedAgainAfterAServerErrorGoesBehindThoseWaitingSoTheyAreNotHeldUp() {
+        this.forum.groupReply = () -> {
+            if (this.forum.reports.getLast().startsWith(NOTCH.toString())) {
+                throw new ForumException(ForumException.Kind.SERVER_ERROR, "Notch's record is broken");
+            }
+        };
+        this.reporter.mark(NOTCH, null);
+        this.reporter.mark(JEB, null);
+
+        flushTimes(2);
+
+        Assertions.assertEquals(List.of(NOTCH + " null [vip] [donor]", JEB + " null [default] []", NOTCH + " null [vip] [donor]"),
+                this.forum.reports, "Jeb goes before Notch's second try");
+    }
+
+    private void flushTimes(int times) {
+        for (int i = 0; i < times; i++) {
+            this.reporter.flush(KEEP_GOING);
+        }
+    }
+
+    @Test
+    void aNewChangeStartsTheServerErrorCountAfresh() {
+        this.forum.groupReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+        this.reporter.mark(NOTCH, "Notch");
+        flushTimes(GroupReporter.SERVER_ERROR_TRIES - 1);
+
+        this.reporter.mark(NOTCH, null);
+        flushTimes(GroupReporter.SERVER_ERROR_TRIES - 1);
+
+        Assertions.assertEquals(0, this.log.count(Level.WARNING), "not dropped yet");
+        this.forum.groupReply = () -> { };
+        this.reporter.flush(KEEP_GOING);
+        Assertions.assertEquals(2 * GroupReporter.SERVER_ERROR_TRIES - 1, this.forum.reports.size());
+    }
+
+    @Test
+    void aSuccessfulReportStartsTheServerErrorCountAfresh() {
+        this.reporter.mark(NOTCH, "Notch");
+        this.forum.groupReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+        flushTimes(GroupReporter.SERVER_ERROR_TRIES - 1);
+        this.forum.groupReply = () -> { };
+        this.reporter.flush(KEEP_GOING);
+
+        this.reporter.mark(NOTCH, null);
+        this.forum.groupReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
+        this.reporter.flush(KEEP_GOING);
+
+        Assertions.assertEquals(0, this.log.count(Level.WARNING));
+    }
+
+    @Test
+    void aNameFromTheEarlierMarkIsKeptWhenAServerErrorMeetsANewerMarkWithoutOne() {
+        this.reporter.mark(NOTCH, "Notch");
+        this.forum.groupReply = () -> {
+            // The player's groups change again while the report is on its way.
+            this.reporter.mark(NOTCH, null);
+            throw new ForumException(ForumException.Kind.SERVER_ERROR, "500");
+        };
+        this.reporter.flush(KEEP_GOING);
 
         this.forum.groupReply = () -> { };
         this.reporter.flush(KEEP_GOING);
-        this.reporter.flush(KEEP_GOING);
 
-        Assertions.assertEquals(2, this.forum.reports.size(), "the other player is reported, the dropped one isn't");
+        Assertions.assertEquals(NOTCH + " Notch [vip] [donor]", this.forum.reports.getLast());
     }
 
     @Test

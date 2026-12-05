@@ -5,7 +5,7 @@ How the game server plugin and the XenForo add-on talk to each other. Both halve
 ## Transport
 
 - **Address.** Every request goes to `<forum-url>/index.php?api/craftlink/<path>`. This works on every forum. The shorter `/api/craftlink/...` form only works where the web server rewrites URLs.
-- **Key.** Send the header `XF-Api-Key` with a XenForo **guest** API key that has the `craftlink:server` scope. Each game server has its own key, and the key's title is the server's name.
+- **Key.** Send the header `XF-Api-Key` with a XenForo **guest** API key that has the `craftlink:server` scope. Each game server must have its own key, and the key's title is the server's name. Servers sharing a key get each other's jobs, so the forum warns about it (see `POST servers/status`).
 - **Bodies.** Request bodies are JSON, sent with `Content-Type: application/json` exactly. XenForo ignores the body if anything follows that, such as a charset.
 - **Errors.** Errors use XenForo's standard body: an `errors` list in which each item has `code`, `message` and `params`. `params` is an object, or an empty list when there are none.
 - **Version.** This is `api_version` 1. A new version is needed only for a change that breaks version 1. Adding a field to a response does not break it.
@@ -77,9 +77,11 @@ Reports a player's LuckPerms groups and tracks. The forum stores them on the pla
 Reports this server's player counts. The plugin sends it when they change, and at least every 30 seconds. The forum keeps the latest report per API key, and its status widget treats a server as offline when the last report is more than 60 seconds old.
 
 - `players_online` and `players_max` are integers of 0 or more.
+- `instance_id` is a UUID the plugin makes each time it starts, and keeps through a reload. It is optional: without it the report is stored, and `shared_key` is always false.
+- `shared_key` is true when another running server also reports with this key. The forum sees this when another instance has reported since this instance's last report, within the last 5 minutes, and then answers true for 90 seconds after it last saw it. A restarted server is never flagged, because its old instance stops reporting. The forum writes the first report of a shared key in a while to its error log.
 - Request: `servers-status.request.json`
-- Response: `servers-status.response.json`
-- Invalid input: 400 with code `craftlink_invalid_status`.
+- Response: `servers-status.response.json`; with a shared key, `servers-status.shared-key.response.json`
+- Invalid input, including an `instance_id` that isn't a UUID: 400 with code `craftlink_invalid_status`.
 
 ### Any endpoint
 

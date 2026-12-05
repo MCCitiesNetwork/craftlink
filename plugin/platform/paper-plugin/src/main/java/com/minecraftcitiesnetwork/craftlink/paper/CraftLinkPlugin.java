@@ -33,6 +33,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -101,7 +102,9 @@ public final class CraftLinkPlugin extends JavaPlugin {
                         groups::mark, toMainThread, getLogger()),
                 "unlinked", new UnlinkedJobHandler(events, toMainThread),
                 "resync", (job, deadline) -> groups.resync(job.player())), getLogger());
-        StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock), clock);
+        // New each time the plugin enables, and kept through a reload, so the forum can tell servers sharing a key apart.
+        StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock), clock,
+                UUID.randomUUID(), getLogger());
         Poller poller = new Poller(forum, dispatcher, List.of(groups::flush, stopping -> status.report()),
                 new Backoff(() -> this.settings.get().pollIntervalSeconds()), clock, getLogger());
         this.poller = poller;
@@ -118,9 +121,9 @@ public final class CraftLinkPlugin extends JavaPlugin {
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(LinkCommand.create(links, linkReplies, this.messages, mainThread),
                     LinkCommand.DESCRIPTION);
-            event.registrar().register(CraftLinkCommand.create(poller, statusReplies,
-                    () -> this.settings.get().forumUrl(), () -> reload(loop, background.reloads(), mainThread), this.messages,
-                    mainThread), CraftLinkCommand.DESCRIPTION);
+            event.registrar().register(CraftLinkCommand.create(poller, status::sharedKey, statusReplies,
+                    () -> this.settings.get().forumUrl(), () -> reload(loop, status, background.reloads(), mainThread),
+                    this.messages, mainThread), CraftLinkCommand.DESCRIPTION);
         });
 
         // The first cycle runs the handshake.
@@ -257,8 +260,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
      * half-way (claiming from one forum and reporting to another), and a reply to the old key can't
      * undo the new one.
      */
-    private @NotNull CompletableFuture<Boolean> reload(@NotNull PollLoop loop, @NotNull Executor files,
-                                                       @NotNull Executor mainThread) {
+    private @NotNull CompletableFuture<Boolean> reload(@NotNull PollLoop loop, @NotNull StatusReporter status,
+                                                       @NotNull Executor files, @NotNull Executor mainThread) {
         return Stopping.supplyAsync(files, () -> {
             try {
                 return new Reloaded(loadSettings(), loadMessages());
@@ -274,7 +277,11 @@ public final class CraftLinkPlugin extends JavaPlugin {
         }, mainThread).thenCompose(loaded -> loaded == null
                 ? CompletableFuture.completedFuture(false)
                 // Between cycles, on the CraftLink thread; the next cycle reconnects with a fresh backoff.
-                : loop.reconnect(() -> this.settings.set(loaded.settings())).thenApply(done -> true));
+                : loop.reconnect(() -> {
+                    this.settings.set(loaded.settings());
+                    // The key may have changed, so what the forum said about the old one no longer holds.
+                    status.forget();
+                }).thenApply(done -> true));
     }
 
     private record Reloaded(@NotNull CraftLinkSettings settings, @NotNull ConfigurationNode messages) {

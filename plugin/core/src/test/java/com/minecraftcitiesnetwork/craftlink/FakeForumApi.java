@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -29,11 +30,14 @@ public final class FakeForumApi implements ForumApi {
     public Supplier<LinkCodeOutcome> linkCode = failing(ForumException.Kind.SERVER_ERROR);
     public Runnable groupReply = () -> { };
     public Runnable statusReply = () -> { };
+    /** Whether a status reply says the key is shared. */
+    public BooleanSupplier sharedKey = () -> false;
     public Runnable failReply = () -> { };
     public Runnable completeReply = () -> { };
     /** One entry per report: the player, name, sorted groups and sorted tracks. */
     public final List<String> reports = new ArrayList<>();
     public final List<ServerStatus> statuses = new ArrayList<>();
+    public final List<UUID> instances = new ArrayList<>();
     public final List<Long> completed = new ArrayList<>();
     public final Map<Long, String> failed = new LinkedHashMap<>();
     public int handshakeCalls;
@@ -82,9 +86,11 @@ public final class FakeForumApi implements ForumApi {
     }
 
     @Override
-    public void reportStatus(@NotNull ServerStatus status) {
+    public boolean reportStatus(@NotNull ServerStatus status, @NotNull UUID instance) {
         this.statuses.add(status);
+        this.instances.add(instance);
         this.statusReply.run();
+        return this.sharedKey.getAsBoolean();
     }
 
     @Override

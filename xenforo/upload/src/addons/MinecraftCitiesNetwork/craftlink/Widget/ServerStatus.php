@@ -2,6 +2,7 @@
 
 namespace MinecraftCitiesNetwork\craftlink\Widget;
 
+use MinecraftCitiesNetwork\craftlink\Repository\ServerRepository;
 use XF\Widget\AbstractWidget;
 
 /**
@@ -18,7 +19,7 @@ class ServerStatus extends AbstractWidget
 	{
 		$servers = $this->app->db()->fetchAll('
 			SELECT server.*, api_key.title
-			FROM xf_mcn_craftlink_server AS server
+			FROM ' . ServerRepository::SERVER_TABLE . ' AS server
 			INNER JOIN xf_api_key AS api_key ON (api_key.api_key_id = server.api_key_id)
 			WHERE server.report_date > ?
 			ORDER BY api_key.title

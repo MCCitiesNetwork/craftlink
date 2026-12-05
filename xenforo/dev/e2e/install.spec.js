@@ -4,7 +4,7 @@ const { test } = require('@playwright/test');
 
 test('Checks what installing the add-on creates', () => {
   const tables = sql("SELECT table_name FROM information_schema.tables WHERE table_schema='xf' AND table_name LIKE 'xf\\_mcn\\_craftlink\\_%' ORDER BY table_name").split('\n');
-  check('six tables exist', tables, ['xf_mcn_craftlink_job', 'xf_mcn_craftlink_link', 'xf_mcn_craftlink_link_code', 'xf_mcn_craftlink_mapping', 'xf_mcn_craftlink_reported', 'xf_mcn_craftlink_server']);
+  check('seven tables exist', tables, ['xf_mcn_craftlink_job', 'xf_mcn_craftlink_link', 'xf_mcn_craftlink_link_code', 'xf_mcn_craftlink_mapping', 'xf_mcn_craftlink_reported', 'xf_mcn_craftlink_server', 'xf_mcn_craftlink_server_instance']);
   const columns = t => sql(`SELECT column_name FROM information_schema.columns WHERE table_schema='xf' AND table_name='${t}' ORDER BY ordinal_position`).split('\n');
   check('reported groups and tracks, and the groups applied from them, are stored per user', columns('xf_mcn_craftlink_reported'), ['user_id', 'minecraft_groups', 'minecraft_tracks', 'applied_group_ids']);
   check('a mapping is a source and a forum group', columns('xf_mcn_craftlink_mapping'), ['source_type', 'source_name', 'user_group_id']);

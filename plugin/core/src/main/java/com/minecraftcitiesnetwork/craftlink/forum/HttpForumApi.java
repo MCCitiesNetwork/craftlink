@@ -89,11 +89,12 @@ public final class HttpForumApi implements ForumApi {
     }
 
     @Override
-    public void reportStatus(@NotNull ServerStatus status) {
+    public boolean reportStatus(@NotNull ServerStatus status, @NotNull UUID instance) {
         JsonObject body = new JsonObject();
         body.addProperty("players_online", status.playersOnline());
         body.addProperty("players_max", status.playersMax());
-        send("POST", "servers/status", body).successBody();
+        body.addProperty("instance_id", instance.toString());
+        return ForumJson.sharedKey(send("POST", "servers/status", body).successBody());
     }
 
     @Override
@@ -178,14 +179,27 @@ public final class HttpForumApi implements ForumApi {
             if (this.status == 401 || this.status == 403 || error.map(e -> KEY_ERRORS.contains(e.code())).orElse(false)) {
                 throw new ForumException(ForumException.Kind.KEY_REJECTED, detail);
             }
-            if (this.status == 502 || this.status == 503 || this.status == 504) {
-                // A proxy in front of the forum answered: the forum itself wasn't reached.
+            if (this.status == 429) {
+                // Rate limited, by the forum or a proxy in front of it: wait, like an outage.
+                throw new ForumException(ForumException.Kind.UNREACHABLE, "The forum is turning away too many requests: "
+                        + detail);
+            }
+            if (proxyAnswered(this.status)) {
                 throw new ForumException(ForumException.Kind.UNREACHABLE, "The forum can't be reached: " + detail);
             }
             if (this.status >= 500) {
                 throw new ForumException(ForumException.Kind.SERVER_ERROR, "The forum had an error: " + detail);
             }
             throw new ForumException(ForumException.Kind.BAD_RESPONSE, "Unexpected reply from the forum: " + detail);
+        }
+
+        /**
+         * A proxy in front of the forum answered for it, so the forum itself wasn't reached: a bad
+         * gateway, unavailable or timeout (502 to 504), or Cloudflare's own codes for a forum server it
+         * couldn't reach or get a valid answer from (520 to 526, and 530).
+         */
+        private static boolean proxyAnswered(int status) {
+            return status >= 502 && status <= 504 || status >= 520 && status <= 526 || status == 530;
         }
     }
 }

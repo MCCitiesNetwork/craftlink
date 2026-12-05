@@ -30,7 +30,7 @@
   <phrase title="mcn_craftlink_importing" version_id="10070" version_string="0.1.0"><![CDATA[Importing MineSync links]]></phrase>
   <phrase title="mcn_craftlink_invalid_groups" version_id="10070" version_string="0.1.0"><![CDATA[Groups and tracks must be lists of names.]]></phrase>
   <phrase title="mcn_craftlink_invalid_name" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft name.]]></phrase>
-  <phrase title="mcn_craftlink_invalid_status" version_id="10070" version_string="0.1.0"><![CDATA[Player counts must be whole numbers of 0 or more.]]></phrase>
+  <phrase title="mcn_craftlink_invalid_status" version_id="10070" version_string="0.1.0"><![CDATA[Player counts must be whole numbers of 0 or more, and the instance ID a UUID.]]></phrase>
   <phrase title="mcn_craftlink_invalid_uuid" version_id="10070" version_string="0.1.0"><![CDATA[That is not a valid Minecraft UUID.]]></phrase>
   <phrase title="mcn_craftlink_job_not_held" version_id="10070" version_string="0.1.0"><![CDATA[This server does not hold that job. Another server may have claimed it.]]></phrase>
   <phrase title="mcn_craftlink_link_account" version_id="10070" version_string="0.1.0"><![CDATA[Link account]]></phrase>
