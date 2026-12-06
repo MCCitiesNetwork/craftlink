@@ -19,6 +19,16 @@ class MinecraftId
 	}
 
 	/**
+	 * Whether a UUID, as uuid() returns it, is a Bedrock player's from Floodgate (GeyserMC). Floodgate
+	 * makes them from the Xbox ID: the first 64 bits are zero and the last are the ID. Java accounts'
+	 * UUIDs are random (version 4), so their first half is never zero.
+	 */
+	public static function isBedrock(string $uuid): bool
+	{
+		return strncmp($uuid, '00000000-0000-0000-', 19) === 0;
+	}
+
+	/**
 	 * 1-16 letters, digits and underscores, with one optional leading Floodgate prefix
 	 * (".", "*" or "-") for Bedrock players. Returns the name, or null.
 	 */

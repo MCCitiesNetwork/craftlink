@@ -29,6 +29,8 @@ A linked member's Minecraft name and head show beside their posts, on their prof
 | Minotar | `https://minotar.net/helm/{uuid}/{size}.png` |
 | Custom | The pattern in **Custom head image address** (`mcnCraftlinkHeadCustom`). It may use `{uuid}` (no hyphens), `{uuid_dashed}` and `{size}`. If it's left empty, mc-heads.net is used. |
 
+  A Bedrock player's head comes from mc-heads.net when the option is Crafatar or Minotar. A custom address is used for everyone, since an admin may self-host heads on purpose; the option's text says it should handle Floodgate UUIDs. Floodgate gives Bedrock players a UUID whose first 64 bits are zero and whose last 64 bits are their Xbox ID, and mc-heads.net is the only built-in service that reads it; Crafatar and Minotar know only Java accounts and would show a default skin. A Bedrock player who linked a Java account through Floodgate plays under that account's UUID, so they are treated as a Java player.
+
   Images are requested at twice the displayed size, for sharp high-density screens. They're drawn with pixelated scaling, so heads stay crisp.
 - **Loading:** posts and conversation messages load each poster's `CraftLink` relation with the page's `full` alias (`User.CraftLink`), so a thread doesn't run one query per poster. A profile or hover card loads the link with the member, through a `MemberController::assertViewableUser` extension.
 

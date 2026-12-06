@@ -33,7 +33,7 @@ A player without a forum account can create one from `/link`: the link page offe
 
 ## Minecraft names and heads
 
-Linked members' Minecraft name and head show beside their posts, on their profile and in their hover card. Choose where the head images come from in the CraftLink options: mc-heads.net (the default), Crafatar, Minotar, or your own address pattern using `{uuid}`, `{uuid_dashed}` and `{size}`. Visitors' browsers load the images from that service. Forum avatars aren't changed.
+Linked members' Minecraft name and head show beside their posts, on their profile and in their hover card. Choose where the head images come from in the CraftLink options: mc-heads.net (the default), Crafatar, Minotar, or your own address pattern using `{uuid}`, `{uuid_dashed}` and `{size}`. Visitors' browsers load the images from that service. Bedrock players who play through Geyser and Floodgate get their head from mc-heads.net if you chose Crafatar or Minotar, because those only know Java accounts. A custom address is used for them too, so it should handle their Floodgate UUIDs. Forum avatars aren't changed.
 
 ## Server status widget
 
