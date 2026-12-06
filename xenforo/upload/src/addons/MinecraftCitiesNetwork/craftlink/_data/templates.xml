@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <templates>
-  <template type="admin" title="mcn_craftlink_group_delete" version_id="10170" version_string="0.1.1"><![CDATA[<xf:title>{{ phrase('confirm_action') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_group_delete" version_id="10270" version_string="0.1.2"><![CDATA[<xf:title>{{ phrase('confirm_action') }}</xf:title>
 
 <xf:form action="{{ link('craftlink-groups/delete', null, {'type': $type, 'name': $name}) }}" class="block">
 	<div class="block-container">
@@ -12,7 +12,7 @@
 		<xf:submitrow rowtype="simple" icon="delete" />
 	</div>
 </xf:form>]]></template>
-  <template type="admin" title="mcn_craftlink_group_edit" version_id="10170" version_string="0.1.1"><![CDATA[<xf:title>{{ $name ? phrase('mcn_craftlink_edit_mapping') : phrase('mcn_craftlink_add_mapping') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_group_edit" version_id="10270" version_string="0.1.2"><![CDATA[<xf:title>{{ $name ? phrase('mcn_craftlink_edit_mapping') : phrase('mcn_craftlink_add_mapping') }}</xf:title>
 
 <xf:form action="{{ link('craftlink-groups/save') }}" ajax="true" class="block">
 	<div class="block-container">
@@ -37,7 +37,7 @@
 		<xf:submitrow icon="save" sticky="true" />
 	</div>
 </xf:form>]]></template>
-  <template type="admin" title="mcn_craftlink_groups" version_id="10170" version_string="0.1.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_group_sync') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_groups" version_id="10270" version_string="0.1.2"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_group_sync') }}</xf:title>
 
 <xf:pageaction>
 	<xf:button href="{{ link('craftlink-groups/add') }}" icon="add">{{ phrase('mcn_craftlink_add_mapping') }}</xf:button>
@@ -70,7 +70,7 @@
 <xf:else />
 	<div class="blockMessage">{{ phrase('mcn_craftlink_no_mappings') }}</div>
 </xf:if>]]></template>
-  <template type="admin" title="mcn_craftlink_import" version_id="10170" version_string="0.1.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_import_title') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_import" version_id="10270" version_string="0.1.2"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_import_title') }}</xf:title>
 
 <xf:if is="!$hasOldData">
 	<div class="blockMessage">{{ phrase('mcn_craftlink_import_nothing') }}</div>
@@ -101,7 +101,7 @@
 		</div>
 	</xf:form>
 </xf:if>]]></template>
-  <template type="admin" title="mcn_craftlink_resync" version_id="10170" version_string="0.1.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_resync_all') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_resync" version_id="10270" version_string="0.1.2"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_resync_all') }}</xf:title>
 
 <xf:form action="{{ link('craftlink-groups/resync') }}" class="block">
 	<div class="block-container">
@@ -113,7 +113,7 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_resync_all') }}" icon="refresh" />
 	</div>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink.less" version_id="10170" version_string="0.1.1"><![CDATA[.mcnCraftlinkPlayer
+  <template type="public" title="mcn_craftlink.less" version_id="10270" version_string="0.1.2"><![CDATA[.mcnCraftlinkPlayer
 {
 	display: flex;
 	align-items: center;
@@ -185,7 +185,7 @@
 	color: @xf-textColorMuted;
 	font-size: @xf-fontSizeSmaller;
 }]]></template>
-  <template type="public" title="mcn_craftlink_account" version_id="10170" version_string="0.1.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
+  <template type="public" title="mcn_craftlink_account" version_id="10270" version_string="0.1.2"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
 
 <xf:wrap template="account_wrapper" />
 
@@ -212,7 +212,7 @@
 		</div>
 	</div>
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_link_confirm" version_id="10170" version_string="0.1.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_link_title') }}</xf:title>
+  <template type="public" title="mcn_craftlink_link_confirm" version_id="10270" version_string="0.1.2"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_link_title') }}</xf:title>
 
 <xf:form action="{{ link('craftlink/link/confirm', $code) }}" class="block">
 	<div class="block-container">
@@ -224,7 +224,7 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_link_account') }}" icon="confirm" />
 	</div>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_link_guest" version_id="10170" version_string="0.1.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_link_title') }}</xf:title>
+  <template type="public" title="mcn_craftlink_link_guest" version_id="10270" version_string="0.1.2"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_link_title') }}</xf:title>
 
 <div class="block">
 	<div class="block-container">
@@ -241,7 +241,7 @@
 		</xf:submitrow>
 	</div>
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_player_macros" version_id="10170" version_string="0.1.1"><![CDATA[<xf:macro id="player" arg-user="!" arg-size="16" arg-class="">
+  <template type="public" title="mcn_craftlink_player_macros" version_id="10270" version_string="0.1.2"><![CDATA[<xf:macro id="player" arg-user="!" arg-size="16" arg-class="">
 	<xf:if is="$user.CraftLink">
 		<xf:css src="mcn_craftlink.less" />
 		<div class="mcnCraftlinkPlayer {$class}">
@@ -251,7 +251,7 @@
 		</div>
 	</xf:if>
 </xf:macro>]]></template>
-  <template type="public" title="mcn_craftlink_unlink" version_id="10170" version_string="0.1.1"><![CDATA[<xf:title>{{ phrase('unlink') }}</xf:title>
+  <template type="public" title="mcn_craftlink_unlink" version_id="10270" version_string="0.1.2"><![CDATA[<xf:title>{{ phrase('unlink') }}</xf:title>
 
 <xf:wrap template="account_wrapper" />
 
@@ -265,7 +265,7 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('unlink') }}" icon="delete" />
 	</div>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_widget_server_status" version_id="10170" version_string="0.1.1"><![CDATA[<xf:if is="$servers is not empty">
+  <template type="public" title="mcn_craftlink_widget_server_status" version_id="10270" version_string="0.1.2"><![CDATA[<xf:if is="$servers is not empty">
 	<xf:css src="mcn_craftlink.less" />
 	<div class="block mcnCraftlinkServers"{{ widget_data($widget) }}>
 		<div class="block-container">
