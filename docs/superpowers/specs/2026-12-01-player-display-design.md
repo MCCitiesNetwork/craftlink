@@ -15,11 +15,11 @@ A linked member's Minecraft name and head show beside their posts, on their prof
 
 ## How it works
 
-- **One template macro** (`mcn_craftlink_player_macros::player`) draws a small head image and the Minecraft name. If the name is blank, as with an imported link before its first report, it shows "Minecraft account" instead. Unlinked members show nothing.
+- **One template macro** (`mcn_craftlink_player_macros::player`) draws a small badge, like the user banners: a head image and the Minecraft name, in a bordered box with the style's own border and background colours. If the name is blank, as with an imported link before its first report, it shows "Minecraft account" instead. Unlinked members show nothing.
 - **Template modifications place it:**
-  - in `message_macros`, after the user banners in the post sidebar (16 px head)
+  - in `message_macros`, after the user banners in the post sidebar (20 px head; centred, or at the left in the narrow phone layout)
   - in `member_view`, after the profile blurb (24 px)
-  - in `member_tooltip`, at the top of the blurb area (16 px)
+  - in `member_tooltip`, at the top of the blurb area (20 px)
 - **Image source:** the new option **Minecraft head images** (`mcnCraftlinkHeadSource`) offers:
 
 | Choice | Address |

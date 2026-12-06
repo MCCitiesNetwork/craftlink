@@ -17,7 +17,7 @@ test('The Minecraft name and head beside posts, on profiles and in hover cards, 
 
     await page.goto(threadUrl);
     check('the post shows the Minecraft name', (await page.textContent('.message-userDetails')).includes('Notch'), true);
-    check('the post shows the head from mc-heads.net', await heads('.message-userDetails'), [`https://mc-heads.net/avatar/${NOTCH_HEX}/32`]);
+    check('the post shows the head from mc-heads.net', await heads('.message-userDetails'), [`https://mc-heads.net/avatar/${NOTCH_HEX}/40`]);
     check('the head image loads', await page.waitForFunction(() => {
       const imgs = [...document.querySelectorAll('img.mcnCraftlinkPlayer-head')];
       return imgs.length > 0 && imgs.every(i => i.complete && i.naturalWidth > 0);
@@ -47,15 +47,15 @@ test('The Minecraft name and head beside posts, on profiles and in hover cards, 
 
     await withOptions({ mcnCraftlinkHeadSource: 'crafatar' }, async () => {
       await page.goto(threadUrl);
-      check('Crafatar can be chosen', await heads('.message-userDetails'), [`https://crafatar.com/avatars/${NOTCH_HEX}?size=32&overlay`]);
+      check('Crafatar can be chosen', await heads('.message-userDetails'), [`https://crafatar.com/avatars/${NOTCH_HEX}?size=40&overlay`]);
     });
     await withOptions({ mcnCraftlinkHeadSource: 'custom', mcnCraftlinkHeadCustom: 'https://heads.example/{uuid_dashed}/{size}.png' }, async () => {
       await page.goto(threadUrl);
-      check('a custom pattern fills in the UUID and size', await heads('.message-userDetails'), [`https://heads.example/${NOTCH}/32.png`]);
+      check('a custom pattern fills in the UUID and size', await heads('.message-userDetails'), [`https://heads.example/${NOTCH}/40.png`]);
     });
     await withOptions({ mcnCraftlinkHeadSource: 'custom', mcnCraftlinkHeadCustom: '' }, async () => {
       await page.goto(threadUrl);
-      check('an empty custom pattern falls back to mc-heads.net', await heads('.message-userDetails'), [`https://mc-heads.net/avatar/${NOTCH_HEX}/32`]);
+      check('an empty custom pattern falls back to mc-heads.net', await heads('.message-userDetails'), [`https://mc-heads.net/avatar/${NOTCH_HEX}/40`]);
     });
 
     check('no JavaScript errors', page.errors, []);

@@ -113,19 +113,24 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_resync_all') }}" icon="refresh" />
 	</div>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink.less" version_id="10270" version_string="0.1.2"><![CDATA[.mcnCraftlinkPlayer
+  <template type="public" title="mcn_craftlink.less" version_id="10270" version_string="0.1.2"><![CDATA[// A small badge, like the user banners: the head, then the Minecraft name.
+.mcnCraftlinkPlayer
 {
 	display: flex;
+	width: fit-content;
+	max-width: 100%;
 	align-items: center;
-	justify-content: inherit;
-	gap: 5px;
+	gap: 6px;
+	padding: 2px 8px 2px 2px;
+	border: 1px solid @xf-borderColor;
+	border-radius: @xf-borderRadiusSmall;
+	background: @xf-contentAltBg;
+	color: @xf-textColor;
 
 	&--message
 	{
-		justify-content: center;
-		margin-top: 4px;
-		font-size: @xf-fontSizeSmaller;
-		color: @xf-textColorMuted;
+		margin: 6px auto 0;
+		font-size: @xf-fontSizeSmall;
 	}
 }
 
@@ -146,8 +151,7 @@
 {
 	.mcnCraftlinkPlayer--message
 	{
-		justify-content: flex-start;
-		margin-top: 0;
+		margin: 4px 0 0;
 	}
 }
 
