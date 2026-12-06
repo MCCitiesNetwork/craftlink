@@ -44,6 +44,7 @@ The add-on has two kinds of test:
 - **CI** (`.github/workflows/ci.yml`) runs the plugin build, the static checks, and the add-on tests on a fresh forum. The XenForo package comes from the private `MCCitiesNetwork/xenforo-release` repo through the `XF_PACKAGE_DEPLOY_KEY` secret. Pull requests from forks never get secrets, so run the add-on tests locally before merging one.
 - **Releases** include `hashes.json`, as XenForo's own release builder writes it, so the forum's file health check covers the add-on.
 - **Versions.** `plugin/gradle.properties` holds the version. `build.py` writes it into the add-on's `addon.json` (without `-SNAPSHOT`, with XenForo's version_id), so there is one place to bump.
+- **Released since 0.1.0.** Forums run it, so a change to the add-on's tables needs an upgrade step in `Setup.php` (`upgrade<version_id>Step1`), never an edit to `installStep1` alone. Releases are tagged with the bare version (`0.1.0`), published as GitHub releases with the zip and the jar, and followed by a commit opening the next `-SNAPSHOT`.
 - **XenForo template pitfalls found here:**
   - `ajax="false"` on `<xf:form>` still makes an AJAX form. Leave the attribute out for a plain form.
   - `<xf:inforow>` ignores `label`. Use `<xf:formrow>` for a labelled row.
