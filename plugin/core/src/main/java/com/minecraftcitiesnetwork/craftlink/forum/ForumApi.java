@@ -1,10 +1,9 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
 import java.time.Duration;
-import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * The forum's CraftLink API, as described in contract/v1. Every call blocks until the forum
@@ -16,6 +15,8 @@ public interface ForumApi {
 
     /** The most one request may take, from sending to the last byte of the reply. */
     Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    /** The most reports or jobs one batch request may carry, and one claim may return. */
+    int BATCH_LIMIT = 50;
 
     @NotNull Handshake handshake();
 
@@ -25,11 +26,13 @@ public interface ForumApi {
     @NotNull ClaimedJobs claimJobs(int limit);
 
     /**
-     * Reports a player's LuckPerms groups and tracks. A null name leaves the forum's stored name as it is.
-     * Succeeds too when the player isn't linked: there is nothing for the forum to store.
+     * Reports players' LuckPerms groups and tracks, in one request when the forum takes batches. Each
+     * player is taken or refused on its own. A whole-request failure is thrown.
+     *
+     * @param reports at most {@link #BATCH_LIMIT}
+     * @return each report's result, in order
      */
-    void reportGroups(@NotNull UUID player, @Nullable String name, @NotNull Set<String> groups,
-                      @NotNull Set<String> tracks);
+    @NotNull List<GroupResult> reportGroups(@NotNull List<GroupReport> reports);
 
     /**
      * Reports this server's player counts for the forum's status widget.
@@ -39,8 +42,13 @@ public interface ForumApi {
      */
     boolean reportStatus(@NotNull ServerStatus status, @NotNull UUID instance);
 
-    /** Reports a job done. Succeeds too when another server now holds the job, since it will finish it. */
-    void complete(long jobId);
+    /**
+     * Reports jobs done, in one request when the forum takes batches. Jobs another server now holds
+     * are left to it, since it will finish them.
+     *
+     * @param jobIds at most {@link #BATCH_LIMIT}
+     */
+    void complete(@NotNull List<Long> jobIds);
 
     /** Reports a job that could not be done. Succeeds too when another server now holds the job. */
     void fail(long jobId, @NotNull String reason);

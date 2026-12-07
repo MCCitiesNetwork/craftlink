@@ -100,8 +100,9 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 "linked", new LinkedJobHandler(() -> this.settings.get().onLink().commands(), this.messages, id -> getServer().getPlayer(id),
                         command -> getServer().dispatchCommand(getServer().getConsoleSender(), command), events,
                         groups::mark, toMainThread, getLogger()),
-                "unlinked", new UnlinkedJobHandler(events, toMainThread),
-                "resync", (job, deadline) -> groups.resync(job.player())), getLogger());
+                "unlinked", new UnlinkedJobHandler(events, toMainThread)),
+                // Resync jobs share one group report per batch.
+                Map.of("resync", groups::resync), getLogger());
         // New each time the plugin enables, and kept through a reload, so the forum can tell servers sharing a key apart.
         StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock), clock,
                 UUID.randomUUID(), getLogger());

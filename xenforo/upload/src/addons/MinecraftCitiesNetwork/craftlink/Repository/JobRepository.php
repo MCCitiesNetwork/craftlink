@@ -105,7 +105,16 @@ class JobRepository extends Repository
 	/** Deletes the job if this key is still its last claimant, even after its lease ran out. */
 	public function complete(int $jobId, int $apiKeyId): bool
 	{
-		return $this->db()->delete(self::TABLE, 'job_id = ? AND claimed_by = ?', [$jobId, $apiKeyId]) === 1;
+		return $this->completeAll([$jobId], $apiKeyId) === 1;
+	}
+
+	/**
+	 * Completes those of these jobs the key holds, and leaves the rest to the servers that hold them.
+	 * Returns how many it completed.
+	 */
+	public function completeAll(array $jobIds, int $apiKeyId): int
+	{
+		return $this->db()->delete(self::TABLE, 'job_id IN (' . $this->db()->quote($jobIds) . ') AND claimed_by = ?', $apiKeyId);
 	}
 
 	/** Releases the job for another try. After MAX_ATTEMPTS it is marked failed and logged. */

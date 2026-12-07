@@ -1,7 +1,9 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
 import com.minecraftcitiesnetwork.craftlink.Outage;
+import java.time.Duration;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** A request to the forum that did not succeed, and which kind of failure it was. */
 public final class ForumException extends RuntimeException {
@@ -25,19 +27,32 @@ public final class ForumException extends RuntimeException {
     }
 
     private final Kind kind;
+    private final @Nullable Duration retryAfter;
 
     public ForumException(@NotNull Kind kind, @NotNull String message) {
+        this(kind, message, (Duration) null);
+    }
+
+    /** @param retryAfter how long the forum, or a proxy in front of it, asked to be left alone, if it said */
+    public ForumException(@NotNull Kind kind, @NotNull String message, @Nullable Duration retryAfter) {
         super(message);
         this.kind = kind;
+        this.retryAfter = retryAfter;
     }
 
     public ForumException(@NotNull Kind kind, @NotNull String message, @NotNull Throwable cause) {
         super(message, cause);
         this.kind = kind;
+        this.retryAfter = null;
     }
 
     public @NotNull Kind kind() {
         return this.kind;
+    }
+
+    /** How long the forum asked to be left alone (a Retry-After header in seconds), or null when it didn't say. */
+    public @Nullable Duration retryAfter() {
+        return this.retryAfter;
     }
 
     /**

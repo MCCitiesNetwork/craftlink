@@ -3,6 +3,8 @@ package com.minecraftcitiesnetwork.craftlink;
 import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
+import com.minecraftcitiesnetwork.craftlink.forum.GroupReport;
+import com.minecraftcitiesnetwork.craftlink.forum.GroupResult;
 import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
@@ -12,27 +14,30 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /** A scripted ForumApi that records what was sent to it. Each reply is a supplier, so a test can make it throw. */
 public final class FakeForumApi implements ForumApi {
 
     public static final Duration LEASE = Duration.ofSeconds(60);
 
-    public Supplier<Handshake> handshake = () -> new Handshake(1, "Survival");
+    public Supplier<Handshake> handshake = () -> new Handshake(1, "Survival", true);
     public Supplier<ClaimedJobs> claim = () -> claimed(List.of());
     public Supplier<LinkCodeOutcome> linkCode = failing(ForumException.Kind.SERVER_ERROR);
+    /** Runs once per group batch, so it can throw for the whole batch. */
     public Runnable groupReply = () -> { };
+    /** Each report's result. */
+    public Function<GroupReport, GroupResult> groupResults = report -> GroupResult.TAKEN;
     public Runnable statusReply = () -> { };
     /** Whether a status reply says the key is shared. */
     public BooleanSupplier sharedKey = () -> false;
     public Runnable failReply = () -> { };
+    /** Runs once per batch of job reports, so it can throw for the whole batch. */
     public Runnable completeReply = () -> { };
     /** One entry per report: the player, name, sorted groups and sorted tracks. */
     public final List<String> reports = new ArrayList<>();
@@ -42,7 +47,10 @@ public final class FakeForumApi implements ForumApi {
     public final Map<Long, String> failed = new LinkedHashMap<>();
     public int handshakeCalls;
     public int claimCalls;
+    public final List<Integer> claimLimits = new ArrayList<>();
     public int linkCodeCalls;
+    public int groupBatches;
+    public int completeBatches;
 
     /** A reply that throws this kind of failure. */
     public static <T> @NotNull Supplier<T> failing(ForumException.@NotNull Kind kind) {
@@ -75,14 +83,21 @@ public final class FakeForumApi implements ForumApi {
     @Override
     public @NotNull ClaimedJobs claimJobs(int limit) {
         this.claimCalls++;
+        this.claimLimits.add(limit);
         return this.claim.get();
     }
 
     @Override
-    public void reportGroups(@NotNull UUID player, @Nullable String name, @NotNull Set<String> groups,
-                             @NotNull Set<String> tracks) {
-        this.reports.add(player + " " + name + " " + new TreeSet<>(groups) + " " + new TreeSet<>(tracks));
+    public @NotNull List<GroupResult> reportGroups(@NotNull List<GroupReport> batch) {
+        this.groupBatches++;
         this.groupReply.run();
+        List<GroupResult> results = new ArrayList<>();
+        for (GroupReport report : batch) {
+            this.reports.add(report.player() + " " + report.name() + " " + new TreeSet<>(report.groups()) + " "
+                    + new TreeSet<>(report.tracks()));
+            results.add(this.groupResults.apply(report));
+        }
+        return results;
     }
 
     @Override
@@ -94,9 +109,10 @@ public final class FakeForumApi implements ForumApi {
     }
 
     @Override
-    public void complete(long jobId) {
+    public void complete(@NotNull List<Long> jobIds) {
+        this.completeBatches++;
         this.completeReply.run();
-        this.completed.add(jobId);
+        this.completed.addAll(jobIds);
     }
 
     @Override

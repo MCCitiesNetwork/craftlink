@@ -8,6 +8,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -28,13 +30,14 @@ public final class HttpForumApi implements ForumApi {
 
     private static final String ALREADY_LINKED = "craftlink_already_linked";
     private static final String NOT_HELD = "craftlink_job_not_held";
-    private static final String NOT_LINKED = "craftlink_not_linked";
     // XenForo's codes for a missing or unknown key. A missing key comes back as 400, not 401.
     private static final Set<String> KEY_ERRORS = Set.of("no_api_key_in_request", "api_key_not_found");
 
     private final HttpClient http;
     private final Supplier<ForumConnection> connection;
     private final Duration timeout;
+    // Whether the forum said at the last handshake that it takes batches. Older forums get one request per item.
+    private volatile boolean batch;
 
     /**
      * @param http built with HTTP/1.1, so no server is offered an h2c upgrade it may reject
@@ -53,7 +56,9 @@ public final class HttpForumApi implements ForumApi {
 
     @Override
     public @NotNull Handshake handshake() {
-        return ForumJson.handshake(send("GET", "handshake", null).successBody());
+        Handshake handshake = ForumJson.handshake(send("GET", "handshake", null).successBody());
+        this.batch = handshake.batch();
+        return handshake;
     }
 
     @Override
@@ -76,16 +81,52 @@ public final class HttpForumApi implements ForumApi {
     }
 
     @Override
-    public void reportGroups(@NotNull UUID player, @Nullable String name, @NotNull Set<String> groups,
-                             @NotNull Set<String> tracks) {
-        JsonObject body = new JsonObject();
-        body.addProperty("uuid", player.toString());
-        if (name != null) {
-            body.addProperty("name", name);
+    public @NotNull List<GroupResult> reportGroups(@NotNull List<GroupReport> reports) {
+        if (!this.batch) {
+            return reportOneAtATime(reports);
         }
-        body.add("groups", sortedArray(groups));
-        body.add("tracks", sortedArray(tracks));
-        send("POST", "players/groups", body).successUnless(404, NOT_LINKED);
+        JsonArray players = new JsonArray();
+        reports.forEach(report -> players.add(reportBody(report)));
+        JsonObject body = new JsonObject();
+        body.add("players", players);
+        return ForumJson.groupResults(send("POST", "players/groups-batch", body).successBody(), reports.size());
+    }
+
+    /**
+     * For a forum without batches: one request per player. A server error fails that player and sends
+     * no more, since the whole forum may be failing. An outage is thrown.
+     */
+    private @NotNull List<GroupResult> reportOneAtATime(@NotNull List<GroupReport> reports) {
+        List<GroupResult> results = new ArrayList<>();
+        boolean serverError = false;
+        for (GroupReport report : reports) {
+            if (serverError) {
+                results.add(GroupResult.NOT_SENT);
+                continue;
+            }
+            try {
+                send("POST", "players/groups", reportBody(report)).successUnless(404, ForumJson.NOT_LINKED);
+                results.add(GroupResult.TAKEN);
+            } catch (ForumException failure) {
+                if (ForumException.isOutage(failure)) {
+                    throw failure;
+                }
+                serverError = failure.kind() == ForumException.Kind.SERVER_ERROR;
+                results.add(serverError ? GroupResult.STORE_FAILED : GroupResult.refused(failure.getMessage()));
+            }
+        }
+        return results;
+    }
+
+    private static @NotNull JsonObject reportBody(@NotNull GroupReport report) {
+        JsonObject body = new JsonObject();
+        body.addProperty("uuid", report.player().toString());
+        if (report.name() != null) {
+            body.addProperty("name", report.name());
+        }
+        body.add("groups", sortedArray(report.groups()));
+        body.add("tracks", sortedArray(report.tracks()));
+        return body;
     }
 
     @Override
@@ -98,8 +139,18 @@ public final class HttpForumApi implements ForumApi {
     }
 
     @Override
-    public void complete(long jobId) {
-        send("POST", "jobs/" + jobId + "/complete", null).successUnless(404, NOT_HELD);
+    public void complete(@NotNull List<Long> jobIds) {
+        if (!this.batch) {
+            for (long jobId : jobIds) {
+                send("POST", "jobs/" + jobId + "/complete", null).successUnless(404, NOT_HELD);
+            }
+            return;
+        }
+        JsonArray ids = new JsonArray();
+        jobIds.forEach(ids::add);
+        JsonObject body = new JsonObject();
+        body.add("ids", ids);
+        send("POST", "jobs/complete-batch", body).successBody();
     }
 
     @Override
@@ -132,7 +183,7 @@ public final class HttpForumApi implements ForumApi {
                 this.http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString());
         try {
             HttpResponse<String> response = exchange.get(this.timeout.toNanos(), TimeUnit.NANOSECONDS);
-            return new Reply(response.statusCode(), response.body());
+            return new Reply(response.statusCode(), response.body(), retryAfter(response));
         } catch (TimeoutException ex) {
             exchange.cancel(true);
             throw new ForumException(ForumException.Kind.UNREACHABLE,
@@ -146,6 +197,14 @@ public final class HttpForumApi implements ForumApi {
         }
     }
 
+    /** A Retry-After header in seconds, as rate limiters send it; null when missing or a date. */
+    private static @Nullable Duration retryAfter(@NotNull HttpResponse<String> response) {
+        return response.headers().firstValue("Retry-After")
+                .filter(value -> value.trim().matches("\\d{1,9}"))
+                .map(value -> Duration.ofSeconds(Long.parseLong(value.trim())))
+                .orElse(null);
+    }
+
     private static @NotNull JsonArray sortedArray(@NotNull Set<String> values) {
         JsonArray array = new JsonArray();
         // Sorted, so the same report always has the same body.
@@ -154,7 +213,7 @@ public final class HttpForumApi implements ForumApi {
     }
 
     /** One forum reply. Every way a reply can fail is decided here. */
-    private record Reply(int status, @NotNull String body) {
+    private record Reply(int status, @NotNull String body, @Nullable Duration retryAfter) {
 
         /** The error, when the reply is exactly this expected one. */
         @NotNull Optional<ForumError> expectedError(int expectedStatus, @NotNull String code) {
@@ -176,21 +235,26 @@ public final class HttpForumApi implements ForumApi {
             }
             Optional<ForumError> error = ForumJson.error(this.body);
             String detail = error.map(e -> e.code() + ": " + e.message()).orElse("HTTP " + this.status);
+            ForumException.Kind kind;
+            String message;
             if (this.status == 401 || this.status == 403 || error.map(e -> KEY_ERRORS.contains(e.code())).orElse(false)) {
-                throw new ForumException(ForumException.Kind.KEY_REJECTED, detail);
-            }
-            if (this.status == 429) {
+                kind = ForumException.Kind.KEY_REJECTED;
+                message = detail;
+            } else if (this.status == 429) {
                 // Rate limited, by the forum or a proxy in front of it: wait, like an outage.
-                throw new ForumException(ForumException.Kind.UNREACHABLE, "The forum is turning away too many requests: "
-                        + detail);
+                kind = ForumException.Kind.UNREACHABLE;
+                message = "The forum is turning away too many requests: " + detail;
+            } else if (proxyAnswered(this.status)) {
+                kind = ForumException.Kind.UNREACHABLE;
+                message = "The forum can't be reached: " + detail;
+            } else if (this.status >= 500) {
+                kind = ForumException.Kind.SERVER_ERROR;
+                message = "The forum had an error: " + detail;
+            } else {
+                kind = ForumException.Kind.BAD_RESPONSE;
+                message = "Unexpected reply from the forum: " + detail;
             }
-            if (proxyAnswered(this.status)) {
-                throw new ForumException(ForumException.Kind.UNREACHABLE, "The forum can't be reached: " + detail);
-            }
-            if (this.status >= 500) {
-                throw new ForumException(ForumException.Kind.SERVER_ERROR, "The forum had an error: " + detail);
-            }
-            throw new ForumException(ForumException.Kind.BAD_RESPONSE, "Unexpected reply from the forum: " + detail);
+            throw new ForumException(kind, message, this.retryAfter);
         }
 
         /**

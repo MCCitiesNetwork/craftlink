@@ -25,13 +25,41 @@ abstract class AbstractServerController extends AbstractController
 	{
 	}
 
+	public const MAX_BATCH = 50;
+
+	// The refusals a player's details can get: each code's phrase and HTTP status.
+	protected const ERRORS = [
+		'craftlink_invalid_uuid' => ['mcn_craftlink_invalid_uuid', 400],
+		'craftlink_invalid_name' => ['mcn_craftlink_invalid_name', 400],
+		'craftlink_invalid_groups' => ['mcn_craftlink_invalid_groups', 400],
+		'craftlink_not_linked' => ['mcn_craftlink_not_linked_api', 404],
+	];
+
+	/** The error reply for one of ERRORS' codes. */
+	protected function codeError(string $code)
+	{
+		[$phrase, $status] = self::ERRORS[$code];
+		return $this->apiError(\XF::phrase($phrase), $code, null, $status);
+	}
+
+	/** Whether the value is a list of 1 to MAX_BATCH items, as every batch call takes. */
+	protected function isBatch($value): bool
+	{
+		return is_array($value) && $value && count($value) <= self::MAX_BATCH && array_values($value) === $value;
+	}
+
+	protected function invalidBatch()
+	{
+		return $this->apiError(\XF::phrase('mcn_craftlink_invalid_batch', ['max' => self::MAX_BATCH]), 'craftlink_invalid_batch', null, 400);
+	}
+
 	/** The UUID in the uuid input, lower case with hyphens; a 400 reply when it isn't one. */
 	protected function assertUuidInput(): string
 	{
 		$uuid = MinecraftId::uuid($this->filter('uuid', 'str'));
 		if ($uuid === null)
 		{
-			throw $this->exception($this->apiError(\XF::phrase('mcn_craftlink_invalid_uuid'), 'craftlink_invalid_uuid', null, 400));
+			throw $this->exception($this->codeError('craftlink_invalid_uuid'));
 		}
 		return $uuid;
 	}
@@ -42,7 +70,7 @@ abstract class AbstractServerController extends AbstractController
 		$name = MinecraftId::name($this->filter('name', 'str'));
 		if ($name === null)
 		{
-			throw $this->exception($this->apiError(\XF::phrase('mcn_craftlink_invalid_name'), 'craftlink_invalid_name', null, 400));
+			throw $this->exception($this->codeError('craftlink_invalid_name'));
 		}
 		return $name;
 	}

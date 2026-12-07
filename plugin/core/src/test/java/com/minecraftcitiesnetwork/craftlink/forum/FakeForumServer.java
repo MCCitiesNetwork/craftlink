@@ -7,6 +7,8 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,6 +24,9 @@ final class FakeForumServer implements AutoCloseable {
     private final HttpServer server;
     private volatile int status = 200;
     private volatile String responseBody = "{}";
+    // Replies for routes starting with a prefix, ahead of the default one.
+    private final Map<String, Reply> routeReplies = new ConcurrentHashMap<>();
+    private final Map<String, String> headers = new ConcurrentHashMap<>();
     private volatile long stallMillis;
 
     FakeForumServer() throws IOException {
@@ -34,9 +39,13 @@ final class FakeForumServer implements AutoCloseable {
                         query == null ? "" : query, exchange.getRequestHeaders().getFirst("XF-Api-Key"),
                         exchange.getRequestHeaders().getFirst("Content-Type"), body));
             }
-            byte[] bytes = this.responseBody.getBytes(StandardCharsets.UTF_8);
+            String route = query == null ? "" : query;
+            Reply reply = this.routeReplies.entrySet().stream().filter(e -> route.startsWith(e.getKey()))
+                    .map(Map.Entry::getValue).findFirst().orElse(new Reply(this.status, this.responseBody));
+            byte[] bytes = reply.body().getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(this.status, bytes.length);
+            this.headers.forEach((name, value) -> exchange.getResponseHeaders().add(name, value));
+            exchange.sendResponseHeaders(reply.status(), bytes.length);
             sleep(this.stallMillis);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(bytes);
@@ -63,6 +72,16 @@ final class FakeForumServer implements AutoCloseable {
         this.responseBody = body;
     }
 
+    /** Answers routes starting with this prefix, such as {@code api/craftlink/handshake}, this way. */
+    void respondTo(@NotNull String routePrefix, int newStatus, @NotNull String body) {
+        this.routeReplies.put(routePrefix, new Reply(newStatus, body));
+    }
+
+    /** Adds this header to every reply. */
+    void header(@NotNull String name, @NotNull String value) {
+        this.headers.put(name, value);
+    }
+
     @NotNull String baseUrl() {
         return "http://127.0.0.1:" + this.server.getAddress().getPort();
     }
@@ -79,5 +98,8 @@ final class FakeForumServer implements AutoCloseable {
     @Override
     public void close() {
         this.server.stop(0);
+    }
+
+    private record Reply(int status, String body) {
     }
 }

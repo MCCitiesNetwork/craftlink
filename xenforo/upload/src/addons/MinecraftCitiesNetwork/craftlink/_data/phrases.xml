@@ -28,6 +28,7 @@
   <phrase title="mcn_craftlink_import_reason_linked_to_other" version_id="10370" version_string="0.1.3"><![CDATA[already linked to another user in CraftLink]]></phrase>
   <phrase title="mcn_craftlink_import_title" version_id="10370" version_string="0.1.3"><![CDATA[Import from MineSync]]></phrase>
   <phrase title="mcn_craftlink_importing" version_id="10370" version_string="0.1.3"><![CDATA[Importing MineSync links]]></phrase>
+  <phrase title="mcn_craftlink_invalid_batch" version_id="10370" version_string="0.1.3"><![CDATA[A batch must be a list of 1 to {max} items.]]></phrase>
   <phrase title="mcn_craftlink_invalid_groups" version_id="10370" version_string="0.1.3"><![CDATA[Groups and tracks must be lists of names.]]></phrase>
   <phrase title="mcn_craftlink_invalid_name" version_id="10370" version_string="0.1.3"><![CDATA[That is not a valid Minecraft name.]]></phrase>
   <phrase title="mcn_craftlink_invalid_status" version_id="10370" version_string="0.1.3"><![CDATA[Player counts must be whole numbers of 0 or more, and the instance ID a UUID.]]></phrase>

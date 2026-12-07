@@ -5,6 +5,7 @@ import com.minecraftcitiesnetwork.craftlink.FakeForumApi;
 import com.minecraftcitiesnetwork.craftlink.MutableClock;
 import com.minecraftcitiesnetwork.craftlink.RecordingLog;
 import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
+import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
@@ -66,7 +67,7 @@ class PollerTest {
 
     @Test
     void aDifferentApiVersionIsRefusedAndNamesBothVersions() {
-        this.forum.handshake = () -> new Handshake(2, "Survival");
+        this.forum.handshake = () -> new Handshake(2, "Survival", true);
 
         this.poller.pollOnce();
 
@@ -83,7 +84,7 @@ class PollerTest {
         Assertions.assertEquals(ConnectionStatus.State.NOT_CONNECTED, this.poller.state());
         Assertions.assertEquals(0, this.forum.claimCalls);
 
-        this.forum.handshake = () -> new Handshake(1, "Survival");
+        this.forum.handshake = () -> new Handshake(1, "Survival", true);
         this.poller.pollOnce();
 
         Assertions.assertEquals(ConnectionStatus.State.CONNECTED, this.poller.state());
@@ -240,7 +241,7 @@ class PollerTest {
     @Test
     void aPermissionPluginOutageInOneFollowUpStillRunsTheNext() {
         List<String> ran = new ArrayList<>();
-        Poller outage = new Poller(this.forum, new JobDispatcher(this.forum, Map.of(), this.log.logger), List.of(
+        Poller outage = new Poller(this.forum, new JobDispatcher(this.forum, Map.of(), Map.of(), this.log.logger), List.of(
                 stopping -> {
                     throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
                 },
@@ -265,14 +266,24 @@ class PollerTest {
     }
 
     @Test
-    void aFullBatchThatRanStillPollsAgainAtOnceWhenOnlyAFollowUpMetAnOutage() {
+    void aFullBatchThatRanStillPollsAgainSoonWhenOnlyAFollowUpMetAnOutage() {
         this.followUp = stopping -> {
             throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
         };
         this.forum.claim = () -> FakeForumApi.claimed(
                 IntStream.range(0, Poller.CLAIM_LIMIT).mapToObj(PollerTest::job).toList());
 
-        Assertions.assertEquals(0, this.poller.pollOnce());
+        Assertions.assertEquals(Poller.BATCH_PAUSE_SECONDS, this.poller.pollOnce());
+    }
+
+    @Test
+    void aForumWithoutBatchCallsIsClaimedFromInSmallerBatches() {
+        this.forum.handshake = () -> new Handshake(1, "Survival", false);
+        this.forum.claim = () -> FakeForumApi.claimed(
+                IntStream.range(0, Poller.CLAIM_LIMIT_WITHOUT_BATCH).mapToObj(PollerTest::job).toList());
+
+        Assertions.assertEquals(Poller.BATCH_PAUSE_SECONDS, this.poller.pollOnce(), "a full small batch still means more wait");
+        Assertions.assertEquals(List.of(Poller.CLAIM_LIMIT_WITHOUT_BATCH), this.forum.claimLimits);
     }
 
     @Test
@@ -413,21 +424,44 @@ class PollerTest {
     }
 
     @Test
-    void aFullBatchThatRanOutOfLeaseStillPollsAgainAtOnce() {
+    void aFullBatchThatRanOutOfLeaseStillPollsAgainSoon() {
         MutableClock moving = new MutableClock(NOW);
         Poller slow = poller((job, deadline) -> moving.now = deadline, moving);
         this.forum.claim = () -> FakeForumApi.claimed(
                 IntStream.range(0, Poller.CLAIM_LIMIT).mapToObj(PollerTest::job).toList());
 
-        Assertions.assertEquals(0, slow.pollOnce(), "the rest are held, but more jobs are likely waiting");
+        Assertions.assertEquals(Poller.BATCH_PAUSE_SECONDS, slow.pollOnce(), "the rest are held, but more jobs are likely waiting");
     }
 
     @Test
-    void aFullBatchOfJobsPollsAgainAtOnce() {
+    void aFullBatchOfJobsPollsAgainAfterAShortPause() {
+        // More jobs are likely waiting, but back-to-back cycles would run into rate limits in front of the forum.
         this.forum.claim = () -> FakeForumApi.claimed(
                 IntStream.range(0, Poller.CLAIM_LIMIT).mapToObj(PollerTest::job).toList());
 
-        Assertions.assertEquals(0, this.poller.pollOnce());
+        Assertions.assertEquals(Poller.BATCH_PAUSE_SECONDS, this.poller.pollOnce());
+        Assertions.assertTrue(Poller.BATCH_PAUSE_SECONDS > 0 && Poller.BATCH_PAUSE_SECONDS < 10);
+    }
+
+    @Test
+    void aBatchClaimsAsManyJobsAsTheForumAllows() {
+        Assertions.assertEquals(ForumApi.BATCH_LIMIT, Poller.CLAIM_LIMIT);
+    }
+
+    @Test
+    void aRateLimitWaitsAsLongAsTheForumAsksUpToTheLongestBackoff() {
+        long[] asked = {42};
+        this.forum.claim = () -> {
+            throw new ForumException(ForumException.Kind.UNREACHABLE, "429", Duration.ofSeconds(asked[0]));
+        };
+        Assertions.assertEquals(42, this.poller.pollOnce());
+
+        asked[0] = 100_000;
+        Assertions.assertEquals(Backoff.MAX_SECONDS, this.poller.pollOnce());
+
+        asked[0] = 1;
+        long backoff = this.poller.pollOnce();
+        Assertions.assertTrue(backoff > 1, "a shorter ask than the backoff's own delay waits the backoff: " + backoff);
     }
 
     @Test
@@ -475,7 +509,7 @@ class PollerTest {
     void aReconnectAfterARejectedKeyConnects() {
         this.forum.handshake = FakeForumApi.failing(ForumException.Kind.KEY_REJECTED);
         this.poller.pollOnce();
-        this.forum.handshake = () -> new Handshake(1, "Survival");
+        this.forum.handshake = () -> new Handshake(1, "Survival", true);
 
         this.poller.reconnect();
         this.poller.pollOnce();
@@ -486,7 +520,7 @@ class PollerTest {
 
     /** A poller whose "linked" jobs go to this handler, with one follow-up and a 10-second base interval. */
     private @NotNull Poller poller(@NotNull JobHandler linked, @NotNull Clock clock) {
-        return new Poller(this.forum, new JobDispatcher(this.forum, Map.of("linked", linked), this.log.logger),
+        return new Poller(this.forum, new JobDispatcher(this.forum, Map.of("linked", linked), Map.of(), this.log.logger),
                 List.of(stopping -> this.followUp.run(stopping)), new Backoff(() -> 10), clock, this.log.logger);
     }
 

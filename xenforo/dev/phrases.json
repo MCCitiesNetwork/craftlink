@@ -79,5 +79,6 @@
   "mcn_craftlink_import_more_problems": "…and {count} more",
   "mcn_craftlink_resync_groups": "Resync groups",
   "mcn_craftlink_resync_queued": "Asked the game servers for the groups again. They update within a minute.",
-  "mcn_craftlink_resync_member_question": "Ask the game servers to report the groups of Minecraft account <b>{name}</b> again?"
+  "mcn_craftlink_resync_member_question": "Ask the game servers to report the groups of Minecraft account <b>{name}</b> again?",
+  "mcn_craftlink_invalid_batch": "A batch must be a list of 1 to {max} items."
 }

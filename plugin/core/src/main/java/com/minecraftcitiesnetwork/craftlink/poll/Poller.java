@@ -5,7 +5,6 @@ import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
-import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import java.time.Clock;
 import java.time.Duration;
@@ -31,7 +30,18 @@ import org.jetbrains.annotations.Nullable;
 public final class Poller {
 
     private static final int API_VERSION = 1;
-    public static final int CLAIM_LIMIT = 20;
+    public static final int CLAIM_LIMIT = ForumApi.BATCH_LIMIT;
+    /**
+     * The claim limit on a forum without batch calls, which costs a request per job: what it was before
+     * batches, so an old forum sees no bigger bursts than it did.
+     */
+    public static final int CLAIM_LIMIT_WITHOUT_BATCH = 20;
+    /**
+     * The wait before the next cycle when more jobs are likely waiting: short, so a backlog drains
+     * quickly, but not none, so a long backlog stays under the rate limits often found in front of a
+     * forum (about three requests a cycle).
+     */
+    public static final long BATCH_PAUSE_SECONDS = 2;
     /**
      * Jobs stop starting this long before their lease runs out: time for the work itself, then a
      * full request to report it, so the report lands while this server still holds the job.
@@ -50,6 +60,8 @@ public final class Poller {
     private volatile @Nullable String serverName;
     private volatile @Nullable Instant lastSuccess;
     private volatile boolean stopping;
+    // Set from the handshake. Only used on the CraftLink thread.
+    private int claimLimit = CLAIM_LIMIT;
     // What holds sync up right now, or null. Written on the CraftLink thread, read by /craftlink status.
     private volatile @Nullable String heldUpBy;
 
@@ -78,6 +90,7 @@ public final class Poller {
             return false;
         }
         this.serverName = handshake.serverName();
+        this.claimLimit = handshake.batch() ? CLAIM_LIMIT : CLAIM_LIMIT_WITHOUT_BATCH;
         this.state = ConnectionStatus.State.CONNECTED;
         return true;
     }
@@ -96,12 +109,14 @@ public final class Poller {
             }
             boolean moreWaiting = cycle();
             recordSuccess();
-            return moreWaiting ? 0 : this.backoff.delaySeconds();
+            return moreWaiting ? BATCH_PAUSE_SECONDS : this.backoff.delaySeconds();
         } catch (ForumException failure) {
             // Whatever held sync up can't be checked until the forum answers, so it isn't shown meanwhile.
             this.heldUpBy = null;
             recordFailure(failure);
-            return this.backoff.delaySeconds();
+            // A rate limiter that says how long to wait is believed, up to the longest backoff.
+            long asked = failure.retryAfter() == null ? 0 : Math.min(failure.retryAfter().toSeconds(), Backoff.MAX_SECONDS);
+            return Math.max(this.backoff.delaySeconds(), asked);
         }
     }
 
@@ -153,14 +168,14 @@ public final class Poller {
      * follow-ups. While a full batch of reports is still owed, nothing is claimed: more jobs whose
      * reports can't land would only add to them.
      *
-     * @return whether more jobs are likely waiting, so the next cycle can start at once: the batch was
+     * @return whether more jobs are likely waiting, so the next cycle can start soon: the batch was
      *         full and none met an outage (a batch an outage stopped is still held, so claiming again
      *         at once would only loop)
      */
     private boolean cycle() {
         // First, so a job whose work ran here is reported before it can be claimed again.
-        this.dispatcher.sendOwedReports(CLAIM_LIMIT);
-        boolean claiming = this.dispatcher.owedCount() < CLAIM_LIMIT;
+        this.dispatcher.sendOwedReports(this.claimLimit);
+        boolean claiming = this.dispatcher.owedCount() < this.claimLimit;
         String heldUp = claiming ? null : REPORTS_NOT_LANDING;
         boolean moreWaiting = false;
         try {
@@ -183,7 +198,7 @@ public final class Poller {
     }
 
     /**
-     * Claims jobs and runs them one at a time. Jobs left when the deadline passes are not started: the
+     * Claims jobs and runs them through the dispatcher. Jobs left when the deadline passes are not started: the
      * forum hands them out again when the lease ends, without a request and without counting a failed
      * attempt. So are the jobs left after one meets an {@link Outage}, which is thrown, since they would
      * likely meet it too. A lease too short to leave any time for work is a bad response, so it is
@@ -194,21 +209,16 @@ public final class Poller {
     private boolean claimAndRun() {
         // Read before the claim is sent, so the deadline errs early, never late.
         Instant claimedAt = this.clock.instant();
-        ClaimedJobs claimed = this.forum.claimJobs(CLAIM_LIMIT);
+        ClaimedJobs claimed = this.forum.claimJobs(this.claimLimit);
         if (claimed.lease().compareTo(LEASE_MARGIN) <= 0) {
             throw new ForumException(ForumException.Kind.BAD_RESPONSE, "The forum holds jobs for "
                     + claimed.lease().toSeconds() + " seconds, which leaves no time to run them. It must be over "
                     + LEASE_MARGIN.toSeconds() + " seconds");
         }
         Instant deadline = claimedAt.plus(claimed.lease()).minus(LEASE_MARGIN);
-        for (Job job : claimed.jobs()) {
-            if (this.stopping || !this.clock.instant().isBefore(deadline)) {
-                // Stopping, or out of lease: leave the rest for later, but still send the group and status reports.
-                break;
-            }
-            this.dispatcher.dispatch(job, deadline);
-        }
-        return claimed.jobs().size() >= CLAIM_LIMIT;
+        // Stopping, or out of lease: the rest are left for later, but the group and status reports still go out.
+        this.dispatcher.run(claimed.jobs(), deadline, () -> !this.stopping && this.clock.instant().isBefore(deadline));
+        return claimed.jobs().size() >= this.claimLimit;
     }
 
     /** Keeps what holds sync up for the status, and logs when it starts once and when it ends once. */

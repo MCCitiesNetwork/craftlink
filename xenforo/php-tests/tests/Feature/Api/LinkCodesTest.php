@@ -20,6 +20,7 @@ class LinkCodesTest extends TestCase
 		$this->assertSame('Survival', $body['server_name']);
 		$this->assertSame(\XF::app()->addOnManager()->getById('MinecraftCitiesNetwork/craftlink')->version_string,
 			$body['addon_version']);
+		$this->assertSame(['batch'], $body['features']);
 	}
 
 	public function test_a_link_code_is_issued_for_ten_minutes_and_remembers_the_key(): void

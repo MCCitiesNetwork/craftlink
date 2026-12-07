@@ -5,12 +5,12 @@ namespace MinecraftCitiesNetwork\craftlink\Api\Controller;
 use MinecraftCitiesNetwork\craftlink\Repository\JobRepository;
 use XF\Mvc\ParameterBag;
 
-/** api/craftlink/jobs/claim, jobs/{id}/complete and jobs/{id}/fail. See contract/v1. */
+/** api/craftlink/jobs/claim, jobs/{id}/complete, jobs/complete-batch and jobs/{id}/fail. See contract/v1. */
 class Jobs extends AbstractServerController
 {
 	public const LEASE_SECONDS = 60;
 	public const DEFAULT_LIMIT = 20;
-	public const MAX_LIMIT = 50;
+	public const MAX_LIMIT = self::MAX_BATCH;
 
 	public function actionPostClaim()
 	{
@@ -39,6 +39,20 @@ class Jobs extends AbstractServerController
 		{
 			return $this->notHeld();
 		}
+
+		return $this->apiSuccess();
+	}
+
+	/** Completes the listed jobs this server holds, and ignores the rest, as complete does one at a time. */
+	public function actionPostCompleteBatch()
+	{
+		$ids = $this->request->get('ids');
+		if (!$this->isBatch($ids) || array_filter($ids, fn($id) => !is_int($id) || $id < 1))
+		{
+			return $this->invalidBatch();
+		}
+
+		$this->getJobRepo()->completeAll($ids, \XF::apiKey()->api_key_id);
 
 		return $this->apiSuccess();
 	}

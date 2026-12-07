@@ -18,6 +18,8 @@ Message texts in the samples are only examples. The contract fixes the keys and 
 
 Checks the key and reports the versions. The plugin calls it on start and on reload, and works only when `api_version` matches its own.
 
+`features` lists what the forum offers beyond version 1's first calls. A forum without the list offers none of them. `batch` means `POST players/groups-batch` and `POST jobs/complete-batch` exist; without it, the plugin makes the single calls instead.
+
 - Response: `handshake.response.json`
 
 ### `POST link-codes`
@@ -54,6 +56,14 @@ Reports a job done, and the forum deletes it. A server may complete a job after 
 - Response: `job-complete.response.json`
 - When another server now holds the job: 404 with code `craftlink_job_not_held`. The plugin treats this as done, because that server will finish it.
 
+### `POST jobs/complete-batch`
+
+Reports up to 50 jobs done in one request, by `ids`, a list of job ids. The forum completes those this server holds, by the same rule as `complete`, and ignores the rest, which another server now holds or which are already gone. Needs the `batch` feature.
+
+- Request: `jobs-complete-batch.request.json`
+- Response: `jobs-complete-batch.response.json`
+- When `ids` isn't a list of 1–50 whole numbers: 400 with code `craftlink_invalid_batch`.
+
 ### `POST jobs/{id}/fail`
 
 Reports a job that couldn't be done. The job goes back in the queue. After 10 failures it is marked failed, written to XenForo's error log, and never handed out again.
@@ -71,6 +81,14 @@ Reports a player's LuckPerms groups and tracks. The forum stores them on the pla
 - Response: `players-groups.response.json`
 - When the player isn't linked: 404 with code `craftlink_not_linked`. Nothing is stored, and the plugin treats it as done. Sample: `players-groups.not-linked.response.json`
 - Invalid input: 400 with code `craftlink_invalid_uuid`, `craftlink_invalid_name` or `craftlink_invalid_groups`.
+
+### `POST players/groups-batch`
+
+Reports up to 50 players' groups in one request. `players` is a list of items, each shaped like the body of `POST players/groups`. The forum checks and stores each one on its own, so a refused or failing player holds up no one. Needs the `batch` feature.
+
+- Request: `players-groups-batch.request.json`
+- Response: `players-groups-batch.response.json`. `results` has one item per player, in the order sent: the `uuid` as sent, and `code`. `code` is null when the groups were stored, the code `POST players/groups` would refuse the player with (`craftlink_not_linked`, `craftlink_invalid_uuid`, `craftlink_invalid_name`, `craftlink_invalid_groups`), or `craftlink_report_failed` when storing failed on the forum, which is written to its error log.
+- When `players` isn't a list of 1–50 objects: 400 with code `craftlink_invalid_batch`.
 
 ### `POST servers/status`
 

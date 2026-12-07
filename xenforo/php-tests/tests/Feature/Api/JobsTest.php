@@ -57,6 +57,33 @@ class JobsTest extends TestCase
 		$this->assertDatabaseMissing('xf_mcn_craftlink_job', ['job_id' => $job]);
 	}
 
+	public function test_completing_a_batch_deletes_the_jobs_this_server_holds_and_ignores_the_rest(): void
+	{
+		$mine = [$this->queueJob('linked'), $this->queueJob('resync')];
+		$theirs = $this->queueJob('linked', self::B);
+		$this->actingAsServer(self::A);
+		$this->claim();
+		$this->actingAsServer(self::B);
+		$this->claim();
+		$this->actingAsServer(self::A);
+
+		$body = $this->apiBody($this->api('POST', 'jobs/complete-batch', ['ids' => [...$mine, $theirs, 999999]]));
+
+		$this->assertSame(['success' => true], $body);
+		$this->assertSame([$theirs], array_map('intval', \XF::db()->fetchAllColumn('SELECT job_id FROM xf_mcn_craftlink_job')));
+	}
+
+	public function test_a_batch_of_ids_must_be_a_list_of_1_to_50(): void
+	{
+		$this->actingAsServer(self::A);
+
+		foreach ([[], range(1, 51), 'abc', ['x'], ['id' => 1]] AS $ids)
+		{
+			$this->assertApiError($this->api('POST', 'jobs/complete-batch', ['ids' => $ids]), 400, 'craftlink_invalid_batch');
+		}
+		$this->assertApiError($this->api('POST', 'jobs/complete-batch'), 400, 'craftlink_invalid_batch');
+	}
+
 	public function test_failing_releases_the_job_and_counts_the_attempt(): void
 	{
 		$job = $this->queueJob('linked');

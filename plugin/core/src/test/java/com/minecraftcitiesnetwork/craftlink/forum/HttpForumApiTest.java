@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.function.Executable;
 class HttpForumApiTest {
 
     private static final UUID NOTCH = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
+    private static final UUID JEB = UUID.fromString("853c80ef-3c37-49fd-aa49-938b674adae6");
     private static final UUID INSTANCE = UUID.fromString("5b4c7f0e-2d2a-4f8e-9a51-3c1e7b2f6d90");
 
     private FakeForumServer server;
@@ -190,12 +192,35 @@ class HttpForumApiTest {
     }
 
     @Test
-    void completingPostsToTheJobsPath() {
+    void theHandshakeSaysWhetherTheForumTakesBatches() {
+        this.server.respond(200, ContractSamples.read("handshake.response.json"));
+        Assertions.assertTrue(this.api.handshake().batch());
+
+        this.server.respond(200, "{\"api_version\": 1, \"server_name\": \"Survival\"}");
+        Assertions.assertFalse(this.api.handshake().batch(), "a forum from before batches lists no features");
+    }
+
+    @Test
+    void completingSendsOneBatchToAForumThatTakesThem() {
+        batchForum();
+        this.server.respondTo("api/craftlink/jobs/complete-batch", 200, ContractSamples.read("jobs-complete-batch.response.json"));
+
+        this.api.complete(List.of(41L, 42L, 43L));
+
+        FakeForumServer.Request request = lastRequest();
+        Assertions.assertEquals("api/craftlink/jobs/complete-batch", request.route());
+        Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("jobs-complete-batch.request.json")),
+                JsonParser.parseString(request.body()));
+        Assertions.assertEquals(2, this.server.requests.size(), "the handshake, then one request");
+    }
+
+    @Test
+    void completingOnAnOlderForumSendsOneRequestPerJob() {
         this.server.respond(200, ContractSamples.read("job-complete.response.json"));
 
-        this.api.complete(12);
+        this.api.complete(List.of(12L, 13L));
 
-        Assertions.assertEquals("api/craftlink/jobs/12/complete", this.server.onlyRequest().route());
+        Assertions.assertEquals(List.of("api/craftlink/jobs/12/complete", "api/craftlink/jobs/13/complete"), routes());
     }
 
     @Test
@@ -203,7 +228,7 @@ class HttpForumApiTest {
         this.server.respond(404, errorBody("craftlink_job_not_held"));
 
         // Its lease ran out and another server claimed it; that server will finish it.
-        Assertions.assertDoesNotThrow(() -> this.api.complete(12));
+        Assertions.assertDoesNotThrow(() -> this.api.complete(List.of(12L)));
         Assertions.assertDoesNotThrow(() -> this.api.fail(12, "x"));
     }
 
@@ -220,41 +245,96 @@ class HttpForumApiTest {
     }
 
     @Test
-    void aGroupReportSendsTheContractBody() {
-        this.server.respond(200, ContractSamples.read("players-groups.response.json"));
+    void groupReportsGoInOneBatchAndAnUnlinkedPlayerCountsAsTaken() {
+        batchForum();
+        this.server.respondTo("api/craftlink/players/groups-batch", 200, ContractSamples.read("players-groups-batch.response.json"));
 
-        this.api.reportGroups(NOTCH, "Notch", Set.of("vip", "default"), Set.of("donor"));
+        List<GroupResult> results = this.api.reportGroups(List.of(
+                new GroupReport(NOTCH, "Notch", Set.of("vip", "default"), Set.of("donor")),
+                new GroupReport(JEB, null, Set.of("default"), Set.of())));
 
-        FakeForumServer.Request request = this.server.onlyRequest();
-        Assertions.assertEquals("api/craftlink/players/groups", request.route());
+        Assertions.assertEquals(List.of(GroupResult.TAKEN, GroupResult.TAKEN), results, "an unlinked player is taken too");
+        FakeForumServer.Request request = lastRequest();
+        Assertions.assertEquals("api/craftlink/players/groups-batch", request.route());
         Assertions.assertEquals("application/json", request.contentType());
-        Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("players-groups.request.json")),
+        Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("players-groups-batch.request.json")),
                 JsonParser.parseString(request.body()));
     }
 
     @Test
-    void aGroupReportWithoutANameLeavesTheNameOut() {
-        this.server.respond(200, ContractSamples.read("players-groups.response.json"));
+    void aBatchReplyGivesEachRefusedPlayersCode() {
+        batchForum();
+        this.server.respondTo("api/craftlink/players/groups-batch", 200, "{\"results\": [{\"uuid\": \"x\", \"code\": "
+                + "\"craftlink_invalid_groups\"}, {\"uuid\": \"y\", \"code\": \"craftlink_report_failed\"}]}");
 
-        this.api.reportGroups(NOTCH, null, Set.of(), Set.of());
-
-        Assertions.assertFalse(JsonParser.parseString(this.server.onlyRequest().body()).getAsJsonObject().has("name"));
+        Assertions.assertEquals(List.of(GroupResult.refused("craftlink_invalid_groups"), GroupResult.STORE_FAILED),
+                this.api.reportGroups(List.of(report(NOTCH), report(JEB))));
     }
 
     @Test
-    void aGroupReportForAnUnlinkedPlayerIsNotAnError() {
-        this.server.respond(404, ContractSamples.read("players-groups.not-linked.response.json"));
-
-        // Nothing for the forum to store; the report is done.
-        Assertions.assertDoesNotThrow(() -> this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of()));
-    }
-
-    @Test
-    void anotherNotFoundErrorIsStillABadResponse() {
-        this.server.respond(404, errorBody("endpoint_not_found"));
+    void aBatchReplyWithTheWrongNumberOfResultsIsABadResponse() {
+        batchForum();
+        this.server.respondTo("api/craftlink/players/groups-batch", 200, "{\"results\": []}");
 
         Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE,
-                failureKind(() -> this.api.reportGroups(NOTCH, "Notch", Set.of(), Set.of())));
+                failureKind(() -> this.api.reportGroups(List.of(report(NOTCH)))));
+    }
+
+    @Test
+    void groupReportsOnAnOlderForumGoOneAtATimeWithTheContractBody() {
+        this.server.respond(200, ContractSamples.read("players-groups.response.json"));
+
+        this.api.reportGroups(List.of(new GroupReport(NOTCH, "Notch", Set.of("vip", "default"), Set.of("donor")),
+                new GroupReport(JEB, null, Set.of(), Set.of())));
+
+        Assertions.assertEquals(List.of("api/craftlink/players/groups", "api/craftlink/players/groups"), routes());
+        Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("players-groups.request.json")),
+                JsonParser.parseString(this.server.requests.get(0).body()));
+        Assertions.assertFalse(JsonParser.parseString(this.server.requests.get(1).body()).getAsJsonObject().has("name"),
+                "a report without a name leaves it out");
+    }
+
+    @Test
+    void oneAtATimeAnUnlinkedPlayerIsTakenAndARefusalIsThatPlayersAlone() {
+        this.server.respond(404, ContractSamples.read("players-groups.not-linked.response.json"));
+        Assertions.assertEquals(List.of(GroupResult.TAKEN), this.api.reportGroups(List.of(report(NOTCH))));
+
+        this.server.respond(404, errorBody("endpoint_not_found"));
+        Assertions.assertInstanceOf(GroupResult.Refused.class, this.api.reportGroups(List.of(report(NOTCH))).get(0));
+    }
+
+    @Test
+    void oneAtATimeAServerErrorFailsThatPlayerAndSendsNoMore() {
+        // If the whole forum is failing, one request is enough.
+        this.server.respond(500, "oops");
+
+        Assertions.assertEquals(List.of(GroupResult.STORE_FAILED, GroupResult.NOT_SENT),
+                this.api.reportGroups(List.of(report(NOTCH), report(JEB))));
+        Assertions.assertEquals(1, this.server.requests.size());
+    }
+
+    @Test
+    void oneAtATimeAnOutageIsThrown() {
+        this.server.respond(503, "down");
+
+        Assertions.assertEquals(ForumException.Kind.UNREACHABLE, failureKind(() -> this.api.reportGroups(List.of(report(NOTCH)))));
+    }
+
+    @Test
+    void aRateLimitSaysHowLongTheForumAsksToWait() {
+        this.server.respond(429, "");
+        this.server.header("Retry-After", "42");
+
+        Assertions.assertEquals(Duration.ofSeconds(42),
+                Assertions.assertThrows(ForumException.class, () -> this.api.handshake()).retryAfter());
+    }
+
+    @Test
+    void aRetryAfterThatIsNotSecondsIsIgnored() {
+        this.server.respond(503, "");
+        this.server.header("Retry-After", "Wed, 21 Oct 2026 07:28:00 GMT");
+
+        Assertions.assertNull(Assertions.assertThrows(ForumException.class, () -> this.api.handshake()).retryAfter());
     }
 
     @Test
@@ -290,6 +370,24 @@ class HttpForumApiTest {
 
         Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE,
                 failureKind(() -> this.api.reportStatus(new ServerStatus(12, 100), INSTANCE)));
+    }
+
+    /** Handshakes with a forum that takes batches, as the plugin does before anything else. */
+    private void batchForum() {
+        this.server.respondTo("api/craftlink/handshake", 200, ContractSamples.read("handshake.response.json"));
+        this.api.handshake();
+    }
+
+    private @NotNull FakeForumServer.Request lastRequest() {
+        return this.server.requests.get(this.server.requests.size() - 1);
+    }
+
+    private @NotNull List<String> routes() {
+        return this.server.requests.stream().map(FakeForumServer.Request::route).toList();
+    }
+
+    private static @NotNull GroupReport report(@NotNull UUID player) {
+        return new GroupReport(player, "Notch", Set.of(), Set.of());
     }
 
     private static @NotNull HttpForumApi apiFor(@NotNull String baseUrl) {

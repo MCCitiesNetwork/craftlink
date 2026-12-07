@@ -19,12 +19,16 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ForumJson {
 
+    /** The code for a player who isn't linked: nothing for the forum to store, so the report is done. */
+    public static final String NOT_LINKED = "craftlink_not_linked";
+    private static final String REPORT_FAILED = "craftlink_report_failed";
+
     private ForumJson() {
     }
 
     public static @NotNull Handshake handshake(@NotNull String body) {
         JsonObject root = object(body);
-        return new Handshake(integer(root, "api_version"), string(root, "server_name"));
+        return new Handshake(integer(root, "api_version"), string(root, "server_name"), features(root).contains("batch"));
     }
 
     /** The address of a new link code. */
@@ -42,6 +46,48 @@ public final class ForumJson {
             throw missing("shared_key");
         }
         return element.getAsBoolean();
+    }
+
+    /** Each player's result in a groups-batch reply, in order. A player who isn't linked counts as taken. */
+    public static @NotNull List<GroupResult> groupResults(@NotNull String body, int expected) {
+        JsonElement results = object(body).get("results");
+        if (results == null || !results.isJsonArray() || results.getAsJsonArray().size() != expected) {
+            throw missing("results");
+        }
+        List<GroupResult> found = new ArrayList<>();
+        for (JsonElement result : results.getAsJsonArray()) {
+            if (!result.isJsonObject()) {
+                throw missing("results[]");
+            }
+            JsonElement code = result.getAsJsonObject().get("code");
+            if (code == null || code.isJsonNull()) {
+                found.add(GroupResult.TAKEN);
+            } else if (code.isJsonPrimitive() && code.getAsJsonPrimitive().isString()) {
+                found.add(switch (code.getAsString()) {
+                    case NOT_LINKED -> GroupResult.TAKEN;
+                    case REPORT_FAILED -> GroupResult.STORE_FAILED;
+                    default -> GroupResult.refused(code.getAsString());
+                });
+            } else {
+                throw missing("results[].code");
+            }
+        }
+        return found;
+    }
+
+    /** What the forum offers beyond version 1's first calls. A forum from before the list has none. */
+    private static @NotNull List<String> features(@NotNull JsonObject root) {
+        JsonElement features = root.get("features");
+        if (features == null || !features.isJsonArray()) {
+            return List.of();
+        }
+        List<String> names = new ArrayList<>();
+        features.getAsJsonArray().forEach(feature -> {
+            if (feature.isJsonPrimitive()) {
+                names.add(feature.getAsString());
+            }
+        });
+        return names;
     }
 
     /** The jobs in a claim reply, and the lease the forum holds them for. */

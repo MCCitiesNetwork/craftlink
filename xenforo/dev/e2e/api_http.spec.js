@@ -33,12 +33,18 @@ test('The API over real HTTP, as the plugin calls it', async () => {
     check('a closed board still answers the game server', (await call('GET', 'handshake', A)).status, 200);
   });
 
-  same('handshake', (await call('GET', 'handshake', A)).json, 'handshake.response.json');
+  const handshake = (await call('GET', 'handshake', A)).json;
+  same('handshake', handshake, 'handshake.response.json');
+  check('the handshake offers the batch calls', handshake.features, ['batch']);
   same('link code', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.response.json');
   linkPlayer(userId('cl_player'), NOTCH, 'Notch');
   same('already linked', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.already-linked.response.json');
   same('group report', (await call('POST', 'players/groups', A, sample('players-groups.request.json'))).json, 'players-groups.response.json');
   same('group report, not linked', (await call('POST', 'players/groups', A, { ...sample('players-groups.request.json'), uuid: '00000000-0000-4000-8000-0000000000ff' })).json, 'players-groups.not-linked.response.json');
+  const batch = (await call('POST', 'players/groups-batch', A, sample('players-groups-batch.request.json'))).json;
+  same('group report batch', batch, 'players-groups-batch.response.json');
+  check('each player in a batch gets its own result', batch.results.map(r => r.code), [null, 'craftlink_not_linked']);
+  check('an empty batch is refused', (await call('POST', 'players/groups-batch', A, { players: [] })).code, 'craftlink_invalid_batch');
   same('status report', (await call('POST', 'servers/status', A, sample('servers-status.request.json'))).json, 'servers-status.response.json');
   // Another instance reported with A's key since the sample's instance last did: two servers share the key.
   const keyIdA = sql("SELECT api_key_id FROM xf_api_key WHERE title='CraftLink test A'");
@@ -61,6 +67,8 @@ test('The API over real HTTP, as the plugin calls it', async () => {
   const [ra, rb] = await Promise.all([call('POST', 'jobs/claim', A, { limit: 50 }), call('POST', 'jobs/claim', B, { limit: 50 })]);
   const got = [...ids(ra), ...ids(rb)];
   check('two servers claiming at once share every job exactly once', [got.length, new Set(got).size], [40, 40]);
+  same('complete batch', (await call('POST', 'jobs/complete-batch', A, { ids: got })).json, 'jobs-complete-batch.response.json');
+  check("a batch completes only the caller's jobs", Number(sql('SELECT COUNT(*) FROM xf_mcn_craftlink_job')), ids(rb).length);
 
   sql('DELETE FROM xf_mcn_craftlink_job; DELETE FROM xf_mcn_craftlink_server');
 });

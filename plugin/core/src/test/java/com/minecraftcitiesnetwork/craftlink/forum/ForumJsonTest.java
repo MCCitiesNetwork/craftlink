@@ -14,7 +14,7 @@ class ForumJsonTest {
 
     @Test
     void theHandshakeSampleParses() {
-        Assertions.assertEquals(new Handshake(1, "Survival"),
+        Assertions.assertEquals(new Handshake(1, "Survival", true),
                 ForumJson.handshake(ContractSamples.read("handshake.response.json")));
     }
 
@@ -101,6 +101,11 @@ class ForumJsonTest {
     @Test
     void aBodyThatIsNotJsonIsABadResponse() {
         assertBadResponse(() -> ForumJson.handshake("<html>"));
+    }
+
+    @Test
+    void aGroupResultThatIsNotAnObjectIsABadResponse() {
+        assertBadResponse(() -> ForumJson.groupResults("{\"results\": [42]}", 1));
     }
 
     private static void assertBadResponse(@NotNull Executable call) {

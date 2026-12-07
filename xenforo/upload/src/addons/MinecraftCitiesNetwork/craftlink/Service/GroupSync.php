@@ -24,18 +24,25 @@ class GroupSync extends AbstractService
 	{
 		$db = $this->db();
 		$db->beginTransaction();
-
-		if ($name !== null)
+		try
 		{
-			$link->minecraft_name = $name;
-			$link->saveIfChanged($saved, true, false);
+			if ($name !== null)
+			{
+				$link->minecraft_name = $name;
+				$link->saveIfChanged($saved, true, false);
+			}
+			if ($link->User)
+			{
+				$this->apply($link->User, MappingRepository::normaliseNames($groups), MappingRepository::normaliseNames($tracks),
+					$this->storedRow($link->user_id));
+			}
 		}
-		if ($link->User)
+		catch (\Throwable $e)
 		{
-			$this->apply($link->User, MappingRepository::normaliseNames($groups), MappingRepository::normaliseNames($tracks),
-				$this->storedRow($link->user_id));
+			// Undoes only this report, so a batch's other players keep theirs.
+			$db->rollback();
+			throw $e;
 		}
-
 		$db->commit();
 	}
 
