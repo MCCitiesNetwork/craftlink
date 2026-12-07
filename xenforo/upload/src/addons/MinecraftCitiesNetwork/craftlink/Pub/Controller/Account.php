@@ -2,12 +2,13 @@
 
 namespace MinecraftCitiesNetwork\craftlink\Pub\Controller;
 
+use MinecraftCitiesNetwork\craftlink\Repository\JobRepository;
 use MinecraftCitiesNetwork\craftlink\Service\Linker;
 use XF\Mvc\ParameterBag;
 use XF\Mvc\Reply\View;
 use XF\Pub\Controller\AbstractController;
 
-/** account/minecraft/: the member's Minecraft account, with unlinking when the forum allows it. */
+/** account/minecraft/: the member's Minecraft account, with resyncing its groups, and unlinking when the forum allows it. */
 class Account extends AbstractController
 {
 	protected function preDispatchController($action, ParameterBag $params)
@@ -48,6 +49,26 @@ class Account extends AbstractController
 		$linker->unlink(\XF::visitor());
 
 		return $this->redirect($this->buildLink('account/minecraft'));
+	}
+
+	/** Asks the game servers to report the member's groups again. Once a minute at most. */
+	public function actionResync()
+	{
+		$this->assertPostOnly();
+
+		$link = \XF::visitor()->CraftLink;
+		if (!$link)
+		{
+			return $this->redirect($this->buildLink('account/minecraft'));
+		}
+
+		$this->assertNotFlooding('mcnCraftlinkResync', 60);
+
+		/** @var JobRepository $jobs */
+		$jobs = $this->repository('MinecraftCitiesNetwork\craftlink:JobRepository');
+		$jobs->queueResync($link->minecraft_uuid, $link->minecraft_name);
+
+		return $this->redirect($this->buildLink('account/minecraft'), \XF::phrase('mcn_craftlink_resync_queued'));
 	}
 
 	protected function canUnlink(): bool

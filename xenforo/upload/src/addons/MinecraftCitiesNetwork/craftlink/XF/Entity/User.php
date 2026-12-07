@@ -25,6 +25,12 @@ class User extends XFCP_User
 		return $structure;
 	}
 
+	/** Whether the visitor may ask the game servers to report this member's groups again: those who can edit the member. */
+	public function canResyncCraftLink(): bool
+	{
+		return $this->CraftLink && $this->canEdit();
+	}
+
 	protected function _postDelete()
 	{
 		parent::_postDelete();

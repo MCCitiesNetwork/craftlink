@@ -1,5 +1,5 @@
 // The account page: shows the link, and lets a member unlink when the option allows it.
-const { sql, check, launch, pub, userId, errorLogCount, text, openPage, login, shots, NOTCH, reset, withOptions, linkPlayer, shows } = require('./lib');
+const { sql, check, launch, pub, userId, errorLogCount, text, openPage, login, shots, NOTCH, reset, withOptions, linkPlayer, shows, jobs, postWithToken } = require('./lib');
 const { test } = require('@playwright/test');
 const linkNotch = () => linkPlayer(userId('cl_player'), NOTCH, 'Notch');
 const accountPage = `${pub}account/minecraft/`;
@@ -25,15 +25,13 @@ test('The account page', async () => {
     await page.goto(`${accountPage}unlink`);
     await Promise.all([page.waitForNavigation(), page.click('.p-body button[type=submit]')]);
     check('unlinking removes the link', sql('SELECT COUNT(*) FROM xf_mcn_craftlink_link'), '0');
-    check('unlinking queues one unlinked job for any server',
-      sql('SELECT CONCAT(job_type, \',\', target_api_key_id, \',\', minecraft_uuid) FROM xf_mcn_craftlink_job'), `unlinked,0,${NOTCH}`);
+    check('unlinking queues one unlinked job for any server', jobs(), `unlinked,0,${NOTCH}`);
 
     linkNotch();
     await withOptions({ mcnCraftlinkAllowUnlink: '0' }, async () => {
       await page.goto(accountPage);
       check('no Unlink button when unlinking is off', await page.locator('.p-body a[href*="account/minecraft/unlink"]').count(), 0);
-      const token = await page.getAttribute('html', 'data-csrf');
-      const r = await page.request.post(`${accountPage}unlink`, { form: { _xfToken: token } });
+      const r = await postWithToken(page, `${accountPage}unlink`);
       check('a direct unlink request is refused when unlinking is off', r.status(), 403);
       check('the link is kept', sql('SELECT COUNT(*) FROM xf_mcn_craftlink_link'), '1');
     });

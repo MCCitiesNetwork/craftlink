@@ -76,5 +76,8 @@
   "mcn_craftlink_players_count": "{online} / {max} players",
   "mcn_craftlink_players_total": "{count} players online",
   "mcn_craftlink_invalid_status": "Player counts must be whole numbers of 0 or more, and the instance ID a UUID.",
-  "mcn_craftlink_import_more_problems": "…and {count} more"
+  "mcn_craftlink_import_more_problems": "…and {count} more",
+  "mcn_craftlink_resync_groups": "Resync groups",
+  "mcn_craftlink_resync_queued": "Asked the game servers for the groups again. They update within a minute.",
+  "mcn_craftlink_resync_member_question": "Ask the game servers to report the groups of Minecraft account <b>{name}</b> again?"
 }

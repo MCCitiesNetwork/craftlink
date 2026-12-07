@@ -1,0 +1,14 @@
+<xf:title>{{ phrase('mcn_craftlink_resync_groups') }}</xf:title>
+
+<xf:js src="xf/form.js" min="1" />
+
+<xf:form action="{{ link('members/minecraft-resync', $user) }}" ajax="true" data-redirect="off" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:inforow rowtype="confirm">
+				{{ phrase('mcn_craftlink_resync_member_question', {'name': $link.getDisplayName()}) }}
+			</xf:inforow>
+		</div>
+		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_resync_groups') }}" icon="refresh" />
+	</div>
+</xf:form>

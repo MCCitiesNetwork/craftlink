@@ -13,6 +13,8 @@ class JobRepository extends Repository
 {
 	public const TABLE = 'xf_mcn_craftlink_job';
 	public const MAX_ATTEMPTS = 10;
+	// A job waiting for a server: not failed, and no server's lease on it is running. Takes the current time.
+	private const WAITING = 'failed = 0 AND claimed_until < ?';
 
 	public function queue(string $type, string $uuid, string $name, array $payload, int $targetApiKeyId = 0): void
 	{
@@ -28,6 +30,22 @@ class JobRepository extends Repository
 	}
 
 	/**
+	 * Queues a resync of one player for any server, unless one already waits for a server to take
+	 * it. One a server holds doesn't count: it may have read the groups before this request.
+	 */
+	public function queueResync(string $uuid, string $name): void
+	{
+		$waiting = $this->db()->fetchOne(
+			'SELECT 1 FROM ' . self::TABLE . " WHERE job_type = 'resync' AND minecraft_uuid = ? AND " . self::WAITING . ' LIMIT 1',
+			[$uuid, \XF::$time]
+		);
+		if (!$waiting)
+		{
+			$this->queue('resync', $uuid, $name, []);
+		}
+	}
+
+	/**
 	 * Queues a job of this type for every linked player, replacing the ones of this type no server
 	 * holds yet, so asking twice doesn't double the queue. Jobs a server holds are left to finish:
 	 * they may have read the state from before this request. A server whose lease ran out on a
@@ -37,7 +55,7 @@ class JobRepository extends Repository
 	{
 		$db = $this->db();
 		$db->beginTransaction();
-		$db->delete(self::TABLE, 'job_type = ? AND failed = 0 AND claimed_until < ?', [$type, \XF::$time]);
+		$db->delete(self::TABLE, 'job_type = ? AND ' . self::WAITING, [$type, \XF::$time]);
 		$db->query('
 			INSERT INTO ' . self::TABLE . ' (job_type, minecraft_uuid, minecraft_name, payload, target_api_key_id, create_date)
 			SELECT ?, minecraft_uuid, minecraft_name, ?, 0, ?
@@ -51,7 +69,7 @@ class JobRepository extends Repository
 	{
 		$candidates = $this->db()->fetchAllColumn(
 			'SELECT job_id FROM ' . self::TABLE . '
-			WHERE failed = 0 AND claimed_until < ? AND target_api_key_id IN (0, ?)
+			WHERE ' . self::WAITING . ' AND target_api_key_id IN (0, ?)
 			ORDER BY job_id
 			LIMIT ' . $limit,
 			[\XF::$time, $apiKeyId]
@@ -74,7 +92,7 @@ class JobRepository extends Repository
 		$ids = $db->quote($jobIds);
 		$db->query(
 			'UPDATE ' . self::TABLE . ' SET claimed_by = ?, claimed_until = ?, claim_token = ?
-			WHERE job_id IN (' . $ids . ') AND failed = 0 AND claimed_until < ?',
+			WHERE job_id IN (' . $ids . ') AND ' . self::WAITING,
 			[$apiKeyId, $now + $leaseSeconds, $token, $now]
 		);
 

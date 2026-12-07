@@ -9,11 +9,12 @@
 				<div class="block-row">
 					<div class="contentRow">
 						<div class="contentRow-main">
-							<xf:if is="$canUnlink">
-								<div class="contentRow-extra">
+							<div class="contentRow-extra">
+								<xf:button href="{{ link('account/minecraft/resync') }}" class="button--link" data-xf-click="switch">{{ phrase('mcn_craftlink_resync_groups') }}</xf:button>
+								<xf:if is="$canUnlink">
 									<xf:button href="{{ link('account/minecraft/unlink') }}" class="button--link">{{ phrase('unlink') }}</xf:button>
-								</div>
-							</xf:if>
+								</xf:if>
+							</div>
 							<h3 class="contentRow-header">{{ $link.getDisplayName() }}</h3>
 							<div class="contentRow-lesser">{{ phrase('mcn_craftlink_linked_on', {'date': date($link.link_date)}) }}</div>
 						</div>
