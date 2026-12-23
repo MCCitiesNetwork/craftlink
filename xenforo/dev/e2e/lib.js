@@ -110,7 +110,7 @@ const shows = async (page, title) => (await text(page)).includes(phrase(title));
 // The queued jobs, one 'type,target key,uuid' line each.
 const jobs = () => sql(`SELECT CONCAT(job_type, ',', target_api_key_id, ',', minecraft_uuid) FROM xf_mcn_craftlink_job`);
 // A POST from the logged-in page, with its CSRF token, as a hand-made request would send it.
-const postWithToken = async (page, url) => page.request.post(url, { form: { _xfToken: await page.getAttribute('html', 'data-csrf') } });
+const postWithToken = async (page, url, fields = {}) => page.request.post(url, { form: { _xfToken: await page.getAttribute('html', 'data-csrf'), ...fields } });
 // Submits a form and waits for that form's own reply, then for the page to act on it: the next page,
 // or XenForo's error overlay. Fails if neither happens.
 const submitForm = async (page, formSelector) => {
