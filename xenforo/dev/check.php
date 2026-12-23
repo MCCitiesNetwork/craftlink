@@ -1,25 +1,24 @@
 <?php
 // Runs XenForo's real template compiler over the add-on's templates and loads
-// every add-on class against real XenForo classes. The classes that extend Advanced Forms are
-// skipped when its folder isn't given.
+// every add-on class against real XenForo classes.
 //
-// Usage: php dev/check.php <dir containing XF/> [<dir containing Snog/Forms/>]
+// Usage: php dev/check.php <dir containing XF/>
 // Exits non-zero if anything fails.
 
 error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
 ini_set('display_errors', 'stderr');
 
-[$script, $xfSrc, $formsSrc] = $argv + [null, null, null];
+[$script, $xfSrc] = $argv + [null, null];
 if (!$xfSrc || !is_dir("$xfSrc/XF"))
 {
-	fwrite(STDERR, "Usage: php dev/check.php <dir containing XF/> [<dir containing Snog/Forms/>]\n");
+	fwrite(STDERR, "Usage: php dev/check.php <dir containing XF/>\n");
 	exit(2);
 }
 
 $root = dirname(__DIR__);
 $addonRoot = "$root/upload/src/addons";
 
-spl_autoload_register(function ($class) use ($xfSrc, $addonRoot, $formsSrc)
+spl_autoload_register(function ($class) use ($xfSrc, $addonRoot)
 {
 	$relative = str_replace('\\', '/', $class) . '.php';
 
@@ -31,12 +30,7 @@ spl_autoload_register(function ($class) use ($xfSrc, $addonRoot, $formsSrc)
 		return;
 	}
 
-	$paths = ["$xfSrc/$relative", "$addonRoot/$relative"];
-	if ($formsSrc)
-	{
-		$paths[] = "$formsSrc/$relative";
-	}
-	foreach ($paths AS $path)
+	foreach (["$xfSrc/$relative", "$addonRoot/$relative"] AS $path)
 	{
 		if (is_file($path))
 		{
@@ -92,7 +86,6 @@ echo "Compiled $count templates\n";
 
 $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$addonRoot/MinecraftCitiesNetwork/craftlink"));
 $count = 0;
-$skipped = 0;
 foreach ($iterator AS $file)
 {
 	if ($file->getExtension() !== 'php')
@@ -100,11 +93,6 @@ foreach ($iterator AS $file)
 		continue;
 	}
 	$class = str_replace(['/', '.php'], ['\\', ''], substr($file->getPathname(), strlen($addonRoot) + 1));
-	if (!$formsSrc && str_contains($class, '\\craftlink\\Snog\\'))
-	{
-		$skipped++;
-		continue;
-	}
 	$count++;
 	try
 	{
@@ -120,7 +108,7 @@ foreach ($iterator AS $file)
 		echo "CLASS $class: " . $e->getMessage() . PHP_EOL;
 	}
 }
-echo "Loaded $count classes" . ($skipped ? ", skipped $skipped that need Advanced Forms" : '') . "\n";
+echo "Loaded $count classes\n";
 
 echo $failures ? "FAILED: $failures problem(s)\n" : "All checks passed\n";
 exit($failures ? 1 : 0);

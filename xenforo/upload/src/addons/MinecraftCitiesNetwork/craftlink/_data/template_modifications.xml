@@ -61,8 +61,4 @@ $0]]></replace>
 	</xf:if>
 	$0]]></replace>
   </modification>
-  <modification type="public" template="snog_forms_question_macros" modification_key="mcn_craftlink_forms_name_locked" description="Makes an Advanced Forms answer read-only when it is the member's linked Minecraft name" execution_order="10" enabled="1" action="str_replace">
-    <find><![CDATA[($question.getDefaultAnswer() is not empty && $question.readonly)]]></find>
-    <replace><![CDATA[($question.isCraftLinkLocked() || $0)]]></replace>
-  </modification>
 </template_modifications>
