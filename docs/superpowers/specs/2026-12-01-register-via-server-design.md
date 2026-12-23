@@ -29,8 +29,8 @@ A logged-in visitor sees the piece 1 confirm page, unchanged.
 
 A new option, **"New members must sign up from /link"** (`mcnCraftlinkRequireLink`), is off by default. When it's on:
 
-- **The registration form** without a code in the session shows "To join, type /link on the Minecraft server and open the link it gives you." The form isn't shown.
-- **Registering without a code is refused,** whether through the form or a connected account.
+- **The registration form** without a code in the session shows the **How to join** page (`mcn_craftlink_join`) instead of the form: join the server, type /link, open the link. The server address and Discord link on it are options (`mcnCraftlinkServerAddress`, `mcnCraftlinkDiscordUrl`), hidden while empty.
+- **Registering without a code is refused,** whether through the form or a connected account. The visitor sees the same **How to join** page, with the reason above the steps when their code has gone bad. Someone already logged in is sent on to the forum. If the forum has registration turned off, they see XenForo's own message instead.
 - **Existing members** are unaffected. The option only covers new accounts.
 
 ## Types and files (add-on)
@@ -41,8 +41,9 @@ A new option, **"New members must sign up from /link"** (`mcnCraftlinkRequireLin
   - new `actionRegister`
   - only confirming requires being logged in
 - **Extension of `XF\Pub\Controller\RegisterController`:**
-  - `actionIndex`: enforces the option, and passes the pending Minecraft name to the form
-  - `setupRegistration` and `setupConnectedRegistration`: check the code, and enforce the option
+  - `assertRegistrationActive`: enforces the option
+  - `actionIndex`: passes the pending Minecraft name to the form
+  - `setupRegistration` and `setupConnectedRegistration`: check the code
   - `finalizeRegistration`: links the new account
 - **A template modification on `register_form`** for the "will be linked" line.
 - **The new option** `mcnCraftlinkRequireLink`.

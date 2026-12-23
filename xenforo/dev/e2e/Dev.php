@@ -8,9 +8,10 @@ namespace MinecraftCitiesNetwork\craftlink;
  */
 class Dev
 {
+	/** An option that holds several values is passed as a JSON object, the way the database stores it. */
 	public static function setOption(string $name, string $value): void
 	{
-		\XF::repository('XF:Option')->updateOption($name, $value);
+		\XF::repository('XF:Option')->updateOption($name, str_starts_with($value, '{') ? json_decode($value, true) : $value);
 	}
 
 	/** Creates a valid member with the test password, if missing. */

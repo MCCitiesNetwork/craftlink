@@ -29,7 +29,7 @@ Members need the **Can link a Minecraft account** permission, which registered m
 
 ## Signing up from the game
 
-A player without a forum account can create one from `/link`: the link page offers **Log in** or **Sign up**, and an account made through **Sign up** is linked straight away. Turn on **New members must sign up from /link** in the CraftLink options to make this the only way to register, so every new forum account belongs to a Minecraft player.
+A player without a forum account can create one from `/link`: the link page offers **Log in** or **Sign up**, and an account made through **Sign up** is linked straight away. Turn on **New members must sign up from /link** in the CraftLink options to make this the only way to register, so every new forum account belongs to a Minecraft player. **Register** then opens a **How to join** page with the steps. Fill in **Minecraft server address** and **Discord link** in the same options to show them on it.
 
 ## Minecraft names and heads
 

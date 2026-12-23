@@ -14,24 +14,47 @@ use XF\PrintableException;
 /**
  * Links a new account to the Minecraft account whose /link code the visitor opened, and, when the
  * forum requires it, refuses registration without one. Both the form and connected-account sign-up
- * go through setup*Registration and finalizeRegistration, so both are covered.
+ * go through assertRegistrationActive, setup*Registration and finalizeRegistration, so both are covered.
  */
 class RegisterController extends XFCP_RegisterController
 {
 	public function actionIndex()
 	{
-		$code = $this->pendingCode();
-		if (!\XF::visitor()->user_id && !$code && $this->options()->mcnCraftlinkRequireLink)
-		{
-			return $this->message(\XF::phrase('mcn_craftlink_register_needs_link'));
-		}
-
 		$reply = parent::actionIndex();
 		if ($reply instanceof View)
 		{
-			$reply->setParam('mcnCraftlinkCode', $code);
+			$reply->setParam('mcnCraftlinkCode', $this->pendingCode());
 		}
 		return $reply;
+	}
+
+	/**
+	 * When the forum requires a /link code, shows a visitor without a usable one how to join. Someone
+	 * already logged in is sent on to the forum, so they can't make a second account.
+	 */
+	protected function assertRegistrationActive()
+	{
+		parent::assertRegistrationActive();
+
+		if (!$this->options()->mcnCraftlinkRequireLink)
+		{
+			return;
+		}
+
+		$redirect = $this->getDynamicRedirectIfNot($this->buildLink('register'));
+		if (\XF::visitor()->user_id)
+		{
+			throw $this->exception($this->redirect($redirect, ''));
+		}
+
+		if (!$this->pendingCode())
+		{
+			$problem = $this->takeCodeProblem();
+			throw $this->exception($this->view('MinecraftCitiesNetwork\craftlink:Join', 'mcn_craftlink_join', [
+				'problem' => $problem ? \XF::phrase($problem) : '',
+				'redirect' => $redirect,
+			]));
+		}
 	}
 
 	protected function setupRegistration(array $input)
@@ -69,17 +92,23 @@ class RegisterController extends XFCP_RegisterController
 		}
 	}
 
-	/** Stops registration before the account exists when the code went bad, or is missing but required. */
+	/** Stops registration before the account exists when the code went bad. */
 	protected function assertCraftlinkCode(): void
+	{
+		$problem = $this->takeCodeProblem();
+		if ($problem)
+		{
+			throw $this->exception($this->error(\XF::phrase($problem)));
+		}
+	}
+
+	/** Why the session's code can't be used, if it can't. Forgets a bad code, so the visitor is told once. */
+	protected function takeCodeProblem(): ?string
 	{
 		$value = (string) $this->session()->get(Link::SESSION_KEY);
 		if ($value === '')
 		{
-			if ($this->options()->mcnCraftlinkRequireLink)
-			{
-				throw $this->exception($this->error(\XF::phrase('mcn_craftlink_register_needs_link')));
-			}
-			return;
+			return null;
 		}
 
 		$links = $this->getLinkRepo();
@@ -87,8 +116,8 @@ class RegisterController extends XFCP_RegisterController
 		if ($problem)
 		{
 			$this->session()->remove(Link::SESSION_KEY);
-			throw $this->exception($this->error(\XF::phrase($problem)));
 		}
+		return $problem;
 	}
 
 	/** The code in the session, if it can still be used. */

@@ -74,3 +74,75 @@
 	color: @xf-textColorMuted;
 	font-size: @xf-fontSizeSmaller;
 }
+
+// How to join: three numbered steps, shown when people can only sign up from /link.
+.mcnCraftlinkJoin-steps
+{
+	.m-listPlain();
+	padding: 20px 18px 2px;
+	counter-reset: mcnCraftlinkStep;
+
+	> li
+	{
+		position: relative;
+		margin-bottom: 18px;
+		padding-left: 42px;
+		font-size: @xf-fontSizeLarge;
+		font-weight: @xf-fontWeightHeavy;
+		line-height: 28px;
+		counter-increment: mcnCraftlinkStep;
+
+		&:before
+		{
+			content: counter(mcnCraftlinkStep);
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 28px;
+			height: 28px;
+			border-radius: 50%;
+			background: @xf-contentAltBg;
+			color: @xf-textColorDimmed;
+			font-size: @xf-fontSizeSmall;
+			text-align: center;
+		}
+	}
+
+	code
+	{
+		padding: 2px 7px;
+		border-radius: @xf-borderRadiusMedium;
+		background: @xf-contentAltBg;
+		font-family: inherit;
+		font-size: inherit;
+	}
+}
+
+.mcnCraftlinkJoin-address
+{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 5px;
+	max-width: 420px;
+	margin-top: 8px;
+	padding: 5px 5px 5px 14px;
+	border-radius: @xf-borderRadiusMedium;
+	background: @xf-contentAltBg;
+	font-size: @xf-fontSizeNormal;
+	font-weight: @xf-fontWeightNormal;
+
+	> span
+	{
+		overflow-wrap: anywhere;
+	}
+}
+
+.mcnCraftlinkJoin-more
+{
+	padding: 14px 18px 18px;
+	border-top: 1px solid @xf-borderColorLight;
+	color: @xf-textColorMuted;
+	line-height: 1.8;
+}

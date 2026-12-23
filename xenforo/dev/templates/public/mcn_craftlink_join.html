@@ -1,0 +1,36 @@
+<xf:title>{{ phrase('mcn_craftlink_join_title') }}</xf:title>
+
+<xf:css src="mcn_craftlink.less" />
+
+<xf:set var="$address" value="{$xf.options.mcnCraftlinkServerAddress}" />
+<xf:set var="$discord" value="{$xf.options.mcnCraftlinkDiscordUrl}" />
+
+<xf:if is="$problem">
+	<div class="blockMessage blockMessage--error blockMessage--iconic">{$problem}</div>
+</xf:if>
+
+<div class="block">
+	<div class="block-container">
+		<ol class="mcnCraftlinkJoin-steps">
+			<li>
+				{{ phrase('mcn_craftlink_join_step_server') }}
+				<xf:if is="$address">
+					<xf:js src="xf/action.js" min="1" />
+					<div class="mcnCraftlinkJoin-address">
+						<span>{$address}</span>
+						<xf:button class="button--link is-hidden" data-xf-init="copy-to-clipboard" data-copy-text="{$address}"
+							data-success="{{ phrase('mcn_craftlink_join_copied', {'address': $address})|for_attr }}">{{ phrase('button.copy') }}</xf:button>
+					</div>
+				</xf:if>
+			</li>
+			<li>{{ phrase('mcn_craftlink_join_step_type') }}</li>
+			<li>{{ phrase('mcn_craftlink_join_step_open') }}</li>
+		</ol>
+		<div class="mcnCraftlinkJoin-more">
+			<div>{{ phrase('already_have_account') }} <a href="{{ link('login', null, {'_xfRedirect': $redirect}) }}">{{ phrase('log_in') }}</a></div>
+			<xf:if is="$discord">
+				<div>{{ phrase('mcn_craftlink_join_stuck') }} <a href="{$discord}" target="_blank" rel="noopener">{{ phrase('mcn_craftlink_join_discord') }}</a></div>
+			</xf:if>
+		</div>
+	</div>
+</div>
