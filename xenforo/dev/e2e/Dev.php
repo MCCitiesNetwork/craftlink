@@ -105,4 +105,59 @@ class Dev
 			$widget->delete();
 		}
 	}
+
+	/**
+	 * Creates an Advanced Forms form that stores its answers, with these questions (a JSON list of
+	 * question values), and prints {form, questions} ids. A price makes it a paid form.
+	 */
+	public static function makeForm(string $title, string $questions, string $price = '0'): void
+	{
+		$form = \XF::em()->create('Snog\Forms:Form');
+		// Advanced Forms insists on a user criterion; everyone, guests included, is outside group 999999.
+		$form->user_criteria = [['rule' => 'not_user_groups', 'data' => ['user_group_ids' => [999999]]]];
+		$form->bulkSet(['position' => $title, 'active' => true, 'subject' => $title, 'store' => true, 'display' => 1, 'thanks' => 'Thanks',
+			'pmsender' => 'admin', 'inthread' => true, 'node_id' => \XF::finder('XF:Forum')->order('node_id')->fetchOne()->node_id]);
+		if ($price !== '0')
+		{
+			$form->bulkSet(['cost_amount' => $price, 'cost_currency' => 'USD', 'payment_profile_ids' => [1]]);
+		}
+		$form->save();
+
+		$ids = [];
+		foreach (json_decode($questions, true) as $i => $values)
+		{
+			$question = \XF::em()->create('Snog\Forms:Question');
+			$question->bulkSet($values + ['posid' => $form->posid, 'type' => 'text', 'text' => 'Question ' . ($i + 1),
+				'display' => $i + 1, 'expected' => '', 'questionpos' => 1, 'format' => '{question} {answer}']);
+			$question->save();
+			$ids[] = $question->questionid;
+		}
+		echo json_encode(['form' => $form->posid, 'questions' => $ids]);
+	}
+
+	/** Deletes the form with what was submitted to it, threads included. */
+	public static function deleteForm(string $formId): void
+	{
+		$form = \XF::em()->find('Snog\Forms:Form', (int) $formId);
+		if ($form)
+		{
+			// Each submission posts a thread titled with the form's subject.
+			foreach (\XF::finder('XF:Thread')->where('title', $form->subject)->fetch() as $thread)
+			{
+				$thread->delete();
+			}
+			$form->delete();
+		}
+		foreach (['xf_snog_forms_questions' => 'posid', 'xf_snog_forms_answers' => 'posid', 'xf_snog_forms_logs' => 'form_id', 'xf_snog_forms_submit_purchase' => 'form_id'] as $table => $column)
+		{
+			\XF::db()->delete($table, "$column = ?", (int) $formId);
+		}
+	}
+
+	/** Prints the answers stored with the form's latest unpaid submission. */
+	public static function purchaseAnswers(string $formId): void
+	{
+		$purchase = \XF::finder('Snog\Forms:SubmitPurchase')->where('form_id', (int) $formId)->order('purchase_id', 'DESC')->fetchOne();
+		echo json_encode($purchase ? $purchase->extra_data['question'] : null);
+	}
 }

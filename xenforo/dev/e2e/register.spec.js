@@ -105,8 +105,10 @@ test('Signing up from /link', async () => {
         await withOptions({ mcnCraftlinkServerAddress: 'play.example.test', mcnCraftlinkDiscordUrl: 'https://discord.example.test/invite' }, async () => {
           await page.goto(`${pub}register/`);
           check('it shows the server address to copy', [(await page.textContent('.mcnCraftlinkJoin-address span')).trim(), await page.getAttribute('.mcnCraftlinkJoin-address button', 'data-copy-text')], ['play.example.test', 'play.example.test']);
+          // A visitor's browser allows copying on a click. The headless one on CI needs to be told.
+          await page.context().grantPermissions(['clipboard-write']);
           await page.click('.mcnCraftlinkJoin-address button');
-          await page.waitForSelector('.flashMessage.is-active');
+          await page.waitForSelector('.flashMessage.is-active', { timeout: 10000 });
           check('Copy says it copied', (await page.textContent('.flashMessage.is-active')).trim(), phrase('mcn_craftlink_join_copied').replace('{address}', 'play.example.test'));
           check('it links to Discord', await page.locator('.mcnCraftlinkJoin-more a[href="https://discord.example.test/invite"]').count(), 1);
           await shots(page, 'join', `${pub}register/`, 'cl_player');

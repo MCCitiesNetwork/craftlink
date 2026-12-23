@@ -35,6 +35,10 @@ A player without a forum account can create one from `/link`: the link page offe
 
 Linked members' Minecraft name and head show beside their posts, on their profile and in their hover card. Choose where the head images come from in the CraftLink options: mc-heads.net (the default), Crafatar, Minotar, or your own address pattern using `{uuid}`, `{uuid_dashed}` and `{size}`. Visitors' browsers load the images from that service. Bedrock players who play through Geyser and Floodgate get their head from mc-heads.net if you chose Crafatar or Minotar, because those only know Java accounts. A custom address is used for them too, so it should handle their Floodgate UUIDs. Forum avatars aren't changed.
 
+## Minecraft names in Advanced Forms
+
+With the [OzzModz] Advanced Forms add-on, a form can fill in the member's Minecraft name. Give the form a **single-line text** question and put `{minecraft_name}` in its **Default answer**. Linked members see their name and can't change it. Guests and members who haven't linked get an empty box to type in. Other question types don't fill in tags.
+
 ## Server status widget
 
 Add the **CraftLink server status** widget in **ACP > Appearance > Widgets**, for example to the forum list sidebar. It lists each game server by its API key's title, with a green dot and "players / limit" while it reports, or "Offline" when it hasn't reported for a minute, plus the total players online. Servers report when their player counts change, and at least every 30 seconds, so the forum never connects to them. Delete or revoke a server's key to remove it from the widget.

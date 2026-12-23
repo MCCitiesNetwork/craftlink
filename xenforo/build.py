@@ -151,7 +151,8 @@ def run_xenforo_checks(errors):
     """Runs dev/check.php: XenForo's real compiler, and every class loaded against XenForo.
 
     Needs PHP and a XenForo package: the zip named by XF_PACKAGE (CI), else xenforo_*.zip in the
-    shared xenforo-dev folder (or this one). It is licensed, so it is never committed here.
+    shared xenforo-dev folder (or this one). The classes that extend Advanced Forms are checked too
+    if its zip (Snog-Forms-*.zip) is there. Both are licensed, so they are never committed here.
     """
     # The zip lives in the shared xenforo-dev folder, three levels up (xenforo/ sits inside the repo),
     # or in this folder
@@ -161,15 +162,18 @@ def run_xenforo_checks(errors):
     if not package or not shutil.which("php"):
         errors.append("can't run dev/check.php: needs php and xenforo_*.zip")
         return
+    forms = next((p for folder in folders for p in folder.glob("Snog-Forms-*.zip")), None)
 
     with tempfile.TemporaryDirectory() as temp:
         with zipfile.ZipFile(package) as archive:
             archive.extractall(Path(temp) / "xenforo")
+        command = ["php", str(ROOT / "dev/check.php"), str(Path(temp) / "xenforo/upload/src")]
+        if forms:
+            with zipfile.ZipFile(forms) as archive:
+                archive.extractall(Path(temp) / "forms")
+            command.append(str(Path(temp) / "forms/upload/src/addons"))
 
-        result = subprocess.run(
-            ["php", str(ROOT / "dev/check.php"), str(Path(temp) / "xenforo/upload/src")],
-            capture_output=True, text=True,
-        )
+        result = subprocess.run(command, capture_output=True, text=True)
 
     print(result.stdout.strip())
     if result.returncode:
