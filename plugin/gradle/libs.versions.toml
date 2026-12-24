@@ -10,6 +10,7 @@ gson = "2.14.0"
 luckperms-api = "5.5"
 libertybans = "1.2.0-M1"
 deportation = "2.3.0"
+nuvotifier = "2.7.3"
 junit = "5.14.3"
 checkstyle = "14.4.0"
 shadow = "9.4.1"
@@ -24,6 +25,7 @@ plugin-infrastructure = { module = "com.minecraftcitiesnetwork:plugin-infrastruc
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 libertybans-api = { module = "org.libertybans:bans-api", version.ref = "libertybans" }
 deportation-api = { module = "com.minecraftcitiesnetwork:deportation-api", version.ref = "deportation" }
+nuvotifier = { module = "com.vexsoftware:nuvotifier", version.ref = "nuvotifier" }
 luckperms-api = { module = "net.luckperms:api", version.ref = "luckperms-api" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }

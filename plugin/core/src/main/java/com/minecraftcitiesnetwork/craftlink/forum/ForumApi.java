@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
 import com.minecraftcitiesnetwork.craftlink.punishment.ActionAnswer;
+import com.minecraftcitiesnetwork.craftlink.vote.VoteRecord;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -89,4 +90,13 @@ public interface ForumApi {
      * @param batch at most {@link #BATCH_LIMIT} punishments and as many removals, and not empty
      */
     @NotNull PunishmentReply reportPunishments(@NotNull String source, @NotNull UUID instance, @NotNull PunishmentBatch batch);
+
+    /**
+     * Sends votes, each taken or refused on its own. A vote sent again counts once. A whole-request
+     * failure is thrown.
+     *
+     * @param votes at most {@link #BATCH_LIMIT}, and not empty
+     * @return each vote's result, in order, or empty when the forum is too old to take votes
+     */
+    @NotNull Optional<List<VoteResult>> reportVotes(@NotNull List<VoteRecord> votes);
 }

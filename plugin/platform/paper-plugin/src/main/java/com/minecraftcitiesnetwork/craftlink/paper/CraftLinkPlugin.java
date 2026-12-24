@@ -20,6 +20,7 @@ import com.minecraftcitiesnetwork.craftlink.paper.groups.GroupChangeListener;
 import com.minecraftcitiesnetwork.craftlink.paper.groups.LuckPermsGroupSource;
 import com.minecraftcitiesnetwork.craftlink.paper.job.LinkedJobHandler;
 import com.minecraftcitiesnetwork.craftlink.paper.job.UnlinkedJobHandler;
+import com.minecraftcitiesnetwork.craftlink.paper.vote.LuckPermsPlayerLookup;
 import com.minecraftcitiesnetwork.craftlink.poll.Backoff;
 import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
 import com.minecraftcitiesnetwork.craftlink.poll.PollLoop;
@@ -28,6 +29,7 @@ import com.minecraftcitiesnetwork.craftlink.punishment.ActionHandler;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRegistry;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentSync;
 import com.minecraftcitiesnetwork.craftlink.status.StatusReporter;
+import com.minecraftcitiesnetwork.craftlink.vote.VoteReporter;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import com.minecraftcitiesnetwork.pluginInfrastructure.modules.ModuleLifecycleManager;
 import com.minecraftcitiesnetwork.pluginInfrastructure.modules.ModuleLoader;
@@ -89,6 +91,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
     private @Nullable Handoff toMainThread;
     private @Nullable ModuleLifecycleManager<CraftLinkPlugin> modules;
     private @Nullable AppealScreen appeals;
+    private @Nullable VoteReporter votes;
 
     @Override
     public void onEnable() {
@@ -128,6 +131,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
         UUID instance = UUID.randomUUID();
         StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock, offered), clock, instance, getLogger());
         PunishmentSync punishmentSync = new PunishmentSync(forum, this.punishments, instance, clock, getLogger());
+        VoteReporter votes = new VoteReporter(forum, LuckPermsPlayerLookup.create(luckPerms, getServer()), clock, getLogger());
+        this.votes = votes;
         Poller poller = new Poller(forum, dispatcher, List.of(
                 stopping -> {
                     groups.flush(stopping);
@@ -137,7 +142,9 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 stopping -> {
                     status.report();
                     return false;
-                }),
+                },
+                // Last, so that slow lookups of voters' names don't keep the status report waiting.
+                votes::run),
                 new Backoff(() -> this.settings.get().pollIntervalSeconds()), offered, clock, getLogger());
         this.poller = poller;
 
@@ -155,8 +162,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(LinkCommand.create(links, linkReplies, this.messages, mainThread),
                     LinkCommand.DESCRIPTION);
-            event.registrar().register(CraftLinkCommand.create(poller, status::sharedKey, punishmentSync::status, actions, statusReplies,
-                    () -> this.settings.get().forumUrl(), () -> reload(loop, status, punishmentSync, appealCodes, background.reloads(), mainThread),
+            event.registrar().register(CraftLinkCommand.create(poller, status::sharedKey, punishmentSync::status, actions, votes::status, statusReplies,
+                    () -> this.settings.get().forumUrl(), () -> reload(loop, status, punishmentSync, appealCodes, votes, background.reloads(), mainThread),
                     this.messages, mainThread), CraftLinkCommand.DESCRIPTION);
         });
 
@@ -197,6 +204,11 @@ public final class CraftLinkPlugin extends JavaPlugin {
     /** What a module adds to the ban screen. There from before the first module starts. */
     public @NotNull AppealScreen appeals() {
         return Objects.requireNonNull(this.appeals, "CraftLink isn't enabled");
+    }
+
+    /** Where a module puts the votes it receives. There from before the first module starts. */
+    public @NotNull VoteReporter votes() {
+        return Objects.requireNonNull(this.votes, "CraftLink isn't enabled");
     }
 
     /**
@@ -335,7 +347,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
      */
     private @NotNull CompletableFuture<Boolean> reload(@NotNull PollLoop loop, @NotNull StatusReporter status,
                                                        @NotNull PunishmentSync punishmentSync,
-                                                       @NotNull AppealCodes appealCodes, @NotNull Executor files,
+                                                       @NotNull AppealCodes appealCodes, @NotNull VoteReporter votes,
+                                                       @NotNull Executor files,
                                                        @NotNull Executor mainThread) {
         return Stopping.supplyAsync(files, () -> {
             try {
@@ -358,6 +371,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                     status.forget();
                     punishmentSync.forget();
                     appealCodes.forget();
+                    votes.forget();
                 }).thenApply(done -> true));
     }
 

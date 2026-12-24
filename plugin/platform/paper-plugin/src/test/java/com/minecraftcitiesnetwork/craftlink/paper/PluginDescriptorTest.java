@@ -18,7 +18,7 @@ class PluginDescriptorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"LibertyBans", "Deportation"})
+    @ValueSource(strings = {"LibertyBans", "Deportation", "Votifier"})
     void aPluginOnlyAModuleNeedsIsOptionalAndItsClassesAreInReach(String plugin) {
         ConfigurationNode dependency = TestFiles.bundledNode("paper-plugin.yml").node("dependencies", "server", plugin);
 

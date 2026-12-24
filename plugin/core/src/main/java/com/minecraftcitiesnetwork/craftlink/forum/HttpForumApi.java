@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.Stopping;
 import com.minecraftcitiesnetwork.craftlink.punishment.ActionAnswer;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
+import com.minecraftcitiesnetwork.craftlink.vote.VoteRecord;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -51,6 +52,8 @@ public final class HttpForumApi implements ForumApi {
     private volatile boolean actions;
     // For the codes on the ban screen, whether or not appeals are turned on.
     private volatile boolean appeals;
+    // For votes.
+    private volatile boolean votes;
 
     /**
      * @param http built with HTTP/1.1, so no server is offered an h2c upgrade it may reject
@@ -74,6 +77,7 @@ public final class HttpForumApi implements ForumApi {
         this.punishments = handshake.punishments();
         this.actions = handshake.actions();
         this.appeals = handshake.appeals();
+        this.votes = handshake.votes();
         return handshake;
     }
 
@@ -287,6 +291,26 @@ public final class HttpForumApi implements ForumApi {
         body.addProperty("lifted_by_uuid", text(punishment.liftedBy()));
         body.addProperty("lifted_by_name", punishment.liftedByName());
         return body;
+    }
+
+    @Override
+    public @NotNull Optional<List<VoteResult>> reportVotes(@NotNull List<VoteRecord> votes) {
+        if (!this.votes) {
+            return Optional.empty();
+        }
+        JsonArray items = new JsonArray();
+        for (VoteRecord vote : votes) {
+            JsonObject item = new JsonObject();
+            item.addProperty("id", vote.id().toString());
+            item.addProperty("uuid", vote.player().toString());
+            item.addProperty("name", vote.name());
+            item.addProperty("site", vote.site());
+            item.addProperty("voted_at", vote.votedAt().getEpochSecond());
+            items.add(item);
+        }
+        JsonObject body = new JsonObject();
+        body.add("votes", items);
+        return Optional.of(ForumJson.voteResults(send("POST", "votes/batch", body).successBody(), votes.size()));
     }
 
     private static @Nullable String text(@Nullable UUID uuid) {

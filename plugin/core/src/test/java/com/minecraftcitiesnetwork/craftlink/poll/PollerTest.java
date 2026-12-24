@@ -75,7 +75,7 @@ class PollerTest {
 
     @Test
     void aDifferentApiVersionIsRefusedAndNamesBothVersions() {
-        this.forum.handshake = () -> new Handshake(2, "Survival", true, true, true, true);
+        this.forum.handshake = () -> new Handshake(2, "Survival", true, true, true, true, true);
 
         this.poller.pollOnce();
 
@@ -92,7 +92,7 @@ class PollerTest {
         Assertions.assertEquals(ConnectionStatus.State.NOT_CONNECTED, this.poller.state());
         Assertions.assertEquals(0, this.forum.claimCalls);
 
-        this.forum.handshake = () -> new Handshake(1, "Survival", true, true, true, true);
+        this.forum.handshake = () -> new Handshake(1, "Survival", true, true, true, true, true);
         this.poller.pollOnce();
 
         Assertions.assertEquals(ConnectionStatus.State.CONNECTED, this.poller.state());
@@ -317,7 +317,7 @@ class PollerTest {
 
     @Test
     void aForumWithoutBatchCallsIsClaimedFromInSmallerBatches() {
-        this.forum.handshake = () -> new Handshake(1, "Survival", false, true, true, true);
+        this.forum.handshake = () -> new Handshake(1, "Survival", false, true, true, true, true);
         this.forum.claim = () -> FakeForumApi.claimed(
                 IntStream.range(0, Poller.CLAIM_LIMIT_WITHOUT_BATCH).mapToObj(PollerTest::job).toList());
 
@@ -525,7 +525,7 @@ class PollerTest {
 
     @Test
     void aForumWithoutActionsIsOfferedNone() {
-        this.forum.handshake = () -> new Handshake(1, "Survival", true, true, false, true);
+        this.forum.handshake = () -> new Handshake(1, "Survival", true, true, false, true, true);
         this.actions = Set.of("punishment", "deportation");
 
         this.poller.pollOnce();
@@ -594,7 +594,7 @@ class PollerTest {
     void aReconnectAfterARejectedKeyConnects() {
         this.forum.handshake = FakeForumApi.failing(ForumException.Kind.KEY_REJECTED);
         this.poller.pollOnce();
-        this.forum.handshake = () -> new Handshake(1, "Survival", true, true, true, true);
+        this.forum.handshake = () -> new Handshake(1, "Survival", true, true, true, true, true);
 
         this.poller.reconnect();
         this.poller.pollOnce();

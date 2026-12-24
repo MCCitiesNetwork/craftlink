@@ -37,6 +37,9 @@ status:
   punishments-stopped: '<red>Punishments stopped after an error. See the console, then restart the server.'
   punishments-waiting: '<gray>Punishments: not syncing right now.'
   punishments-removals-held: '<red>Most punishments are missing from LibertyBans, so none were removed from the forum. Check its database settings.'
+  # <count> <time>
+  votes: '<gray>Votes waiting for the forum: <white><count></white>. Last vote received: <white><time></white>.'
+  votes-none: '<gray>Votes: none received yet.'
   actions-on: '<gray>Forum actions: staff can lift and change punishments from the forum here.'
   actions-on-with-deportations: '<gray>Forum actions: staff can lift and change punishments and deportations from the forum here.'
   actions-refused: '<yellow>Forum actions: refused on this server by <white>refuse-forum-actions</white> in config.yml.'

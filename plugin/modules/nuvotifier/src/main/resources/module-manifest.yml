@@ -1,0 +1,5 @@
+module-name: nuvotifier
+entry-class: com.minecraftcitiesnetwork.craftlink.nuvotifier.NuVotifierModule
+author: MinecraftCitiesNetwork
+expected-plugin-class: com.minecraftcitiesnetwork.craftlink.paper.CraftLinkPlugin
+reloadable: false

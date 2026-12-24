@@ -4,6 +4,7 @@ import com.minecraftcitiesnetwork.craftlink.paper.action.ForumActions;
 import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentSyncStatus;
+import com.minecraftcitiesnetwork.craftlink.vote.VoteStatus;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** The lines /craftlink status shows. */
 public final class StatusReplies {
@@ -24,10 +26,13 @@ public final class StatusReplies {
         this.timeFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(zone);
     }
 
-    /** @param sharedKey whether the forum last said another server reports with this API key */
+    /**
+     * @param sharedKey whether the forum last said another server reports with this API key
+     * @param votes null when no module receives votes
+     */
     public @NotNull List<Component> lines(@NotNull ConnectionStatus status, boolean sharedKey,
                                           @NotNull PunishmentSyncStatus punishments, @NotNull ForumActions actions,
-                                          @NotNull String forumUrl) {
+                                          @Nullable VoteStatus votes, @NotNull String forumUrl) {
         List<Component> lines = new ArrayList<>();
         lines.add(switch (status.state()) {
             case CONNECTED -> this.messages.messageFor(MessageKeys.STATUS_CONNECTED,
@@ -56,6 +61,14 @@ public final class StatusReplies {
         }
         if (answering) {
             addPunishments(lines, punishments);
+        }
+        // Not only then: while the forum is down, staff want to see that votes are kept.
+        if (votes != null) {
+            lines.add(votes.lastReceived() == null ? this.messages.messageFor(MessageKeys.STATUS_VOTES_NONE)
+                    : this.messages.messageFor(MessageKeys.STATUS_VOTES, MessageContainer.value("count", String.valueOf(votes.waiting())),
+                            MessageContainer.value("time", this.timeFormat.format(votes.lastReceived()))));
+        }
+        if (answering) {
             lines.add(this.messages.messageFor(actionsKey(actions)));
         }
         return lines;

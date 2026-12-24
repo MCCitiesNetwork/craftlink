@@ -10,12 +10,16 @@ dependencies:
     LuckPerms:
       load: BEFORE
       required: true
-    # Only feature modules use these two. join-classpath puts their classes in the modules' reach.
+    # Only feature modules use these three. join-classpath puts their classes in the modules' reach.
     LibertyBans:
       load: BEFORE
       required: false
       join-classpath: true
     Deportation:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    Votifier:
       load: BEFORE
       required: false
       join-classpath: true

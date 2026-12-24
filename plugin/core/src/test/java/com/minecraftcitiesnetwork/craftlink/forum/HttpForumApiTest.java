@@ -8,6 +8,7 @@ import com.minecraftcitiesnetwork.craftlink.punishment.HistoryCursor;
 import com.minecraftcitiesnetwork.craftlink.punishment.OpenPunishment;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentType;
+import com.minecraftcitiesnetwork.craftlink.vote.VoteRecord;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.http.HttpClient;
@@ -659,6 +660,59 @@ class HttpForumApiTest {
         this.server.respond(200, "{\"punishments\": [{\"id\": 1, \"type\": \"x\", \"reason\": \"\", \"ends_at\": null}], \"more\": false}");
 
         Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, failureKind(() -> this.api.openPunishments("libertybans", 0)));
+    }
+
+    @Test
+    void theHandshakeSaysWhetherTheForumTakesVotes() {
+        this.server.respond(200, ContractSamples.read("handshake.response.json"));
+        Assertions.assertTrue(this.api.handshake().votes());
+
+        this.server.respond(200, "{\"api_version\": 1, \"server_name\": \"Survival\", \"features\": [\"appeals\"]}");
+        Assertions.assertFalse(this.api.handshake().votes());
+    }
+
+    @Test
+    void votesSendTheContractBodyAndReadEachResult() {
+        connect();
+        this.server.respond(200, ContractSamples.read("votes-batch.response.json"));
+
+        Optional<List<VoteResult>> results = this.api.reportVotes(List.of(
+                new VoteRecord(UUID.fromString("3f0c2a52-7f0e-4c53-9d0a-5b8f0f7f6c11"), NOTCH, "Notch", "PlanetMinecraft.com",
+                        Instant.ofEpochSecond(1798162345)),
+                new VoteRecord(UUID.fromString("9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"),
+                        UUID.fromString("00000000-0000-0000-0009-01f5e1c2d3a4"), ".BedrockSteve", "MineRank",
+                        Instant.ofEpochSecond(1798162350))));
+
+        Assertions.assertEquals(Optional.of(List.of(new VoteResult.Done(), new VoteResult.Refused("craftlink_invalid_vote"))), results);
+        Assertions.assertEquals("api/craftlink/votes/batch", this.server.lastRequest().route());
+        assertBody("votes-batch.request.json");
+    }
+
+    @Test
+    void aVoteTheForumCouldNotStoreIsWorthSendingAgain() {
+        connect();
+        this.server.respond(200, "{\"results\": [{\"id\": \"x\", \"code\": \"craftlink_report_failed\"}]}");
+
+        Assertions.assertEquals(Optional.of(List.of(new VoteResult.StoreFailed())), this.api.reportVotes(List.of(aVote())));
+    }
+
+    @Test
+    void aVoteReplyWithTheWrongNumberOfResultsIsABadResponse() {
+        connect();
+        this.server.respond(200, "{\"results\": []}");
+
+        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, failureKind(() -> this.api.reportVotes(List.of(aVote()))));
+    }
+
+    @Test
+    void anOlderForumIsSentNoVotes() {
+        Assertions.assertEquals(Optional.empty(), this.api.reportVotes(List.of(aVote())));
+
+        Assertions.assertEquals(List.of(), this.server.requests);
+    }
+
+    private static @NotNull VoteRecord aVote() {
+        return new VoteRecord(INSTANCE, NOTCH, "Notch", "MineRank", Instant.ofEpochSecond(1));
     }
 
     /** Handshakes with a forum that takes punishments. Later requests get what {@code respond} says next. */

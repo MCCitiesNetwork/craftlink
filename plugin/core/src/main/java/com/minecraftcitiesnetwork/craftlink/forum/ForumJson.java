@@ -40,7 +40,8 @@ public final class ForumJson {
         JsonObject root = object(body);
         List<String> features = features(root);
         return new Handshake(integer(root, "api_version"), string(root, "server_name"), features.contains("batch"),
-                features.contains("punishments"), features.contains("actions"), features.contains("appeals"));
+                features.contains("punishments"), features.contains("actions"), features.contains("appeals"),
+                features.contains("votes"));
     }
 
     /** The address of a new link code. */
@@ -73,6 +74,12 @@ public final class ForumJson {
     static @NotNull List<PunishmentResult> punishmentResults(@NotNull String body, int expected) {
         return results(body, expected, new PunishmentResult.Stored(), code -> REPORT_FAILED.equals(code)
                 ? new PunishmentResult.StoreFailed() : new PunishmentResult.Refused(code));
+    }
+
+    /** Each vote's result in a batch reply, in order. */
+    static @NotNull List<VoteResult> voteResults(@NotNull String body, int expected) {
+        return results(body, expected, new VoteResult.Done(), code -> REPORT_FAILED.equals(code)
+                ? new VoteResult.StoreFailed() : new VoteResult.Refused(code));
     }
 
     static @NotNull PunishmentLease punishmentLease(@NotNull String body) {

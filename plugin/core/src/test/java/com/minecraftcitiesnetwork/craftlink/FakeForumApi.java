@@ -15,10 +15,12 @@ import com.minecraftcitiesnetwork.craftlink.forum.PunishmentLease;
 import com.minecraftcitiesnetwork.craftlink.forum.PunishmentReply;
 import com.minecraftcitiesnetwork.craftlink.forum.PunishmentResult;
 import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
+import com.minecraftcitiesnetwork.craftlink.forum.VoteResult;
 import com.minecraftcitiesnetwork.craftlink.punishment.ActionAnswer;
 import com.minecraftcitiesnetwork.craftlink.punishment.HistoryCursor;
 import com.minecraftcitiesnetwork.craftlink.punishment.OpenPunishment;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
+import com.minecraftcitiesnetwork.craftlink.vote.VoteRecord;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -44,7 +46,7 @@ public final class FakeForumApi implements ForumApi {
 
     public static final Duration LEASE = Duration.ofSeconds(60);
 
-    public Supplier<Handshake> handshake = () -> new Handshake(1, "Survival", true, true, true, true);
+    public Supplier<Handshake> handshake = () -> new Handshake(1, "Survival", true, true, true, true, true);
     public Supplier<ClaimedJobs> claim = () -> claimed(List.of());
     public Supplier<LinkCodeOutcome> linkCode = failing(ForumException.Kind.SERVER_ERROR);
     /** Runs once per group batch, so it can throw for the whole batch. */
@@ -104,6 +106,17 @@ public final class FakeForumApi implements ForumApi {
     private final Set<Long> removed = new TreeSet<>();
     private @Nullable HistoryCursor cursor;
     private boolean readEnded;
+
+    /** Whether the forum is new enough to take votes. */
+    public boolean takesVotes = true;
+    /** Runs for each batch of votes before it is taken, so it can throw for some. */
+    public Consumer<List<VoteRecord>> voteGate = batch -> { };
+    /** Each vote's result. */
+    public Function<VoteRecord, VoteResult> voteResults = vote -> new VoteResult.Done();
+    /** Every batch of votes received, also one the forum then refused. */
+    public final List<List<VoteRecord>> voteBatches = new ArrayList<>();
+    /** The votes the forum took, by ID, so one sent twice is here once. */
+    public final Map<UUID, VoteRecord> votes = new LinkedHashMap<>();
 
     /** A reply that throws this kind of failure. */
     public static <T> @NotNull Supplier<T> failing(ForumException.@NotNull Kind kind) {
@@ -248,5 +261,24 @@ public final class FakeForumApi implements ForumApi {
         }
         this.readEnded |= batch.historyEnd() && allStored;
         return new PunishmentReply.Results(results);
+    }
+
+    @Override
+    public @NotNull Optional<List<VoteResult>> reportVotes(@NotNull List<VoteRecord> batch) {
+        if (!this.takesVotes) {
+            return Optional.empty();
+        }
+        Assertions.assertTrue(!batch.isEmpty() && batch.size() <= BATCH_LIMIT, "the forum refuses an empty or a longer batch");
+        this.voteBatches.add(batch);
+        this.voteGate.accept(batch);
+        List<VoteResult> results = new ArrayList<>();
+        for (VoteRecord vote : batch) {
+            VoteResult result = this.voteResults.apply(vote);
+            if (result instanceof VoteResult.Done) {
+                this.votes.put(vote.id(), vote);
+            }
+            results.add(result);
+        }
+        return Optional.of(results);
     }
 }

@@ -26,6 +26,8 @@ public final class MessageKeys {
     public static final String STATUS_PUNISHMENTS_STOPPED = "status.punishments-stopped";
     public static final String STATUS_PUNISHMENTS_WAITING = "status.punishments-waiting";
     public static final String STATUS_PUNISHMENTS_REMOVALS_HELD = "status.punishments-removals-held";
+    public static final String STATUS_VOTES = "status.votes";
+    public static final String STATUS_VOTES_NONE = "status.votes-none";
     public static final String STATUS_ACTIONS_ON = "status.actions-on";
     public static final String STATUS_ACTIONS_ON_WITH_DEPORTATIONS = "status.actions-on-with-deportations";
     public static final String STATUS_ACTIONS_REFUSED = "status.actions-refused";

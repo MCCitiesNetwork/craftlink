@@ -5,6 +5,7 @@ import com.minecraftcitiesnetwork.craftlink.paper.action.ForumActions;
 import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentSyncStatus;
+import com.minecraftcitiesnetwork.craftlink.vote.VoteStatus;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -37,7 +38,7 @@ class StatusRepliesTest {
                 this.messages.messageFor(MessageKeys.STATUS_LAST_POLL,
                         MessageContainer.value("time", "2026-12-01 12:00:00")),
                 this.messages.messageFor(MessageKeys.STATUS_ACTIONS_UNAVAILABLE)),
-                this.replies.lines(status, false, NO_SOURCE, UNAVAILABLE, "https://f"));
+                this.replies.lines(status, false, NO_SOURCE, UNAVAILABLE, null, "https://f"));
     }
 
     @Test
@@ -47,7 +48,7 @@ class StatusRepliesTest {
         Assertions.assertEquals(List.of(
                 this.messages.messageFor(MessageKeys.STATUS_NOT_CONNECTED, MessageContainer.value("url", "https://f")),
                 this.messages.messageFor(MessageKeys.STATUS_NEVER_POLLED)),
-                this.replies.lines(status, false, NO_SOURCE, UNAVAILABLE, "https://f"));
+                this.replies.lines(status, false, NO_SOURCE, UNAVAILABLE, null, "https://f"));
     }
 
     @Test
@@ -56,7 +57,7 @@ class StatusRepliesTest {
 
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_BACKING_OFF,
                         MessageContainer.value("seconds", "40")),
-                this.replies.lines(status, false, NO_SOURCE, UNAVAILABLE, "https://f").get(2));
+                this.replies.lines(status, false, NO_SOURCE, UNAVAILABLE, null, "https://f").get(2));
     }
 
     @Test
@@ -66,15 +67,15 @@ class StatusRepliesTest {
 
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_HELD_UP,
                         MessageContainer.value("reason", "LuckPerms took over 10 seconds to load <red>x")),
-                this.replies.lines(status, false, NO_SOURCE, UNAVAILABLE, "https://f").get(2));
+                this.replies.lines(status, false, NO_SOURCE, UNAVAILABLE, null, "https://f").get(2));
     }
 
     @Test
     void aRejectedKeyAndAVersionMismatchHaveTheirOwnFirstLine() {
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_KEY_REJECTED), this.replies.lines(
-                new ConnectionStatus(ConnectionStatus.State.KEY_REJECTED, null, null, 10, false, null), false, NO_SOURCE, UNAVAILABLE, "https://f").get(0));
+                new ConnectionStatus(ConnectionStatus.State.KEY_REJECTED, null, null, 10, false, null), false, NO_SOURCE, UNAVAILABLE, null, "https://f").get(0));
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_VERSION_MISMATCH), this.replies.lines(
-                new ConnectionStatus(ConnectionStatus.State.VERSION_MISMATCH, null, null, 10, false, null), false, NO_SOURCE, UNAVAILABLE, "https://f").get(0));
+                new ConnectionStatus(ConnectionStatus.State.VERSION_MISMATCH, null, null, 10, false, null), false, NO_SOURCE, UNAVAILABLE, null, "https://f").get(0));
     }
 
     @Test
@@ -82,7 +83,7 @@ class StatusRepliesTest {
         ConnectionStatus status = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 10, false, null);
 
         Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_SHARED_KEY),
-                this.replies.lines(status, true, NO_SOURCE, UNAVAILABLE, "https://f").get(2));
+                this.replies.lines(status, true, NO_SOURCE, UNAVAILABLE, null, "https://f").get(2));
     }
 
     @Test
@@ -92,7 +93,7 @@ class StatusRepliesTest {
                 "storage timed out");
         ConnectionStatus clear = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 40, true, null);
 
-        Assertions.assertEquals(this.replies.lines(clear, false, NO_SOURCE, UNAVAILABLE, "https://f"), this.replies.lines(held, true, NO_SOURCE, UNAVAILABLE, "https://f"));
+        Assertions.assertEquals(this.replies.lines(clear, false, NO_SOURCE, UNAVAILABLE, null, "https://f"), this.replies.lines(held, true, NO_SOURCE, UNAVAILABLE, null, "https://f"));
     }
 
     @Test
@@ -137,14 +138,14 @@ class StatusRepliesTest {
         ConnectionStatus down = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 40, true, null);
         PunishmentSyncStatus held = new PunishmentSyncStatus(PunishmentSyncStatus.State.SYNCING, Instant.EPOCH, true);
 
-        Assertions.assertEquals(this.replies.lines(down, false, NO_SOURCE, UNAVAILABLE, "https://f"),
-                this.replies.lines(down, false, held, UNAVAILABLE, "https://f"));
+        Assertions.assertEquals(this.replies.lines(down, false, NO_SOURCE, UNAVAILABLE, null, "https://f"),
+                this.replies.lines(down, false, held, UNAVAILABLE, null, "https://f"));
     }
 
     /** The lines this adds for a connected server, after its name and last poll. */
     private @NotNull List<Component> punishmentLines(@NotNull PunishmentSyncStatus punishments) {
         ConnectionStatus connected = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 10, false, null);
-        List<Component> lines = this.replies.lines(connected, false, punishments, UNAVAILABLE, "https://f");
+        List<Component> lines = this.replies.lines(connected, false, punishments, UNAVAILABLE, null, "https://f");
         return lines.subList(2, lines.size() - 1);
     }
 
@@ -161,14 +162,45 @@ class StatusRepliesTest {
         ConnectionStatus connected = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 10, false, null);
 
         Assertions.assertEquals(this.messages.messageFor(key),
-                this.replies.lines(connected, false, NO_SOURCE, actions, "https://f").getLast());
+                this.replies.lines(connected, false, NO_SOURCE, actions, null, "https://f").getLast());
     }
 
     @Test
     void refusingIsNotShownWhileTheForumCantBeReached() {
         ConnectionStatus down = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 40, true, null);
 
-        Assertions.assertEquals(3, this.replies.lines(down, false, NO_SOURCE, new ForumActions(true, Set.of()), "https://f").size());
+        Assertions.assertEquals(3, this.replies.lines(down, false, NO_SOURCE, new ForumActions(true, Set.of()), null, "https://f").size());
+    }
+
+    @Test
+    void theVotesLineSaysHowManyWaitAndWhenTheLastOneCame() {
+        ConnectionStatus connected = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 10, false, null);
+        VoteStatus votes = new VoteStatus(3, Instant.parse("2026-12-25T12:00:00Z"));
+
+        List<Component> lines = this.replies.lines(connected, false, NO_SOURCE, UNAVAILABLE, votes, "https://f");
+
+        Assertions.assertEquals(this.replies.lines(connected, false, NO_SOURCE, UNAVAILABLE, null, "https://f").size() + 1, lines.size());
+        Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_VOTES, MessageContainer.value("count", "3"),
+                MessageContainer.value("time", "2026-12-25 12:00:00")), lines.get(2));
+    }
+
+    @Test
+    void beforeTheFirstVoteTheLineSaysNoneHasCome() {
+        ConnectionStatus connected = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 10, false, null);
+
+        Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_VOTES_NONE),
+                this.replies.lines(connected, false, NO_SOURCE, UNAVAILABLE, new VoteStatus(0, null), "https://f").get(2));
+    }
+
+    @Test
+    void waitingVotesAreShownWhileTheForumCantBeReachedToo() {
+        // Staff want to see then that they are kept.
+        ConnectionStatus down = new ConnectionStatus(ConnectionStatus.State.CONNECTED, "Survival", null, 40, true, null);
+        VoteStatus votes = new VoteStatus(3, Instant.parse("2026-12-25T12:00:00Z"));
+
+        Assertions.assertEquals(this.messages.messageFor(MessageKeys.STATUS_VOTES, MessageContainer.value("count", "3"),
+                MessageContainer.value("time", "2026-12-25 12:00:00")),
+                this.replies.lines(down, false, NO_SOURCE, UNAVAILABLE, votes, "https://f").getLast());
     }
 
     private static @NotNull PunishmentSyncStatus punishments(PunishmentSyncStatus.@NotNull State state) {
