@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.paper.command;
 
+import com.minecraftcitiesnetwork.craftlink.paper.action.ForumActions;
 import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.craftlink.poll.ConnectionStatus;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentSyncStatus;
@@ -25,7 +26,8 @@ public final class StatusReplies {
 
     /** @param sharedKey whether the forum last said another server reports with this API key */
     public @NotNull List<Component> lines(@NotNull ConnectionStatus status, boolean sharedKey,
-                                          @NotNull PunishmentSyncStatus punishments, @NotNull String forumUrl) {
+                                          @NotNull PunishmentSyncStatus punishments, @NotNull ForumActions actions,
+                                          @NotNull String forumUrl) {
         List<Component> lines = new ArrayList<>();
         lines.add(switch (status.state()) {
             case CONNECTED -> this.messages.messageFor(MessageKeys.STATUS_CONNECTED,
@@ -54,8 +56,20 @@ public final class StatusReplies {
         }
         if (answering) {
             addPunishments(lines, punishments);
+            lines.add(this.messages.messageFor(actionsKey(actions)));
         }
         return lines;
+    }
+
+    private static @NotNull String actionsKey(@NotNull ForumActions actions) {
+        if (actions.refused()) {
+            return MessageKeys.STATUS_ACTIONS_REFUSED;
+        }
+        if (actions.available().isEmpty()) {
+            return MessageKeys.STATUS_ACTIONS_UNAVAILABLE;
+        }
+        return actions.available().contains("deportation") ? MessageKeys.STATUS_ACTIONS_ON_WITH_DEPORTATIONS
+                : MessageKeys.STATUS_ACTIONS_ON;
     }
 
     private void addPunishments(@NotNull List<Component> lines, @NotNull PunishmentSyncStatus punishments) {

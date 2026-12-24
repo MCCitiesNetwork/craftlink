@@ -19,6 +19,7 @@ class CraftLinkSettingsTest {
         Assertions.assertEquals("", settings.apiKey());
         Assertions.assertEquals(10, settings.pollIntervalSeconds());
         Assertions.assertEquals(8, settings.linkRequestLimit());
+        Assertions.assertFalse(settings.refuseForumActions());
         Assertions.assertTrue(settings.onLink().commands().isEmpty());
     }
 
@@ -52,6 +53,13 @@ class CraftLinkSettingsTest {
     @Test
     void aLinkRequestLimitOfOneIsKept() throws IOException {
         Assertions.assertEquals(1, parse(yaml("10") + "link-request-limit: 1\n").linkRequestLimit());
+    }
+
+    @Test
+    void forumActionsAreRefusedOnlyWhenTheFileSaysSo() throws IOException {
+        Assertions.assertFalse(parse(yaml("10")).refuseForumActions(), "a file from before this version lacks the key");
+        Assertions.assertFalse(parse(yaml("10") + "refuse-forum-actions: false\n").refuseForumActions());
+        Assertions.assertTrue(parse(yaml("10") + "refuse-forum-actions: true\n").refuseForumActions());
     }
 
     @Test

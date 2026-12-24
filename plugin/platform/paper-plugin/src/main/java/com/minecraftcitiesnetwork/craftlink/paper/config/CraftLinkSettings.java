@@ -13,7 +13,8 @@ public record CraftLinkSettings(
         @Setting("api-key") @Required @NotNull String apiKey,
         @Setting("poll-interval-seconds") long pollIntervalSeconds,
         @Setting("on-link") @Required @NotNull OnLinkSettings onLink,
-        @Setting("link-request-limit") int linkRequestLimit) {
+        @Setting("link-request-limit") int linkRequestLimit,
+        @Setting("refuse-forum-actions") boolean refuseForumActions) {
 
     private static final long DEFAULT_POLL_SECONDS = 10;
     private static final long MIN_POLL_SECONDS = 2;

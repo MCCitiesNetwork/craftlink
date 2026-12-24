@@ -7,6 +7,7 @@ import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
 import com.minecraftcitiesnetwork.craftlink.groups.GroupReporter;
 import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import com.minecraftcitiesnetwork.craftlink.link.LinkService;
+import com.minecraftcitiesnetwork.craftlink.paper.action.ForumActions;
 import com.minecraftcitiesnetwork.craftlink.paper.command.CraftLinkCommand;
 import com.minecraftcitiesnetwork.craftlink.paper.command.LinkCommand;
 import com.minecraftcitiesnetwork.craftlink.paper.command.LinkReplies;
@@ -21,6 +22,7 @@ import com.minecraftcitiesnetwork.craftlink.poll.Backoff;
 import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
 import com.minecraftcitiesnetwork.craftlink.poll.PollLoop;
 import com.minecraftcitiesnetwork.craftlink.poll.Poller;
+import com.minecraftcitiesnetwork.craftlink.punishment.ActionHandler;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRegistry;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentSync;
 import com.minecraftcitiesnetwork.craftlink.status.StatusReporter;
@@ -53,6 +55,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.luckperms.api.LuckPerms;
@@ -106,16 +109,20 @@ public final class CraftLinkPlugin extends JavaPlugin {
         LuckPerms luckPerms = LuckPermsProvider.get();
         GroupReporter groups = new GroupReporter(forum, new LuckPermsGroupSource(luckPerms), getLogger());
         Consumer<Event> events = event -> getServer().getPluginManager().callEvent(event);
+        Supplier<ForumActions> actions = ForumActions.live(this.settings::get, this.punishments::actions);
+        // Read where it is used, so a reload counts for the claim, the status report and an action already claimed.
+        Supplier<Set<String>> offered = () -> actions.get().offered();
+        ActionHandler staffActions = new ActionHandler(this.punishments, offered, clock, getLogger());
         JobDispatcher dispatcher = new JobDispatcher(forum, Map.of(
                 "linked", new LinkedJobHandler(() -> this.settings.get().onLink().commands(), this.messages, id -> getServer().getPlayer(id),
                         command -> getServer().dispatchCommand(getServer().getConsoleSender(), command), events,
                         groups::mark, toMainThread, getLogger()),
                 "unlinked", new UnlinkedJobHandler(events, toMainThread)),
                 // Resync jobs share one group report per batch.
-                Map.of("resync", groups::resync), getLogger());
+                Map.of("resync", groups::resync, "punishment_action", staffActions, "deportation_action", staffActions), getLogger());
         // New each time the plugin enables, and kept through a reload, so the forum can tell servers sharing a key apart.
         UUID instance = UUID.randomUUID();
-        StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock), clock, instance, getLogger());
+        StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock, offered), clock, instance, getLogger());
         PunishmentSync punishmentSync = new PunishmentSync(forum, this.punishments, instance, clock, getLogger());
         Poller poller = new Poller(forum, dispatcher, List.of(
                 stopping -> {
@@ -127,7 +134,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                     status.report();
                     return false;
                 }),
-                new Backoff(() -> this.settings.get().pollIntervalSeconds()), Set::of, clock, getLogger());
+                new Backoff(() -> this.settings.get().pollIntervalSeconds()), offered, clock, getLogger());
         this.poller = poller;
 
         GroupChangeListener groupChanges = new GroupChangeListener(groups::mark);
@@ -142,7 +149,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(LinkCommand.create(links, linkReplies, this.messages, mainThread),
                     LinkCommand.DESCRIPTION);
-            event.registrar().register(CraftLinkCommand.create(poller, status::sharedKey, punishmentSync::status, statusReplies,
+            event.registrar().register(CraftLinkCommand.create(poller, status::sharedKey, punishmentSync::status, actions, statusReplies,
                     () -> this.settings.get().forumUrl(), () -> reload(loop, status, punishmentSync, background.reloads(), mainThread),
                     this.messages, mainThread), CraftLinkCommand.DESCRIPTION);
         });
@@ -223,11 +230,12 @@ public final class CraftLinkPlugin extends JavaPlugin {
         };
     }
 
-    /** The player counts, read on the main thread; empty when it is too busy to answer in time. */
-    private @NotNull Optional<ServerStatus> statusSnapshot(@NotNull Handoff mainThread, @NotNull Clock clock) {
+    /** The player counts and what staff can do here, read on the main thread; empty when it is too busy to answer in time. */
+    private @NotNull Optional<ServerStatus> statusSnapshot(@NotNull Handoff mainThread, @NotNull Clock clock,
+                                                           @NotNull Supplier<Set<String>> actions) {
         try {
             return Optional.of(mainThread.call(
-                    () -> new ServerStatus(getServer().getOnlinePlayers().size(), getServer().getMaxPlayers(), Set.of()),
+                    () -> new ServerStatus(getServer().getOnlinePlayers().size(), getServer().getMaxPlayers(), actions.get()),
                     clock.instant().plus(STATUS_SNAPSHOT_LIMIT)));
         } catch (TimeoutException busy) {
             return Optional.empty();
@@ -246,7 +254,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
         /**
          * How long a stop waits for the cycle in progress to finish the job in hand and report it:
          * one request's limit. Main-thread handoffs are already called off, so only an HTTP request
-         * or a LuckPerms load waits, each bounded by about this long.
+         * or a LuckPerms load waits, each bounded by about this long. A staff action waiting on
+         * another plugin may take longer; the interrupt then ends it, and nothing is reported.
          */
         private static final long GRACE_SECONDS = ForumApi.REQUEST_TIMEOUT.toSeconds();
 

@@ -12,6 +12,11 @@ poll-interval-seconds: 10
 # waits longer than 10 seconds is told the forum can't be reached. 0 uses the default, 8.
 link-request-limit: 8
 
+# Staff can lift and change punishments from the forum. Set this to true to refuse that on this server.
+# Servers that share a LibertyBans database can each do it for all of them, so to block it completely,
+# set it on every server.
+refuse-forum-actions: false
+
 on-link:
   # Console commands run on this server when a player links their account here.
   # Placeholders: <player> (Minecraft name), <uuid>, <forum_user> (forum username).
