@@ -37,6 +37,24 @@ class User extends XFCP_User
 		return $this->hasPermission('mcnCraftlink', 'viewPunishmentStaff');
 	}
 
+	/** Whether this user may read, answer and decide players' appeals. */
+	public function canHandleCraftLinkAppeals(): bool
+	{
+		return $this->user_id && $this->hasPermission('mcnCraftlink', 'handleAppeals');
+	}
+
+	/** How many appeals wait for staff, for the staff bar. 0 for anyone who doesn't handle them. */
+	public function getCraftLinkAppealCount(): int
+	{
+		if (!$this->canHandleCraftLinkAppeals())
+		{
+			return 0;
+		}
+		/** @var \MinecraftCitiesNetwork\craftlink\Repository\AppealRepository $appeals */
+		$appeals = $this->repository('MinecraftCitiesNetwork\craftlink:AppealRepository');
+		return $appeals->findForStaff('open')->where('awaiting_staff', 1)->total();
+	}
+
 	/** Whether the visitor may see this member's punishments: their own, or anyone's with the portal's permission. */
 	public function canViewCraftLinkHistory(): bool
 	{

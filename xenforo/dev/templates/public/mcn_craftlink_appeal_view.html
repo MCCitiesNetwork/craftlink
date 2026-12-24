@@ -5,13 +5,14 @@
 <xf:h1><span class="mcnCraftlinkPunishmentTitle"><img class="mcnCraftlinkPlayer-head" src="{{ $punishment.getHeadUrl(40) }}" width="40" height="40" alt="" />{{ phrase('mcn_craftlink_appeal_of', {'name': $punishment.getPlayerName()}) }}<xf:macro id="mcn_craftlink_appeal_macros::state" arg-appeal="{$appeal}" /></span></xf:h1>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
-<xf:breadcrumb href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
+<xf:breadcrumb href="{{ $appeal.canHandle() ? link('appeals/manage') : link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
 
 <div class="block">
 	<div class="block-container">
 		<div class="block-body">
 			<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{{ [$punishment] }}"
-				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" />
+				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-appeal="{$appeal}"
+				arg-canAct="{{ $appeal.canHandle() && $xf.visitor.canViewCraftLinkPunishments() }}" arg-redirect="{{ link('appeals', $appeal) }}" />
 		</div>
 	</div>
 </div>
@@ -81,12 +82,24 @@
 	</div>
 </xf:macro>
 
+<xf:if is="$earlier is not empty">
+	<div class="block">
+		<div class="block-container">
+			<h2 class="block-header">{{ phrase('mcn_craftlink_earlier_appeals') }}</h2>
+			<div class="block-body">
+				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$earlier}" arg-forStaff="{{ true }}" />
+			</div>
+		</div>
+	</div>
+</xf:if>
+
 <xf:comment>What became of it, under the messages.</xf:comment>
 <xf:macro id="end" arg-appeal="!" arg-state="!" arg-nextDate="!">
 	<xf:if is="$state == 'ended'">
 		{{ phrase('mcn_craftlink_appeal_ended_explain') }}
 	<xf:else />
 		{{ phrase_dynamic('mcn_craftlink_appeal_result_' . ($appeal.outcome ?: 'denied')) }} <xf:date time="{$appeal.decide_date}" />
+		<xf:macro id="mcn_craftlink_appeal_macros::changes" arg-appeal="{$appeal}" />
 		<xf:if is="$nextDate">{{ phrase('mcn_craftlink_appeal_again_from', {'date': date_time($nextDate)}) }}</xf:if>
 	</xf:if>
 </xf:macro>

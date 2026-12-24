@@ -1,5 +1,5 @@
 // Appealing a punishment, from the player's side and the staff's.
-const { D, sql, check, launch, pub, userId, errorLogCount, openPage, login, shots, NOTCH, JEB, reset, dev, withOptions, linkPlayer, addPunishment, text, submitForm } = require('./lib');
+const { D, sql, check, apiCall, keyOf, launch, pub, userId, errorLogCount, openPage, login, shots, NOTCH, JEB, reset, dev, withOptions, linkPlayer, addPunishment, text, submitForm } = require('./lib');
 const { test } = require('@playwright/test');
 
 const now = Math.floor(Date.now() / 1000);
@@ -124,5 +124,119 @@ test('A player appeals', async () => {
   } finally {
     await browser.close();
     sql("DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_punishment; DELETE FROM xf_mcn_craftlink_appeal; DELETE FROM xf_mcn_craftlink_appeal_message; DELETE FROM xf_user_alert WHERE content_type='mcn_craftlink_appeal'");
+  }
+});
+
+test('Staff decide appeals', async () => {
+  seed();
+  dev('makeModerator', 'cl_mod', 'handleAppeals,viewPunishments,viewPunishmentStaff,liftPunishments,changePunishmentReason,changePunishmentEnd');
+  dev('makeModerator', 'cl_mod2', 'handleAppeals');
+  const errorsBefore = errorLogCount();
+  const browser = await launch();
+  const manage = `${pub}appeals/manage`;
+  const key = keyOf('CraftLink test A');
+  const answer = async result => {
+    const { json } = await apiCall('POST', 'jobs/claim', key, { types: ['punishment_action', 'deportation_action'] });
+    check('one action was waiting', json.jobs.length, 1);
+    check('the answer is taken', (await apiCall('POST', `jobs/${json.jobs[0].id}/result`, key, { reason: null, warnings: [], punishment: null, ...result })).status, 200);
+    return json.jobs[0].payload;
+  };
+  const open = async (page, name) => {
+    await page.locator('.mcnCraftlinkPunishment-actions').first().getByRole('link', { name, exact: true }).click();
+    await overlay(page).waitFor();
+  };
+  const badge = page => page.locator('.p-staffBar-link[href*="appeals/manage"]').evaluateAll(links => links.map(l => l.dataset.badge));
+  try {
+    const player = await openPage(browser), mod = await openPage(browser), mod2 = await openPage(browser);
+    await login(player, 'cl_player');
+    await login(mod, 'cl_mod');
+    await login(mod2, 'cl_mod2');
+    await withOptions({ mcnCraftlinkAppeals: 1, mcnCraftlinkAppealCooldown: 0 }, async () => {
+      await apiCall('POST', 'servers/status', key, { players_online: 1, players_max: 10, actions: ['punishment', 'deportation'] });
+      await player.goto(mine);
+      check('a player has no count', await badge(player), []);
+      await appeal(player, 'mute', 'Please unmute me');
+      await player.goto(mine);
+      await appeal(player, 'ban', 'Please unban me');
+      const ban = `${mine}${appealOf(1)}/`, mute = `${mine}${appealOf(2)}/`;
+
+      await mod2.goto(pub);
+      check('the staff bar counts both', await badge(mod2), ['2']);
+      await mod2.click('.p-staffBar-link[href*="appeals/manage"]');
+      await mod2.waitForLoadState('networkidle');
+      check('without the portal there is one tab', (await mod2.locator('.block-tabHeader .tabs-tab').allTextContents()).map(s => s.trim()), ['Appeals']);
+      await mod2.goto(ban);
+      check('without lifting or changing there is only Deny', await actions(mod2, 'ban'), 'Deny');
+      await reply(mod2, 'Which house was it?');
+      check('answered ones are not counted', await badge(mod2), ['1']);
+
+      await mod.goto(manage);
+      check('those waiting come first', (await mod.locator('.mcnCraftlinkPunishment').allTextContents()).map(s => /Mute|Ban/.exec(s)[0]), ['Mute', 'Ban']);
+      const tabsAt = async url => { await mod.goto(url); return (await mod.locator('.block-tabHeader').boundingBox()).y; };
+      check('the tabs stay in place', await tabsAt(manage), await tabsAt(`${pub}punishments/`));
+      await shots(mod, 'appeals_manage', manage, 'cl_mod');
+
+      // Accept by shortening
+      await mod.goto(ban);
+      check('all the buttons', await actions(mod, 'ban'), 'Accept Deny Lift Change');
+      await open(mod, 'Accept');
+      const fields = overlay(mod).locator('.js-craftlinkAcceptChange');
+      check('lifting needs no fields', await fields.isVisible(), false);
+      await overlay(mod).locator('label', { has: mod.locator('input[name=accept_by][value=change]') }).click();
+      await fields.locator('input[name=reason]').waitFor({ state: 'visible' });
+      await fields.locator('input[name=reason]').fill('Griefing, first time');
+      await overlay(mod).locator('textarea[name=message]').fill('We made it shorter.');
+      for (const width of [1280, 390]) {
+        await mod.setViewportSize({ width, height: 900 });
+        await mod.waitForTimeout(400);
+        await mod.screenshot({ path: `${D}/shots/appeals_accept_${width}.png` });
+      }
+      await mod.setViewportSize({ width: 1280, height: 900 });
+      await send(mod);
+      check('it waits for the server', await actions(mod, 'ban'), 'Pending');
+      await player.goto(ban);
+      check('the player still sees it open', (await player.locator('.p-title .label').textContent()).trim(), 'Open');
+      const given = await answer({ code: 'done', punishment: { reason: 'Griefing, first time', ends_at: now + 86400 * 30, lifted: false } });
+      check('only the reason was sent', given.changes, { reason: 'Griefing, first time' });
+      await player.goto(ban);
+      check('the player sees what changed', /Accepted\. The punishment was changed\.[\s\S]*Reason: Griefing, first time/.test(await text(player)), true);
+      check('and that it is still active', (await row(player, 'ban').textContent()).includes('Active'), true);
+      check('who decided is not said', (await player.content()).includes('cl_mod'), false);
+
+      // Accept by lifting
+      await mod.goto(mute);
+      await open(mod, 'Accept');
+      await send(mod);
+      await answer({ code: 'done', punishment: { reason: 'Spam', ends_at: null, lifted: true } });
+      await player.goto(`${pub}account/alerts`);
+      const alerts = await text(player);
+      check('the player is told of both', [alerts.includes('the Mute was lifted'), alerts.includes('the Ban was changed')], [true, true]);
+
+      // Appeal again, deny, reopen
+      await player.goto(mine);
+      await appeal(player, 'ban', 'It is still too long');
+      const second = `${mine}${appealOf(1)}/`;
+      await mod.goto(second);
+      check('earlier appeals are linked', await mod.locator(`.fauxBlockLink-blockLink[href*="appeals/${ban.match(/(\d+)\/$/)[1]}/"]`).count(), 1);
+      await shots(mod, 'appeals_staff_view', second, 'cl_mod');
+      await mod.goto(second);
+      await open(mod, 'Deny');
+      await overlay(mod).locator('textarea[name=message]').fill('No.');
+      await send(mod);
+      check('it is denied', [(await mod.locator('.p-title .label').textContent()).trim(), await actions(mod, 'ban')], ['Denied', 'Reopen Lift Change']);
+      check('the player does not see earlier ones there', (await player.goto(second)) && (await text(player)).includes('Earlier appeals'), false);
+      await open(mod, 'Reopen');
+      await send(mod);
+      check('it is open again', (await mod.locator('.p-title .label').textContent()).trim(), 'Open');
+      await mod.goto(`${manage}&state=accepted`);
+      check('accepted ones say how', (await mod.locator('.mcnCraftlinkPunishment-state').allTextContents()).map(s => s.trim()), ['Lifted', 'Changed']);
+      await mod.goto(`${manage}&state=denied`);
+      check('none is denied now', await mod.locator('.mcnCraftlinkPunishment').count(), 0);
+    });
+    check('no JavaScript errors', [player, mod, mod2].flatMap(p => p.errors), []);
+    check('no new server errors', errorLogCount(), errorsBefore);
+  } finally {
+    await browser.close();
+    sql("DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_punishment; DELETE FROM xf_mcn_craftlink_action; DELETE FROM xf_mcn_craftlink_job; DELETE FROM xf_mcn_craftlink_appeal; DELETE FROM xf_mcn_craftlink_appeal_message; DELETE FROM xf_user_alert WHERE content_type LIKE 'mcn_craftlink_%'");
   }
 });

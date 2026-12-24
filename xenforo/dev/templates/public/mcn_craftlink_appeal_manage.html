@@ -1,0 +1,27 @@
+<xf:title page="{$page}">{{ phrase('mcn_craftlink_appeals') }}</xf:title>
+<xf:h1>{{ phrase('nav.mcnCraftlinkPunishments') }}</xf:h1>
+
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:css src="mcn_craftlink.less" />
+
+<div class="block">
+	<div class="block-container">
+		<xf:macro id="mcn_craftlink_punishment_macros::tabs" arg-types="{$types}" arg-selected="appeals" />
+		<div class="mcnCraftlinkFilters">
+			<div class="mcnCraftlinkFilters-states">
+				<xf:foreach loop="$states" value="$one">
+					<a href="{{ link('appeals/manage', null, {'state': $one == 'open' ? null : $one}) }}"
+						class="{{ $state == $one ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_appeal_' . $one) }}</a>
+				</xf:foreach>
+			</div>
+		</div>
+		<div class="block-body">
+			<xf:if is="$appeals is not empty">
+				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$appeals}" arg-showPlayer="{{ true }}" arg-forStaff="{{ true }}" />
+			<xf:else />
+				<div class="block-row">{{ phrase('mcn_craftlink_no_appeals') }}</div>
+			</xf:if>
+		</div>
+	</div>
+	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="appeals/manage" params="{$params}" wrapperclass="block-outer block-outer--after" />
+</div>

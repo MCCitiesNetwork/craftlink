@@ -2,7 +2,7 @@
 
 namespace MinecraftCitiesNetwork\craftlink\Entity;
 
-use MinecraftCitiesNetwork\craftlink\Repository\ActionRepository;
+use MinecraftCitiesNetwork\craftlink\Repository\AppealRepository;
 use XF\Mvc\Entity\Entity;
 use XF\Mvc\Entity\Structure;
 
@@ -33,6 +33,7 @@ use XF\Mvc\Entity\Structure;
  *
  * @property-read \XF\Entity\User|null $User
  * @property-read Punishment|null $Punishment
+ * @property-read Action|null $Decision what a game server did to accept it
  */
 class Appeal extends Entity
 {
@@ -58,11 +59,31 @@ class Appeal extends Entity
 	/** Whether the visitor may act on it as staff. Nobody handles an appeal about their own Minecraft account. */
 	public function canHandle(): bool
 	{
-		$visitor = \XF::visitor();
-		/** @var ActionRepository $actions */
-		$actions = $this->repository('MinecraftCitiesNetwork\craftlink:ActionRepository');
-		return $visitor->user_id && $visitor->hasPermission('mcnCraftlink', 'handleAppeals')
-			&& !$this->isOwner() && !$actions->isOwn($visitor, $this->getShownPunishment());
+		return $this->getAppealRepo()->isHandler(\XF::visitor(), $this);
+	}
+
+	/** Accepting changes the punishment, so it needs a permission to do that in some way. */
+	public function canAccept(): bool
+	{
+		$punishment = $this->Punishment;
+		return $this->canDeny() && ($punishment->canLift() || $punishment->canChangeReason() || $punishment->canChangeEnd());
+	}
+
+	/** Not while a game server is still being asked, whose answer could accept it. */
+	public function canDeny(): bool
+	{
+		return $this->state === 'open' && !$this->isEnded() && $this->canHandle() && !$this->Punishment->getPendingAction();
+	}
+
+	public function canReopen(): bool
+	{
+		return $this->state === 'denied' && $this->Punishment && $this->Punishment->getState() === 'active' && $this->canHandle()
+			&& !$this->getAppealRepo()->openFor($this->source, $this->source_id);
+	}
+
+	protected function getAppealRepo(): AppealRepository
+	{
+		return $this->repository('MinecraftCitiesNetwork\craftlink:AppealRepository');
 	}
 
 	/** Whether it is undecided but its punishment is over, or gone. */
@@ -121,6 +142,11 @@ class Appeal extends Entity
 				'entity' => 'MinecraftCitiesNetwork\craftlink:Punishment',
 				'type' => self::TO_ONE,
 				'conditions' => [['source', '=', '$source'], ['source_id', '=', '$source_id']],
+			],
+			'Decision' => [
+				'entity' => 'MinecraftCitiesNetwork\craftlink:Action',
+				'type' => self::TO_ONE,
+				'conditions' => [['appeal_id', '=', '$appeal_id'], ['state', '=', 'done']],
 			],
 		];
 

@@ -85,4 +85,15 @@ $0]]></replace>
     <find><![CDATA[($question.getDefaultAnswer() is not empty && $question.readonly)]]></find>
     <replace><![CDATA[($question.isCraftLinkLocked() || $0)]]></replace>
   </modification>
+  <modification type="public" template="PAGE_CONTAINER" modification_key="mcn_craftlink_staff_bar_appeals" description="Adds the number of appeals waiting for an answer to the staff bar" execution_order="10" enabled="1" action="preg_replace">
+    <find><![CDATA[#<xf:if contentcheck="true">\s*<a class="p-staffBar-link menuTrigger"#]]></find>
+    <replace><![CDATA[<xf:set var="$mcnCraftlinkAppealCount" value="{{ $xf.visitor.getCraftLinkAppealCount() }}" />
+						<xf:if is="$mcnCraftlinkAppealCount">
+							<a href="{{ link('appeals/manage') }}" class="p-staffBar-link badgeContainer badgeContainer--highlighted" data-badge="{$mcnCraftlinkAppealCount|number}">
+								{{ phrase('mcn_craftlink_appeals') }}
+							</a>
+						</xf:if>
+
+						$0]]></replace>
+  </modification>
 </template_modifications>

@@ -13,6 +13,7 @@ use XF\Phrase;
 class AppealRepository extends Repository
 {
 	public const TABLE = 'xf_mcn_craftlink_appeal';
+	public const STATES = ['open', 'accepted', 'denied'];
 
 	/**
 	 * Why this member can't appeal this punishment now, or null when they can. Never checks forum
@@ -64,6 +65,43 @@ class AppealRepository extends Repository
 		return $this->finder('MinecraftCitiesNetwork\craftlink:Appeal')
 			->with('Punishment')
 			->where('user_id', $user->user_id)
+			->order('appeal_id', 'DESC');
+	}
+
+	/** Whether they may act on it as staff. Nobody handles an appeal of their own, or about their own Minecraft account. */
+	public function isHandler(User $user, Appeal $appeal): bool
+	{
+		/** @var ActionRepository $actions */
+		$actions = $this->repository('MinecraftCitiesNetwork\craftlink:ActionRepository');
+		return $user->canHandleCraftLinkAppeals() && $user->user_id !== $appeal->user_id
+			&& !$actions->isOwn($user, $appeal->getShownPunishment());
+	}
+
+	/**
+	 * Open ones whose punishment still applies, those waiting for staff first and then the oldest, or
+	 * decided ones, the latest first.
+	 */
+	public function findForStaff(string $state): Finder
+	{
+		$finder = $this->finder('MinecraftCitiesNetwork\craftlink:Appeal')->where('state', $state);
+		if ($state !== 'open')
+		{
+			return $finder->with('Punishment')->order([['decide_date', 'DESC'], ['appeal_id', 'DESC']]);
+		}
+		return $finder->with('Punishment', true)
+			->with('Punishment.PendingAction')
+			->where('Punishment.is_lifted', 0)
+			->whereOr(['Punishment.end_date', '=', 0], ['Punishment.end_date', '>', \XF::$time])
+			->order([['awaiting_staff', 'DESC'], ['last_message_date', 'ASC']]);
+	}
+
+	/** The appeals of the same punishment before this one, newest first. */
+	public function findEarlier(Appeal $appeal): Finder
+	{
+		return $this->finder('MinecraftCitiesNetwork\craftlink:Appeal')
+			->with('Punishment')
+			->where(['source' => $appeal->source, 'source_id' => $appeal->source_id])
+			->where('appeal_id', '<', $appeal->appeal_id)
 			->order('appeal_id', 'DESC');
 	}
 

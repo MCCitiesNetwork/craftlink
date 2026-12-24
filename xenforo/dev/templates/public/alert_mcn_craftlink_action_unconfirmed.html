@@ -2,4 +2,4 @@
 	'player': $content.getShownPunishment().getPlayerName(),
 	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
 }) }}
-<a href="{{ link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>
+<a href="{{ $content.appeal_id ? link('appeals', {'appeal_id': $content.appeal_id}) : link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>

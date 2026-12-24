@@ -4,6 +4,7 @@ namespace MinecraftCitiesNetwork\craftlink\Repository;
 
 use MinecraftCitiesNetwork\craftlink\Entity\Action;
 use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
+use MinecraftCitiesNetwork\craftlink\Service\Appeals;
 use XF\Db\AbstractAdapter;
 use XF\Entity\User;
 use XF\Mvc\Entity\Finder;
@@ -188,6 +189,13 @@ class ActionRepository extends Repository
 			else if ($result['warnings'])
 			{
 				$this->alertStaff($row, 'warning');
+			}
+			// A change to one that was lifted meanwhile did nothing, so its appeal wasn't accepted.
+			if ($row['appeal_id'] && ($result['code'] === 'done' || $result['code'] === 'already_lifted' && $row['action'] === 'lift'))
+			{
+				/** @var Appeals $appeals */
+				$appeals = $this->app()->service('MinecraftCitiesNetwork\craftlink:Appeals');
+				$appeals->actionFinished($row);
 			}
 
 			return true;

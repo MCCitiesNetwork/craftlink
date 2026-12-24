@@ -3,8 +3,10 @@
 namespace MinecraftCitiesNetwork\craftlink\Pub\Controller;
 
 use MinecraftCitiesNetwork\craftlink\Attachment\AppealMessage as AttachmentHandler;
+use MinecraftCitiesNetwork\craftlink\ControllerPlugin\PunishmentChangePlugin;
 use MinecraftCitiesNetwork\craftlink\Entity\Appeal;
 use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
+use MinecraftCitiesNetwork\craftlink\Repository\ActionRepository;
 use MinecraftCitiesNetwork\craftlink\Repository\AppealRepository;
 use MinecraftCitiesNetwork\craftlink\Repository\PunishmentRepository;
 use MinecraftCitiesNetwork\craftlink\Service\AppealForm;
@@ -17,9 +19,11 @@ use XF\Pub\Controller\AbstractController;
 use XF\Repository\AttachmentRepository;
 use XF\Repository\UserAlertRepository;
 
-/** appeals/: the player's own punishments and appeals, and one appeal's page. */
+/** appeals/: the player's own punishments and appeals, one appeal's page, and the list for staff. */
 class Appeals extends AbstractController
 {
+	public const PER_PAGE = 25;
+
 	/** A banned player's new account may still wait for confirmation, which leaves it a guest's permissions. */
 	public function assertViewingPermissions($action)
 	{
@@ -40,8 +44,7 @@ class Appeals extends AbstractController
 			return $this->rerouteController(__CLASS__, 'view', $params);
 		}
 
-		/** @var User $visitor */
-		$visitor = \XF::visitor();
+		$visitor = $this->visitor();
 		$punishments = $visitor->CraftLink ? $this->getPunishmentRepo()->findActive($visitor->CraftLink->minecraft_uuid)->fetch() : [];
 
 		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Index', 'mcn_craftlink_appeals', [
@@ -63,6 +66,7 @@ class Appeals extends AbstractController
 		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\View', 'mcn_craftlink_appeal_view', [
 			'appeal' => $appeal,
 			'messages' => $messages,
+			'earlier' => $appeal->canHandle() ? $this->getAppealRepo()->findEarlier($appeal)->fetch() : [],
 			'nextDate' => $appeal->isOwner() && $appeal->Punishment && $appeal->Punishment->getState() === 'active'
 				? $this->getAppealRepo()->nextDate($appeal->source, $appeal->source_id) : 0,
 		]);
@@ -132,6 +136,100 @@ class Appeals extends AbstractController
 		$this->getAppeals()->reply($appeal, \XF::visitor(), $this->filterMessage());
 
 		return $this->redirect($this->buildLink('appeals', $appeal));
+	}
+
+	/** Everyone's appeals, for staff. */
+	public function actionManage()
+	{
+		if (!$this->visitor()->canHandleCraftLinkAppeals())
+		{
+			return $this->noPermission();
+		}
+
+		$state = $this->filter('state', 'str');
+		$state = in_array($state, AppealRepository::STATES, true) ? $state : 'open';
+		$params = $state === 'open' ? [] : ['state' => $state];
+		$page = $this->filterPage();
+		$finder = $this->getAppealRepo()->findForStaff($state);
+		$total = $finder->total();
+		$this->assertValidPage($page, self::PER_PAGE, $total, 'appeals/manage', null, $params);
+
+		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Manage', 'mcn_craftlink_appeal_manage', [
+			'appeals' => $finder->limitByPage($page, self::PER_PAGE)->fetch(),
+			'state' => $state,
+			'states' => AppealRepository::STATES,
+			'params' => $params,
+			'types' => PunishmentRepository::TYPES,
+			'page' => $page,
+			'perPage' => self::PER_PAGE,
+			'total' => $total,
+		]);
+	}
+
+	public function actionAccept(ParameterBag $params)
+	{
+		$appeal = $this->assertAppeal($params);
+		if (!$appeal->canAccept())
+		{
+			return $this->noPermission();
+		}
+		if ($this->isPost())
+		{
+			$action = $this->filter('accept_by', 'str') === 'lift' ? 'lift' : 'change';
+			/** @var PunishmentChangePlugin $change */
+			$change = $this->plugin('MinecraftCitiesNetwork\craftlink:PunishmentChangePlugin');
+			$changes = $action === 'change' ? $change->input($appeal->Punishment) : [];
+			$this->getAppeals()->accept($appeal, \XF::visitor(), $action, $changes, $this->filter('message', 'str'));
+
+			return $this->redirect($this->buildLink('appeals', $appeal), \XF::phrase('mcn_craftlink_action_asked'));
+		}
+
+		/** @var ActionRepository $actions */
+		$actions = $this->repository('MinecraftCitiesNetwork\craftlink:ActionRepository');
+		$problem = $actions->blocked(\XF::visitor(), $appeal->Punishment);
+		if ($problem !== null)
+		{
+			return $this->error(\XF::phrase($problem));
+		}
+
+		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Accept', 'mcn_craftlink_appeal_accept', ['appeal' => $appeal]);
+	}
+
+	public function actionDeny(ParameterBag $params)
+	{
+		$appeal = $this->assertAppeal($params);
+		if (!$appeal->canDeny())
+		{
+			return $this->noPermission();
+		}
+		if ($this->isPost())
+		{
+			$this->getAppeals()->deny($appeal, \XF::visitor(), $this->filter('message', 'str'));
+			return $this->redirect($this->buildLink('appeals', $appeal));
+		}
+
+		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Deny', 'mcn_craftlink_appeal_deny', ['appeal' => $appeal]);
+	}
+
+	public function actionReopen(ParameterBag $params)
+	{
+		$appeal = $this->assertAppeal($params);
+		if (!$appeal->canReopen())
+		{
+			return $this->noPermission();
+		}
+		if ($this->isPost())
+		{
+			$this->getAppeals()->reopen($appeal, \XF::visitor());
+			return $this->redirect($this->buildLink('appeals', $appeal));
+		}
+
+		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Reopen', 'mcn_craftlink_appeal_reopen', ['appeal' => $appeal]);
+	}
+
+	protected function visitor(): User
+	{
+		return \XF::visitor();
 	}
 
 	/** The message in the form. A bad one is refused before it counts towards the wait between messages. */

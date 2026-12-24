@@ -1,7 +1,8 @@
 <xf:macro id="list" arg-punishments="!" arg-showStaff="!" arg-showPlayer="{{ true }}" arg-canOpenPlayer="{{ true }}"
-	arg-canAct="{{ false }}" arg-canAppeal="{{ false }}" arg-redirect="">
+	arg-canAct="{{ false }}" arg-canAppeal="{{ false }}" arg-appeal="{{ null }}" arg-redirect="">
 	<xf:css src="mcn_craftlink.less" />
-	<xf:if is="$canAct OR $canAppeal"><xf:js src="xf/form.js" min="1" /></xf:if>
+	<xf:set var="$handles" value="{{ $appeal && $appeal.canHandle() }}" />
+	<xf:if is="$canAct OR $canAppeal OR $handles"><xf:js src="xf/form.js" min="1" /></xf:if>
 	<xf:foreach loop="$punishments" value="$punishment">
 		<xf:set var="$state" value="{{ $punishment.getState() }}" />
 		<div class="block-row block-row--separated mcnCraftlinkPunishment {{ $showPlayer ? '' : 'mcnCraftlinkPunishment--onePlayer' }}">
@@ -29,14 +30,23 @@
 				<xf:if is="$showStaff && $state == 'lifted' && $punishment.lifted_by_username"><li>{{ phrase('mcn_craftlink_punishment_lifted_by', {'name': username_link($punishment.LiftedBy, false, {'defaultname': $punishment.lifted_by_username})}) }}</li>
 				<xf:elseif is="$showStaff && $state == 'lifted' && $punishment.lifted_by_name" /><li>{{ phrase('mcn_craftlink_punishment_lifted_by', {'name': $punishment.lifted_by_name}) }}</li></xf:if>
 			</ul>
-			<xf:if is="$canAct && $punishment.getPendingAction()">
+			<xf:if is="($canAct OR $handles) && $punishment.getPendingAction()">
 				<div class="mcnCraftlinkPunishment-actions"><span class="label label--orange">{{ phrase('mcn_craftlink_action_state_pending') }}</span></div>
-			<xf:elseif is="$canAct" />
+			<xf:elseif is="$canAct OR $handles" />
 				<div class="mcnCraftlinkPunishment-actions">
-					<xf:if is="$punishment.canLift()">
+					<xf:if is="$handles && $appeal.canAccept()">
+						<xf:button href="{{ link('appeals/accept', $appeal) }}" class="button--primary button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_accept') }}</xf:button>
+					</xf:if>
+					<xf:if is="$handles && $appeal.canDeny()">
+						<xf:button href="{{ link('appeals/deny', $appeal) }}" class="button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_deny') }}</xf:button>
+					</xf:if>
+					<xf:if is="$handles && $appeal.canReopen()">
+						<xf:button href="{{ link('appeals/reopen', $appeal) }}" class="button--link button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_reopen') }}</xf:button>
+					</xf:if>
+					<xf:if is="$canAct && $punishment.canLift()">
 						<xf:button href="{{ link('punishments/lift', $punishment, {'_xfRedirect': $redirect ?: null}) }}" class="button--link button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_lift') }}</xf:button>
 					</xf:if>
-					<xf:if is="$punishment.canChangeReason() OR $punishment.canChangeEnd()">
+					<xf:if is="$canAct && ($punishment.canChangeReason() OR $punishment.canChangeEnd())">
 						<xf:button href="{{ link('punishments/change', $punishment, {'_xfRedirect': $redirect ?: null}) }}" class="button--link button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_change') }}</xf:button>
 					</xf:if>
 				</div>
@@ -67,13 +77,18 @@
 <xf:macro id="tabs" arg-types="!" arg-selected="!" arg-state="" arg-name="">
 	<h2 class="block-tabHeader tabs hScroller" data-xf-init="h-scroller">
 		<span class="hScroller-scroll">
-			<a href="{{ link('punishments', null, {'state': $state ?: null, 'name': $name ?: null}) }}"
-				class="tabs-tab {{ $selected == 'all' ? 'is-active' : '' }}">{{ phrase('all') }}</a>
-			<xf:foreach loop="$types" value="$type">
-				<a href="{{ link('punishments', null, {'type': $type, 'state': $type == 'kick' ? null : ($state ?: null), 'name': $name ?: null}) }}"
-					class="tabs-tab {{ $selected == $type ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_punishments_' . $type) }}</a>
-			</xf:foreach>
-			<xf:if is="$xf.visitor.canViewCraftLinkPunishmentStaff()">
+			<xf:if is="$xf.visitor.canViewCraftLinkPunishments()">
+				<a href="{{ link('punishments', null, {'state': $state ?: null, 'name': $name ?: null}) }}"
+					class="tabs-tab {{ $selected == 'all' ? 'is-active' : '' }}">{{ phrase('all') }}</a>
+				<xf:foreach loop="$types" value="$type">
+					<a href="{{ link('punishments', null, {'type': $type, 'state': $type == 'kick' ? null : ($state ?: null), 'name': $name ?: null}) }}"
+						class="tabs-tab {{ $selected == $type ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_punishments_' . $type) }}</a>
+				</xf:foreach>
+			</xf:if>
+			<xf:if is="$xf.visitor.canHandleCraftLinkAppeals()">
+				<a href="{{ link('appeals/manage') }}" class="tabs-tab {{ $selected == 'appeals' ? 'is-active' : '' }}">{{ phrase('mcn_craftlink_appeals') }}</a>
+			</xf:if>
+			<xf:if is="$xf.visitor.canViewCraftLinkPunishments() && $xf.visitor.canViewCraftLinkPunishmentStaff()">
 				<a href="{{ link('punishments/log') }}" class="tabs-tab {{ $selected == 'log' ? 'is-active' : '' }}">{{ phrase('mcn_craftlink_log') }}</a>
 			</xf:if>
 		</span>

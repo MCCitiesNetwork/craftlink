@@ -1,0 +1,16 @@
+<mail:subject>{{ phrase('mcn_craftlink_appeal_reply_email_subject') }}</mail:subject>
+
+<p>{{ phrase('mcn_craftlink_alert_appeal_reply', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $appeal.punishment_type)}) }}</p>
+
+<div class="message">{{ structured_text($message) }}</div>
+
+<table cellpadding="10" cellspacing="0" border="0" width="100%" class="linkBar">
+<tr>
+	<td><a href="{{ link('canonical:appeals', $appeal) }}" class="button">{{ phrase('mcn_craftlink_view_appeal') }}</a></td>
+</tr>
+</table>
+
+{{ phrase('mcn_craftlink_appeal_email_footer', {
+	'board': $xf.options.boardTitle,
+	'stop_link': link('canonical:email-stop/content', $xf.toUser, {'t': 'mcn_craftlink_appeal', 'id': $appeal.appeal_id})
+}) }}

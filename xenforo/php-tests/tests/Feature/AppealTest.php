@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Hampel\Testing\Concerns\UsesDatabaseTransactions;
+use MinecraftCitiesNetwork\craftlink\Entity\Action;
 use MinecraftCitiesNetwork\craftlink\Entity\Appeal;
 use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
 use MinecraftCitiesNetwork\craftlink\Service\Appeals;
@@ -349,5 +350,210 @@ class AppealTest extends TestCase
 		$this->assertSame([false, true], [$this->fresh($one)->email, $this->fresh($two)->email]);
 		$stop($user)->stop('mcn_craftlink_appeal');
 		$this->assertFalse($this->fresh($two)->email);
+	}
+
+	/** What a game server answers to the action, as the key that holds its job. */
+	private function answer(Action $action, string $code, ?string $reason = null): void
+	{
+		\XF::db()->update('xf_mcn_craftlink_job', ['claimed_by' => 900001], 'job_id = ?', $action->job_id);
+		$this->assertTrue(\XF::repository('MinecraftCitiesNetwork\craftlink:ActionRepository')->finish($action->job_id, 900001,
+			['code' => $code, 'reason' => $reason, 'warnings' => [], 'punishment' => null]));
+	}
+
+	/** An open appeal of punishment 1, with a server that can act on it. */
+	private function opened(?User $player = null): Appeal
+	{
+		$this->serverCanAct();
+		return $this->appeals()->open($player ?: $this->player(), $this->storedPunishment(1), 'Hello');
+	}
+
+	private function playerAlerts(Appeal $appeal): array
+	{
+		return \XF::db()->fetchAllColumn("SELECT action FROM xf_user_alert WHERE content_type = 'mcn_craftlink_appeal' AND alerted_user_id = ? ORDER BY alert_id", $appeal->user_id);
+	}
+
+	public function test_accepting_by_lifting_waits_for_the_server(): void
+	{
+		$appeal = $this->opened();
+		$staff = $this->staff(['handleAppeals', 'liftPunishments'], 'cl_judge');
+		$action = $this->appeals()->accept($appeal, $staff, 'lift', [], 'Welcome back');
+
+		$appeal = $this->fresh($appeal);
+		$this->assertSame(['open', $appeal->appeal_id], [$appeal->state, $action->appeal_id]);
+		$this->assertNotNull($appeal->Punishment->getPendingAction());
+		$this->assertSame(['reply'], $this->playerAlerts($appeal));
+		$this->assertRefused('mcn_craftlink_action_pending', fn() => $this->appeals()->deny($appeal, $staff, ''));
+
+		$this->answer($action, 'done');
+		$appeal = $this->fresh($appeal);
+		$this->assertSame(['accepted', 'lifted', 'cl_judge', \XF::$time], [$appeal->state, $appeal->outcome, $appeal->decide_username, $appeal->decide_date]);
+		$this->assertTrue($appeal->Punishment->is_lifted);
+		$this->assertSame(['reply', 'accepted'], $this->playerAlerts($appeal));
+	}
+
+	public function test_accepting_by_changing_keeps_the_punishment_active(): void
+	{
+		$this->fakesMail();
+		$appeal = $this->opened();
+		$staff = $this->staff(['handleAppeals', 'changePunishmentEnd'], 'cl_judge');
+		$action = $this->appeals()->accept($appeal, $staff, 'change', ['end_date' => 4102444800], '');
+		$this->assertNoMailSent();
+		$this->answer($action, 'done');
+
+		$appeal = $this->fresh($appeal);
+		$this->assertSame(['accepted', 'changed', 4102444800], [$appeal->state, $appeal->outcome, $appeal->Decision->new_end_date]);
+		$this->assertSame(['active', 4102444800], [$appeal->Punishment->getState(), $appeal->Punishment->end_date]);
+		$this->assertMailSentTimes(1);
+		$this->assertMailSent(fn($mail) => str_contains($mail->getHtmlBody(), '2100') && str_contains($mail->getHtmlBody(), 'email-stop/')
+			&& !str_contains($mail->getHtmlBody(), 'cl_judge') && $mail->getSubject() === 'Your appeal was accepted');
+		$this->assertGreaterThan(0, $this->nextDate());
+	}
+
+	public function test_a_refused_action_leaves_the_appeal_open(): void
+	{
+		$appeal = $this->opened();
+		$staff = $this->staff(['handleAppeals', 'liftPunishments', 'changePunishmentReason'], 'cl_judge');
+		$this->answer($this->appeals()->accept($appeal, $staff, 'lift', [], ''), 'refused', 'failed');
+		$this->assertSame('open', $this->fresh($appeal)->getState());
+
+		$action = $this->appeals()->accept($this->fresh($appeal), $staff, 'lift', [], '');
+		\XF::db()->update('xf_mcn_craftlink_action', ['expiry_date' => \XF::$time - 1], 'action_id = ?', $action->action_id);
+		\XF::repository('MinecraftCitiesNetwork\craftlink:ActionRepository')->expire();
+		$this->assertSame('open', $this->fresh($appeal)->getState());
+
+		// Lifted in game meanwhile, so the change did nothing.
+		$this->answer($this->appeals()->accept($this->fresh($appeal), $staff, 'change', ['reason' => 'Other'], ''), 'already_lifted');
+		$this->assertSame(['open', 'ended'], [$this->fresh($appeal)->state, $this->fresh($appeal)->getState()]);
+		$this->assertSame([], $this->playerAlerts($appeal));
+	}
+
+	public function test_a_late_answer_does_not_undo_a_decision(): void
+	{
+		$appeal = $this->opened();
+		$staff = $this->staff(['handleAppeals', 'changePunishmentReason'], 'cl_judge');
+		$action = $this->appeals()->accept($appeal, $staff, 'change', ['reason' => 'Other'], '');
+		\XF::db()->update('xf_mcn_craftlink_action', ['expiry_date' => \XF::$time - 1], 'action_id = ?', $action->action_id);
+		$this->appeals()->deny($this->fresh($appeal), $staff, '');
+		$this->answer($action, 'done');
+		$this->assertSame('denied', $this->fresh($appeal)->state);
+	}
+
+	public function test_accepting_needs_the_permission_for_each_part(): void
+	{
+		$appeal = $this->opened();
+		$parts = ['liftPunishments' => ['lift', []], 'changePunishmentReason' => ['change', ['reason' => 'Other']], 'changePunishmentEnd' => ['change', ['end_date' => 4102444800]]];
+		foreach (array_keys($parts) as $i => $held)
+		{
+			// Without the portal's permission: an appeal's own page doesn't need it.
+			$staff = $this->staff(['handleAppeals', $held], "cl_judge$i");
+			$this->setVisitorPermissions($staff, ['mcnCraftlink' => ['handleAppeals' => true, $held => true]]);
+			$this->assertTrue(\XF::asVisitor($staff, fn() => $this->fresh($appeal)->canAccept()));
+			foreach ($parts as $needed => [$action, $changes])
+			{
+				if ($needed !== $held)
+				{
+					$this->assertRefused('mcn_craftlink_action_no_permission', fn() => $this->appeals()->accept($this->fresh($appeal), $staff, $action, $changes, ''));
+				}
+			}
+		}
+		$none = $this->staff(['handleAppeals'], 'cl_reader');
+		$this->assertFalse(\XF::asVisitor($none, fn() => $this->fresh($appeal)->canAccept()));
+		$this->assertTrue(\XF::asVisitor($none, fn() => $this->fresh($appeal)->canDeny()));
+		$lifter = $this->staff(['liftPunishments'], 'cl_lifter');
+		$this->assertRefused('mcn_craftlink_action_no_permission', fn() => $this->appeals()->accept($this->fresh($appeal), $lifter, 'lift', [], ''));
+		$this->assertSame(0, (int) $this->dbValue('SELECT COUNT(*) FROM xf_mcn_craftlink_action'));
+	}
+
+	public function test_accepting_with_nothing_changed_is_refused(): void
+	{
+		$appeal = $this->opened();
+		$staff = $this->staff(['handleAppeals', 'liftPunishments', 'changePunishmentReason'], 'cl_judge');
+		$this->assertRefused('mcn_craftlink_action_nothing', fn() => $this->appeals()->accept($appeal, $staff, 'change', ['reason' => 'Griefing'], 'Done'));
+		$this->assertSame(1, (int) $this->dbValue('SELECT COUNT(*) FROM xf_mcn_craftlink_appeal_message'), 'the message was not posted either');
+	}
+
+	public function test_nobody_decides_their_own_appeal(): void
+	{
+		$all = ['mcnCraftlink' => ['handleAppeals' => true, 'liftPunishments' => true, 'viewPunishments' => true]];
+		$owner = $this->player('cl_mod_banned', self::NOTCH, $all);
+		$appeal = $this->opened($owner);
+		$check = function (User $user) use ($appeal)
+		{
+			$appeal = $this->fresh($appeal);
+			$this->assertRefused('mcn_craftlink_action_no_permission', fn() => $this->appeals()->deny($appeal, $user, ''));
+			$this->assertRefused('mcn_craftlink_action_no_permission', fn() => $this->appeals()->accept($appeal, $user, 'lift', [], ''));
+			$this->assertFalse(\XF::asVisitor($user, fn() => $appeal->canAccept() || $appeal->canDeny()));
+		};
+		$check($owner);
+
+		// Nor from another account that now has the punished Minecraft account.
+		\XF::db()->delete('xf_mcn_craftlink_link', '1=1');
+		$check($this->player('cl_mod_second', self::NOTCH, $all));
+	}
+
+	public function test_reopening_clears_the_cooldown(): void
+	{
+		$appeal = $this->opened();
+		$staff = $this->staff(['handleAppeals'], 'cl_judge');
+		$this->assertRefused('mcn_craftlink_appeal_not_denied', fn() => $this->appeals()->reopen($appeal, $staff));
+		$this->appeals()->deny($appeal, $staff, 'No');
+		$this->assertGreaterThan(0, $this->nextDate());
+		$this->assertRefused('mcn_craftlink_appeal_closed', fn() => $this->appeals()->reply($this->fresh($appeal), $staff, 'Hm'));
+
+		$this->appeals()->reopen($this->fresh($appeal), $staff);
+		$reopened = $this->fresh($appeal);
+		$this->assertSame(['open', 0, '', false], [$reopened->state, $reopened->decide_date, $reopened->decide_username, $reopened->awaiting_staff]);
+		$this->assertSame(0, $this->nextDate());
+		$this->assertSame(['denied', 'reopened'], $this->playerAlerts($appeal));
+
+		$this->appeals()->deny($reopened, $staff, '');
+		$this->setOption('mcnCraftlinkAppealCooldown', 0);
+		$this->appeals()->open($reopened->User, $reopened->Punishment, 'Again');
+		$this->assertRefused('mcn_craftlink_appeal_already_open', fn() => $this->appeals()->reopen($this->fresh($appeal), $staff));
+	}
+
+	public function test_the_count_leaves_out_ended_and_answered_appeals(): void
+	{
+		$user = $this->player();
+		$first = $this->appeals()->open($user, $this->storedPunishment(1), 'One');
+		$this->appeals()->open($user, $this->storedPunishment(2), 'Two');
+		$this->appeals()->open($user, $this->storedPunishment(3), 'Three');
+		$this->assertSame(0, $user->getCraftLinkAppealCount());
+		// Only now, because accounts in the same groups share the permissions set here.
+		$staff = $this->staff(['handleAppeals'], 'cl_judge');
+		$this->assertSame(3, $staff->getCraftLinkAppealCount());
+
+		$this->appeals()->reply($first, $staff, 'Why?');
+		$this->storedPunishment(2, ['lifted' => true]);
+		$this->assertSame(1, $staff->getCraftLinkAppealCount());
+		\XF::db()->update('xf_mcn_craftlink_punishment', ['end_date' => \XF::$time - 1], 'source_id = 3');
+		$this->assertSame(0, $staff->getCraftLinkAppealCount());
+
+		$this->actingAs($staff, ['mcnCraftlink' => ['handleAppeals' => true]]);
+		$this->assertReplyParam($this->dispatch('appeals/manage'), 'appeals');
+		$this->actingAs($user, ['mcnCraftlink' => []]);
+		$this->assertReplyIsError($this->dispatch('appeals/manage'), 403);
+	}
+
+	public function test_an_unconfirmed_address_gets_no_email(): void
+	{
+		$this->fakesMail();
+		$user = $this->player();
+		$staff = $this->staff(['handleAppeals'], 'cl_judge');
+		$appeal = $this->appeals()->open($user, $this->storedPunishment(1), 'Hello');
+		foreach ([['user_state' => 'email_confirm'], ['user_state' => 'valid', 'is_banned' => true]] as $values)
+		{
+			array_walk($values, fn($value, $column) => $user->setTrusted($column, $value));
+			$this->appeals()->reply($appeal, $staff, 'Why?');
+		}
+		$this->assertNoMailSent();
+
+		$user->setTrusted('is_banned', false);
+		$this->appeals()->reply($appeal, $staff, 'Why <b>then</b>?');
+		$this->assertMailSentTimes(1);
+		$this->assertMailSent(fn($mail) => str_contains($mail->getHtmlBody(), 'Why &lt;b&gt;then&lt;/b&gt;?'));
+		$appeal->email = false;
+		$this->appeals()->reply($appeal, $staff, 'And?');
+		$this->assertMailSentTimes(1);
 	}
 }

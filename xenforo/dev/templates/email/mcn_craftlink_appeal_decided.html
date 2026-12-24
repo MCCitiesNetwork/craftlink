@@ -1,0 +1,17 @@
+<mail:subject>{{ $appeal.state == 'accepted' ? phrase('mcn_craftlink_appeal_accepted_email_subject') : phrase('mcn_craftlink_appeal_denied_email_subject') }}</mail:subject>
+
+<p>{{ phrase_dynamic('mcn_craftlink_alert_appeal_' . ($appeal.outcome ?: 'denied'), {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $appeal.punishment_type)}) }}</p>
+<xf:macro id="public:mcn_craftlink_appeal_macros::changes" arg-appeal="{$appeal}" />
+
+<xf:if is="$message"><div class="message">{{ structured_text($message) }}</div></xf:if>
+
+<table cellpadding="10" cellspacing="0" border="0" width="100%" class="linkBar">
+<tr>
+	<td><a href="{{ link('canonical:appeals', $appeal) }}" class="button">{{ phrase('mcn_craftlink_view_appeal') }}</a></td>
+</tr>
+</table>
+
+{{ phrase('mcn_craftlink_appeal_email_footer', {
+	'board': $xf.options.boardTitle,
+	'stop_link': link('canonical:email-stop/content', $xf.toUser, {'t': 'mcn_craftlink_appeal', 'id': $appeal.appeal_id})
+}) }}

@@ -1,5 +1,5 @@
 <xf:comment>Appeals as rows, each opening its page.</xf:comment>
-<xf:macro id="list" arg-appeals="!" arg-showPlayer="{{ false }}">
+<xf:macro id="list" arg-appeals="!" arg-showPlayer="{{ false }}" arg-forStaff="{{ false }}">
 	<xf:css src="mcn_craftlink.less" />
 	<xf:foreach loop="$appeals" value="$appeal">
 		<xf:set var="$punishment" value="{{ $appeal.getShownPunishment() }}" />
@@ -19,10 +19,34 @@
 			</div>
 			<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
 				<li><xf:date time="{$appeal.create_date}" /></li>
+				<xf:if is="$forStaff"><li>{$appeal.username}</li></xf:if>
+				<xf:if is="$forStaff && $appeal.decide_username && $xf.visitor.canViewCraftLinkPunishmentStaff()"><li>{{ phrase('mcn_craftlink_appeal_decided_by', {'name': $appeal.decide_username}) }}</li></xf:if>
 			</ul>
-			<div class="mcnCraftlinkPunishment-state"><xf:macro id="state" arg-appeal="{$appeal}" /></div>
+			<div class="mcnCraftlinkPunishment-state"><xf:if is="$forStaff"><xf:macro id="staff_state" arg-appeal="{$appeal}" /><xf:else /><xf:macro id="state" arg-appeal="{$appeal}" /></xf:if></div>
 		</div>
 	</xf:foreach>
+</xf:macro>
+
+<xf:comment>For staff: whether an open one needs an answer, and what became of an accepted one.</xf:comment>
+<xf:macro id="staff_state" arg-appeal="!">
+	<xf:set var="$state" value="{{ $appeal.getState() }}" />
+	<xf:if is="$state == 'open' && $appeal.Punishment.getPendingAction()">
+		<span class="label label--orange">{{ phrase('mcn_craftlink_action_state_pending') }}</span>
+	<xf:elseif is="$state == 'open'" />
+		<span class="label {{ $appeal.awaiting_staff ? 'label--red' : 'label--subtle' }}">{{ $appeal.awaiting_staff ? phrase('mcn_craftlink_appeal_unanswered') : phrase('mcn_craftlink_appeal_answered') }}</span>
+	<xf:elseif is="$state == 'accepted'" />
+		<span class="label label--green">{{ phrase_dynamic('mcn_craftlink_appeal_' . $appeal.outcome) }}</span>
+	<xf:else />
+		<span class="label label--subtle">{{ phrase_dynamic('mcn_craftlink_appeal_' . $state) }}</span>
+	</xf:if>
+</xf:macro>
+
+<xf:comment>The new reason and end of one accepted by changing the punishment. Used in emails too.</xf:comment>
+<xf:macro id="changes" arg-appeal="!">
+	<xf:if is="$appeal.outcome == 'changed' && $appeal.Decision">
+		<xf:if is="$appeal.Decision.new_reason !== null"><div>{{ phrase('mcn_craftlink_reason') }}: {$appeal.Decision.new_reason}</div></xf:if>
+		<xf:if is="$appeal.Decision.new_end_date !== null"><div>{{ phrase('mcn_craftlink_ends') }}: {{ $appeal.Decision.new_end_date ? date_time($appeal.Decision.new_end_date) : phrase('mcn_craftlink_permanent') }}</div></xf:if>
+	</xf:if>
 </xf:macro>
 
 <xf:macro id="state" arg-appeal="!">

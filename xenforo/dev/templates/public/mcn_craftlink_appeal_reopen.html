@@ -1,0 +1,12 @@
+<xf:title>{{ phrase('mcn_craftlink_reopen_appeal') }}</xf:title>
+
+<xf:breadcrumb href="{{ link('appeals', $appeal) }}">{{ phrase('mcn_craftlink_appeal_of', {'name': $appeal.getShownPunishment().getPlayerName()}) }}</xf:breadcrumb>
+
+<xf:form action="{{ link('appeals/reopen', $appeal) }}" ajax="true" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{{ $appeal.getShownPunishment() }}" />
+		</div>
+		<xf:submitrow submit="{{ phrase('mcn_craftlink_reopen') }}" />
+	</div>
+</xf:form>

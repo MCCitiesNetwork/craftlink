@@ -135,26 +135,65 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_resync_all') }}" icon="refresh" />
 	</div>
 </xf:form>]]></template>
+  <template type="email" title="mcn_craftlink_appeal_decided" version_id="30070" version_string="0.3.0"><![CDATA[<mail:subject>{{ $appeal.state == 'accepted' ? phrase('mcn_craftlink_appeal_accepted_email_subject') : phrase('mcn_craftlink_appeal_denied_email_subject') }}</mail:subject>
+
+<p>{{ phrase_dynamic('mcn_craftlink_alert_appeal_' . ($appeal.outcome ?: 'denied'), {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $appeal.punishment_type)}) }}</p>
+<xf:macro id="public:mcn_craftlink_appeal_macros::changes" arg-appeal="{$appeal}" />
+
+<xf:if is="$message"><div class="message">{{ structured_text($message) }}</div></xf:if>
+
+<table cellpadding="10" cellspacing="0" border="0" width="100%" class="linkBar">
+<tr>
+	<td><a href="{{ link('canonical:appeals', $appeal) }}" class="button">{{ phrase('mcn_craftlink_view_appeal') }}</a></td>
+</tr>
+</table>
+
+{{ phrase('mcn_craftlink_appeal_email_footer', {
+	'board': $xf.options.boardTitle,
+	'stop_link': link('canonical:email-stop/content', $xf.toUser, {'t': 'mcn_craftlink_appeal', 'id': $appeal.appeal_id})
+}) }}]]></template>
+  <template type="email" title="mcn_craftlink_appeal_reply" version_id="30070" version_string="0.3.0"><![CDATA[<mail:subject>{{ phrase('mcn_craftlink_appeal_reply_email_subject') }}</mail:subject>
+
+<p>{{ phrase('mcn_craftlink_alert_appeal_reply', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $appeal.punishment_type)}) }}</p>
+
+<div class="message">{{ structured_text($message) }}</div>
+
+<table cellpadding="10" cellspacing="0" border="0" width="100%" class="linkBar">
+<tr>
+	<td><a href="{{ link('canonical:appeals', $appeal) }}" class="button">{{ phrase('mcn_craftlink_view_appeal') }}</a></td>
+</tr>
+</table>
+
+{{ phrase('mcn_craftlink_appeal_email_footer', {
+	'board': $xf.options.boardTitle,
+	'stop_link': link('canonical:email-stop/content', $xf.toUser, {'t': 'mcn_craftlink_appeal', 'id': $appeal.appeal_id})
+}) }}]]></template>
   <template type="public" title="alert_mcn_craftlink_action_refused" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase('mcn_craftlink_alert_refused', {
 	'player': $content.getShownPunishment().getPlayerName(),
 	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
 }) }} {{ phrase_dynamic('mcn_craftlink_refusal_' . $content.refusal) }}
-<a href="{{ link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
+<a href="{{ $content.appeal_id ? link('appeals', {'appeal_id': $content.appeal_id}) : link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
   <template type="public" title="alert_mcn_craftlink_action_unconfirmed" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase('mcn_craftlink_alert_unconfirmed', {
 	'player': $content.getShownPunishment().getPlayerName(),
 	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
 }) }}
-<a href="{{ link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
+<a href="{{ $content.appeal_id ? link('appeals', {'appeal_id': $content.appeal_id}) : link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
   <template type="public" title="alert_mcn_craftlink_action_warning" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase('mcn_craftlink_alert_warning', {
 	'player': $content.getShownPunishment().getPlayerName(),
 	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
 }) }}
 <xf:foreach loop="$content.getWarnings()" value="$warning"> {{ phrase_dynamic('mcn_craftlink_warning_' . $warning) }}</xf:foreach>
-<a href="{{ link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
+<a href="{{ $content.appeal_id ? link('appeals', {'appeal_id': $content.appeal_id}) : link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
+  <template type="public" title="alert_mcn_craftlink_appeal_accepted" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase_dynamic('mcn_craftlink_alert_appeal_' . ($content.outcome ?: 'lifted'), {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
+<a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>]]></template>
   <template type="public" title="alert_mcn_craftlink_appeal_answer" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_answer', {
 	'user': username_link($user, false, {'defaultname': $alert.username}),
 	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
 }) }}
+<a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>]]></template>
+  <template type="public" title="alert_mcn_craftlink_appeal_denied" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_denied', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
+<a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>]]></template>
+  <template type="public" title="alert_mcn_craftlink_appeal_reopened" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_reopened', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
 <a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>]]></template>
   <template type="public" title="alert_mcn_craftlink_appeal_reply" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_reply', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
 <a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>]]></template>
@@ -321,7 +360,8 @@
 
 // XenForo adds a breadcrumb to the portal as soon as a tab or page is chosen, which would move the tabs down.
 [data-template="mcn_craftlink_punishments"] .p-breadcrumbs,
-[data-template="mcn_craftlink_punishment_log"] .p-breadcrumbs
+[data-template="mcn_craftlink_punishment_log"] .p-breadcrumbs,
+[data-template="mcn_craftlink_appeal_manage"] .p-breadcrumbs
 {
 	display: none;
 }
@@ -681,6 +721,36 @@
 		</div>
 	</div>
 </div>]]></template>
+  <template type="public" title="mcn_craftlink_appeal_accept" version_id="30070" version_string="0.3.0"><![CDATA[<xf:set var="$punishment" value="{$appeal.Punishment}" />
+<xf:set var="$canChange" value="{{ $punishment.canChangeReason() OR $punishment.canChangeEnd() }}" />
+<xf:title>{{ phrase('mcn_craftlink_accept_appeal') }}</xf:title>
+
+<xf:breadcrumb href="{{ link('appeals', $appeal) }}">{{ phrase('mcn_craftlink_appeal_of', {'name': $punishment.getPlayerName()}) }}</xf:breadcrumb>
+
+<xf:form action="{{ link('appeals/accept', $appeal) }}" ajax="true" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{$punishment}" />
+			<xf:if is="$punishment.canLift() && $canChange">
+				<xf:radiorow name="accept_by" value="lift" label="{{ phrase('mcn_craftlink_accept_by') }}">
+					<xf:option value="lift" label="{{ phrase('mcn_craftlink_accept_lift') }}" />
+					<xf:option value="change" label="{{ phrase('mcn_craftlink_accept_change') }}"
+						data-xf-init="disabler" data-container=".js-craftlinkAcceptChange" data-hide="true" />
+				</xf:radiorow>
+			<xf:else />
+				<xf:formrow label="{{ phrase('mcn_craftlink_accept_by') }}">{{ $punishment.canLift() ? phrase('mcn_craftlink_accept_lift') : phrase('mcn_craftlink_accept_change') }}</xf:formrow>
+				<xf:hiddenval name="accept_by">{{ $punishment.canLift() ? 'lift' : 'change' }}</xf:hiddenval>
+			</xf:if>
+			<xf:if is="$canChange">
+				<div class="js-craftlinkAcceptChange">
+					<xf:macro id="mcn_craftlink_punishment_macros::change_fields" arg-punishment="{$punishment}" />
+				</div>
+			</xf:if>
+			<xf:textarearow name="message" rows="3" autosize="true" maxlength="2000" label="{{ phrase('mcn_craftlink_last_message') }}" hint="{{ phrase('optional') }}" />
+		</div>
+		<xf:submitrow submit="{{ phrase('mcn_craftlink_accept') }}" />
+	</div>
+</xf:form>]]></template>
   <template type="public" title="mcn_craftlink_appeal_create" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_appeal') }}</xf:title>
 
 <xf:breadcrumb href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
@@ -694,6 +764,19 @@
 		<xf:submitrow submit="{{ phrase('mcn_craftlink_appeal_send') }}" />
 	</div>
 	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
+</xf:form>]]></template>
+  <template type="public" title="mcn_craftlink_appeal_deny" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_deny_appeal') }}</xf:title>
+
+<xf:breadcrumb href="{{ link('appeals', $appeal) }}">{{ phrase('mcn_craftlink_appeal_of', {'name': $appeal.getShownPunishment().getPlayerName()}) }}</xf:breadcrumb>
+
+<xf:form action="{{ link('appeals/deny', $appeal) }}" ajax="true" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{{ $appeal.getShownPunishment() }}" />
+			<xf:textarearow name="message" rows="3" autosize="true" maxlength="2000" label="{{ phrase('mcn_craftlink_last_message') }}" hint="{{ phrase('optional') }}" />
+		</div>
+		<xf:submitrow submit="{{ phrase('mcn_craftlink_deny') }}" />
+	</div>
 </xf:form>]]></template>
   <template type="public" title="mcn_craftlink_appeal_form" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_appeal') }}</xf:title>
 <xf:css src="mcn_craftlink.less" />
@@ -716,7 +799,7 @@
 	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
 </xf:form>]]></template>
   <template type="public" title="mcn_craftlink_appeal_macros" version_id="30070" version_string="0.3.0"><![CDATA[<xf:comment>Appeals as rows, each opening its page.</xf:comment>
-<xf:macro id="list" arg-appeals="!" arg-showPlayer="{{ false }}">
+<xf:macro id="list" arg-appeals="!" arg-showPlayer="{{ false }}" arg-forStaff="{{ false }}">
 	<xf:css src="mcn_craftlink.less" />
 	<xf:foreach loop="$appeals" value="$appeal">
 		<xf:set var="$punishment" value="{{ $appeal.getShownPunishment() }}" />
@@ -736,16 +819,79 @@
 			</div>
 			<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
 				<li><xf:date time="{$appeal.create_date}" /></li>
+				<xf:if is="$forStaff"><li>{$appeal.username}</li></xf:if>
+				<xf:if is="$forStaff && $appeal.decide_username && $xf.visitor.canViewCraftLinkPunishmentStaff()"><li>{{ phrase('mcn_craftlink_appeal_decided_by', {'name': $appeal.decide_username}) }}</li></xf:if>
 			</ul>
-			<div class="mcnCraftlinkPunishment-state"><xf:macro id="state" arg-appeal="{$appeal}" /></div>
+			<div class="mcnCraftlinkPunishment-state"><xf:if is="$forStaff"><xf:macro id="staff_state" arg-appeal="{$appeal}" /><xf:else /><xf:macro id="state" arg-appeal="{$appeal}" /></xf:if></div>
 		</div>
 	</xf:foreach>
+</xf:macro>
+
+<xf:comment>For staff: whether an open one needs an answer, and what became of an accepted one.</xf:comment>
+<xf:macro id="staff_state" arg-appeal="!">
+	<xf:set var="$state" value="{{ $appeal.getState() }}" />
+	<xf:if is="$state == 'open' && $appeal.Punishment.getPendingAction()">
+		<span class="label label--orange">{{ phrase('mcn_craftlink_action_state_pending') }}</span>
+	<xf:elseif is="$state == 'open'" />
+		<span class="label {{ $appeal.awaiting_staff ? 'label--red' : 'label--subtle' }}">{{ $appeal.awaiting_staff ? phrase('mcn_craftlink_appeal_unanswered') : phrase('mcn_craftlink_appeal_answered') }}</span>
+	<xf:elseif is="$state == 'accepted'" />
+		<span class="label label--green">{{ phrase_dynamic('mcn_craftlink_appeal_' . $appeal.outcome) }}</span>
+	<xf:else />
+		<span class="label label--subtle">{{ phrase_dynamic('mcn_craftlink_appeal_' . $state) }}</span>
+	</xf:if>
+</xf:macro>
+
+<xf:comment>The new reason and end of one accepted by changing the punishment. Used in emails too.</xf:comment>
+<xf:macro id="changes" arg-appeal="!">
+	<xf:if is="$appeal.outcome == 'changed' && $appeal.Decision">
+		<xf:if is="$appeal.Decision.new_reason !== null"><div>{{ phrase('mcn_craftlink_reason') }}: {$appeal.Decision.new_reason}</div></xf:if>
+		<xf:if is="$appeal.Decision.new_end_date !== null"><div>{{ phrase('mcn_craftlink_ends') }}: {{ $appeal.Decision.new_end_date ? date_time($appeal.Decision.new_end_date) : phrase('mcn_craftlink_permanent') }}</div></xf:if>
+	</xf:if>
 </xf:macro>
 
 <xf:macro id="state" arg-appeal="!">
 	<xf:set var="$state" value="{{ $appeal.getState() }}" />
 	<span class="label {{ $state == 'open' ? 'label--orange' : ($state == 'accepted' ? 'label--green' : 'label--subtle') }}">{{ phrase_dynamic('mcn_craftlink_appeal_' . $state) }}</span>
 </xf:macro>]]></template>
+  <template type="public" title="mcn_craftlink_appeal_manage" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_appeals') }}</xf:title>
+<xf:h1>{{ phrase('nav.mcnCraftlinkPunishments') }}</xf:h1>
+
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:css src="mcn_craftlink.less" />
+
+<div class="block">
+	<div class="block-container">
+		<xf:macro id="mcn_craftlink_punishment_macros::tabs" arg-types="{$types}" arg-selected="appeals" />
+		<div class="mcnCraftlinkFilters">
+			<div class="mcnCraftlinkFilters-states">
+				<xf:foreach loop="$states" value="$one">
+					<a href="{{ link('appeals/manage', null, {'state': $one == 'open' ? null : $one}) }}"
+						class="{{ $state == $one ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_appeal_' . $one) }}</a>
+				</xf:foreach>
+			</div>
+		</div>
+		<div class="block-body">
+			<xf:if is="$appeals is not empty">
+				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$appeals}" arg-showPlayer="{{ true }}" arg-forStaff="{{ true }}" />
+			<xf:else />
+				<div class="block-row">{{ phrase('mcn_craftlink_no_appeals') }}</div>
+			</xf:if>
+		</div>
+	</div>
+	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="appeals/manage" params="{$params}" wrapperclass="block-outer block-outer--after" />
+</div>]]></template>
+  <template type="public" title="mcn_craftlink_appeal_reopen" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_reopen_appeal') }}</xf:title>
+
+<xf:breadcrumb href="{{ link('appeals', $appeal) }}">{{ phrase('mcn_craftlink_appeal_of', {'name': $appeal.getShownPunishment().getPlayerName()}) }}</xf:breadcrumb>
+
+<xf:form action="{{ link('appeals/reopen', $appeal) }}" ajax="true" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{{ $appeal.getShownPunishment() }}" />
+		</div>
+		<xf:submitrow submit="{{ phrase('mcn_craftlink_reopen') }}" />
+	</div>
+</xf:form>]]></template>
   <template type="public" title="mcn_craftlink_appeal_view" version_id="30070" version_string="0.3.0"><![CDATA[<xf:set var="$punishment" value="{{ $appeal.getShownPunishment() }}" />
 <xf:set var="$state" value="{{ $appeal.getState() }}" />
 <xf:title>{{ phrase('mcn_craftlink_appeal_of', {'name': $punishment.getPlayerName()}) }}</xf:title>
@@ -753,13 +899,14 @@
 <xf:h1><span class="mcnCraftlinkPunishmentTitle"><img class="mcnCraftlinkPlayer-head" src="{{ $punishment.getHeadUrl(40) }}" width="40" height="40" alt="" />{{ phrase('mcn_craftlink_appeal_of', {'name': $punishment.getPlayerName()}) }}<xf:macro id="mcn_craftlink_appeal_macros::state" arg-appeal="{$appeal}" /></span></xf:h1>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
-<xf:breadcrumb href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
+<xf:breadcrumb href="{{ $appeal.canHandle() ? link('appeals/manage') : link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
 
 <div class="block">
 	<div class="block-container">
 		<div class="block-body">
 			<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{{ [$punishment] }}"
-				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" />
+				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-appeal="{$appeal}"
+				arg-canAct="{{ $appeal.canHandle() && $xf.visitor.canViewCraftLinkPunishments() }}" arg-redirect="{{ link('appeals', $appeal) }}" />
 		</div>
 	</div>
 </div>
@@ -829,12 +976,24 @@
 	</div>
 </xf:macro>
 
+<xf:if is="$earlier is not empty">
+	<div class="block">
+		<div class="block-container">
+			<h2 class="block-header">{{ phrase('mcn_craftlink_earlier_appeals') }}</h2>
+			<div class="block-body">
+				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$earlier}" arg-forStaff="{{ true }}" />
+			</div>
+		</div>
+	</div>
+</xf:if>
+
 <xf:comment>What became of it, under the messages.</xf:comment>
 <xf:macro id="end" arg-appeal="!" arg-state="!" arg-nextDate="!">
 	<xf:if is="$state == 'ended'">
 		{{ phrase('mcn_craftlink_appeal_ended_explain') }}
 	<xf:else />
 		{{ phrase_dynamic('mcn_craftlink_appeal_result_' . ($appeal.outcome ?: 'denied')) }} <xf:date time="{$appeal.decide_date}" />
+		<xf:macro id="mcn_craftlink_appeal_macros::changes" arg-appeal="{$appeal}" />
 		<xf:if is="$nextDate">{{ phrase('mcn_craftlink_appeal_again_from', {'date': date_time($nextDate)}) }}</xf:if>
 	</xf:if>
 </xf:macro>]]></template>
@@ -1045,9 +1204,10 @@
 
 <xf:macro id="end" arg-date="!"><xf:if is="$date">{{ date_time($date) }}<xf:else />{{ phrase('mcn_craftlink_permanent') }}</xf:if></xf:macro>]]></template>
   <template type="public" title="mcn_craftlink_punishment_macros" version_id="30070" version_string="0.3.0"><![CDATA[<xf:macro id="list" arg-punishments="!" arg-showStaff="!" arg-showPlayer="{{ true }}" arg-canOpenPlayer="{{ true }}"
-	arg-canAct="{{ false }}" arg-canAppeal="{{ false }}" arg-redirect="">
+	arg-canAct="{{ false }}" arg-canAppeal="{{ false }}" arg-appeal="{{ null }}" arg-redirect="">
 	<xf:css src="mcn_craftlink.less" />
-	<xf:if is="$canAct OR $canAppeal"><xf:js src="xf/form.js" min="1" /></xf:if>
+	<xf:set var="$handles" value="{{ $appeal && $appeal.canHandle() }}" />
+	<xf:if is="$canAct OR $canAppeal OR $handles"><xf:js src="xf/form.js" min="1" /></xf:if>
 	<xf:foreach loop="$punishments" value="$punishment">
 		<xf:set var="$state" value="{{ $punishment.getState() }}" />
 		<div class="block-row block-row--separated mcnCraftlinkPunishment {{ $showPlayer ? '' : 'mcnCraftlinkPunishment--onePlayer' }}">
@@ -1075,14 +1235,23 @@
 				<xf:if is="$showStaff && $state == 'lifted' && $punishment.lifted_by_username"><li>{{ phrase('mcn_craftlink_punishment_lifted_by', {'name': username_link($punishment.LiftedBy, false, {'defaultname': $punishment.lifted_by_username})}) }}</li>
 				<xf:elseif is="$showStaff && $state == 'lifted' && $punishment.lifted_by_name" /><li>{{ phrase('mcn_craftlink_punishment_lifted_by', {'name': $punishment.lifted_by_name}) }}</li></xf:if>
 			</ul>
-			<xf:if is="$canAct && $punishment.getPendingAction()">
+			<xf:if is="($canAct OR $handles) && $punishment.getPendingAction()">
 				<div class="mcnCraftlinkPunishment-actions"><span class="label label--orange">{{ phrase('mcn_craftlink_action_state_pending') }}</span></div>
-			<xf:elseif is="$canAct" />
+			<xf:elseif is="$canAct OR $handles" />
 				<div class="mcnCraftlinkPunishment-actions">
-					<xf:if is="$punishment.canLift()">
+					<xf:if is="$handles && $appeal.canAccept()">
+						<xf:button href="{{ link('appeals/accept', $appeal) }}" class="button--primary button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_accept') }}</xf:button>
+					</xf:if>
+					<xf:if is="$handles && $appeal.canDeny()">
+						<xf:button href="{{ link('appeals/deny', $appeal) }}" class="button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_deny') }}</xf:button>
+					</xf:if>
+					<xf:if is="$handles && $appeal.canReopen()">
+						<xf:button href="{{ link('appeals/reopen', $appeal) }}" class="button--link button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_reopen') }}</xf:button>
+					</xf:if>
+					<xf:if is="$canAct && $punishment.canLift()">
 						<xf:button href="{{ link('punishments/lift', $punishment, {'_xfRedirect': $redirect ?: null}) }}" class="button--link button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_lift') }}</xf:button>
 					</xf:if>
-					<xf:if is="$punishment.canChangeReason() OR $punishment.canChangeEnd()">
+					<xf:if is="$canAct && ($punishment.canChangeReason() OR $punishment.canChangeEnd())">
 						<xf:button href="{{ link('punishments/change', $punishment, {'_xfRedirect': $redirect ?: null}) }}" class="button--link button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_change') }}</xf:button>
 					</xf:if>
 				</div>
@@ -1113,13 +1282,18 @@
 <xf:macro id="tabs" arg-types="!" arg-selected="!" arg-state="" arg-name="">
 	<h2 class="block-tabHeader tabs hScroller" data-xf-init="h-scroller">
 		<span class="hScroller-scroll">
-			<a href="{{ link('punishments', null, {'state': $state ?: null, 'name': $name ?: null}) }}"
-				class="tabs-tab {{ $selected == 'all' ? 'is-active' : '' }}">{{ phrase('all') }}</a>
-			<xf:foreach loop="$types" value="$type">
-				<a href="{{ link('punishments', null, {'type': $type, 'state': $type == 'kick' ? null : ($state ?: null), 'name': $name ?: null}) }}"
-					class="tabs-tab {{ $selected == $type ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_punishments_' . $type) }}</a>
-			</xf:foreach>
-			<xf:if is="$xf.visitor.canViewCraftLinkPunishmentStaff()">
+			<xf:if is="$xf.visitor.canViewCraftLinkPunishments()">
+				<a href="{{ link('punishments', null, {'state': $state ?: null, 'name': $name ?: null}) }}"
+					class="tabs-tab {{ $selected == 'all' ? 'is-active' : '' }}">{{ phrase('all') }}</a>
+				<xf:foreach loop="$types" value="$type">
+					<a href="{{ link('punishments', null, {'type': $type, 'state': $type == 'kick' ? null : ($state ?: null), 'name': $name ?: null}) }}"
+						class="tabs-tab {{ $selected == $type ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_punishments_' . $type) }}</a>
+				</xf:foreach>
+			</xf:if>
+			<xf:if is="$xf.visitor.canHandleCraftLinkAppeals()">
+				<a href="{{ link('appeals/manage') }}" class="tabs-tab {{ $selected == 'appeals' ? 'is-active' : '' }}">{{ phrase('mcn_craftlink_appeals') }}</a>
+			</xf:if>
+			<xf:if is="$xf.visitor.canViewCraftLinkPunishments() && $xf.visitor.canViewCraftLinkPunishmentStaff()">
 				<a href="{{ link('punishments/log') }}" class="tabs-tab {{ $selected == 'log' ? 'is-active' : '' }}">{{ phrase('mcn_craftlink_log') }}</a>
 			</xf:if>
 		</span>
