@@ -76,6 +76,33 @@ class VoteTest extends TestCase
 		}
 	}
 
+	public function test_site_names_that_differ_by_an_accent_or_emoji_are_different_sites(): void
+	{
+		$user = $this->member();
+		foreach (['Café', 'Cafe', 'Vote 😀', 'Vote 🎉'] AS $site)
+		{
+			$this->votes(self::NOTCH, 1, ['site' => $site]);
+		}
+		$this->assertSame(4, $this->repo()->votesIn('all', self::NOTCH));
+		$this->assertSame([true, true, true, true], array_map([$user, 'hasVotedOnCraftLink'], ['café', 'cafe', 'vote 😀', 'vote 🎉']));
+	}
+
+	public function test_a_member_with_an_unknown_time_zone_gets_utc(): void
+	{
+		$this->votes(self::NOTCH, 1, ['site' => 'MineRank']);
+		$this->assertTrue($this->member('Nowhere/Nothing')->hasVotedOnCraftLink('MineRank'));
+	}
+
+	public function test_votes_show_only_with_the_permission(): void
+	{
+		$this->votes(self::NOTCH);
+		foreach ([true, false] AS $allowed)
+		{
+			$user = $this->actingAsMember([], ['general' => ['view' => true], 'mcnCraftlink' => ['viewVotes' => $allowed]]);
+			$this->assertSame([$allowed, $allowed], [\XF::visitor()->canViewCraftLinkVotes(), \XF::visitor()->hasCraftLinkVotesPage()]);
+		}
+	}
+
 	public function test_guests_and_unlinked_members_have_no_check_marks(): void
 	{
 		$this->votes(self::NOTCH, 1, ['site' => 'MineRank']);
@@ -156,6 +183,7 @@ class VoteTest extends TestCase
 		$this->assertSame([true, false], [$matches('mcn_craftlink_votes_recent', 3, $user), $matches('mcn_craftlink_votes_recent', 4, $user)]);
 		$this->assertSame([true, false], [$matches('mcn_craftlink_votes_total', 5, $user), $matches('mcn_craftlink_votes_total', 6, $user)]);
 		$this->assertFalse($matches('mcn_craftlink_votes_total', 0, $this->createUserAccount()), 'someone who has not linked never matches');
+		$this->assertFalse($matches('mcn_craftlink_votes_recent', 0, \XF::repository('XF:User')->getGuestUser()), 'nor does a guest');
 	}
 
 	public function test_reset_forgets_everything(): void
@@ -165,5 +193,23 @@ class VoteTest extends TestCase
 		$this->assertCount(2, $this->repo()->sitesSeen());
 		$this->repo()->reset();
 		$this->assertSame([[], 0, false], [$this->repo()->sitesSeen(), $this->repo()->countVoters('all'), $this->repo()->hasVotes()]);
+	}
+
+	public function test_a_vote_after_a_reset_shows_the_page_again_even_when_the_reset_came_midway(): void
+	{
+		$this->votes(self::NOTCH);
+		// The reset by another request: this one still believes there are votes.
+		foreach (['vote', 'vote_total', 'voter'] AS $table)
+		{
+			\XF::db()->delete("xf_mcn_craftlink_$table", '1=1');
+		}
+		$read = fn() => unserialize(\XF::db()->fetchOne("SELECT data_value FROM xf_data_registry WHERE data_key = 'simpleCache'"));
+		$stored = fn() => $read()['MinecraftCitiesNetwork/craftlink']['hasVotes'];
+		$cache = $read();
+		$cache['MinecraftCitiesNetwork/craftlink']['hasVotes'] = false;
+		\XF::db()->update('xf_data_registry', ['data_value' => serialize($cache)], "data_key = 'simpleCache'");
+		$this->assertFalse($stored());
+		$this->votes(self::NOTCH);
+		$this->assertTrue($stored());
 	}
 }

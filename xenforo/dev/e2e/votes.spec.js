@@ -43,6 +43,13 @@ test('Votes on the forum', async () => {
       vote(uuidOf(1), 'Unlinked_Player', 'site-a'),
     ])).status, 200);
 
+    // One vote that reaches eight servers at the same moment, each giving it an ID of its own.
+    const copies = await Promise.all(Array.from({ length: 8 }, (_, i) =>
+      apiCall('POST', 'votes/batch', keyOf(`CraftLink test ${'AB'[i % 2]}`), { votes: [vote(uuidOf(2), 'Everywhere', 'site-b')] })));
+    check('every server gets an answer', copies.map(r => r.json.results.map(v => v.code)).flat().filter(code => code !== null), []);
+    check('a vote sent to eight servers at once counts once', sql(`SELECT vote_count FROM xf_mcn_craftlink_voter WHERE minecraft_uuid='${uuidOf(2)}'`), '1');
+    for (const t of ['vote', 'vote_total', 'voter']) sql(`DELETE FROM xf_mcn_craftlink_${t} WHERE minecraft_uuid='${uuidOf(2)}'`);
+
     await withOptions({ mcnCraftlinkVotePage: VOTE_PAGE }, async () => {
       await page.goto(`${pub}votes/`);
       check('the navigation has the link', await navLink(page), 1);
@@ -60,7 +67,7 @@ test('Votes on the forum', async () => {
       await page.click(`.tabs-tab:has-text("${phrase('mcn_craftlink_votes_all')}")`);
       await page.waitForURL(/period=all/);
       check('all time lists everyone', (await voters(page)).length, 3);
-      check('an unknown tab shows this month', (await (await page.goto(`${pub}votes/&period=nonsense`)).status()), 200);
+      check('an unknown tab shows this month', [(await page.goto(`${pub}votes/&period=nonsense`)).status(), await page.locator(`.tabs-tab.is-active:has-text("${phrase('mcn_craftlink_votes_month')}")`).count()], [200, 1]);
 
       // Fifty to a page: 57 more players with one vote each.
       sql(`INSERT INTO xf_mcn_craftlink_voter (minecraft_uuid, minecraft_name, vote_count) VALUES ${Array.from({ length: 57 }, (_, i) => `('${uuidOf(100 + i)}', 'Voter_${i}', 1)`).join()}`);

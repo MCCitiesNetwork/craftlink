@@ -43,25 +43,29 @@ class VoteRepository extends Repository
 			return 'craftlink_invalid_vote';
 		}
 
-		$this->db()->executeTransaction(fn(AbstractAdapter $db) => $this->count($db, $id, $uuid, $name, $site, min($date, \XF::$time)));
-		if (!$this->hasVotes())
+		$newVoter = $this->db()->executeTransaction(fn(AbstractAdapter $db) => $this->count($db, $id, $uuid, $name, $site, min($date, \XF::$time)),
+			AbstractAdapter::ALLOW_DEADLOCK_RERUN);
+		// The cache was read when the request began. A lone voter means that every vote was deleted since.
+		if (!$this->hasVotes() || ($newVoter && $this->countVoters('all') === 1))
 		{
 			$this->cache()->setValue('hasVotes', true);
 		}
 		return null;
 	}
 
-	protected function count(AbstractAdapter $db, string $id, string $uuid, string $name, string $site, int $date): void
+	/** Returns whether this is the player's first vote. */
+	protected function count(AbstractAdapter $db, string $id, string $uuid, string $name, string $site, int $date): bool
 	{
 		// Also locks the player's row, so one vote sent to two servers can't be counted by both at once.
-		$db->query('INSERT INTO ' . self::VOTER_TABLE . ' (minecraft_uuid, minecraft_name) VALUES (?, ?)
-			ON DUPLICATE KEY UPDATE minecraft_name = VALUES(minecraft_name)', [$uuid, $name]);
-		$counted = $db->fetchOne('SELECT 1 FROM ' . self::TABLE . ' WHERE vote_id = ?
-			UNION SELECT 1 FROM ' . self::TABLE . ' WHERE minecraft_uuid = ? AND vote_date > ? AND vote_date < ? AND site = ?',
-			[$id, $uuid, $date - self::SAME_VOTE_SECONDS, $date + self::SAME_VOTE_SECONDS, $site]);
+		$newVoter = $db->query('INSERT INTO ' . self::VOTER_TABLE . ' (minecraft_uuid, minecraft_name) VALUES (?, ?)
+			ON DUPLICATE KEY UPDATE minecraft_name = VALUES(minecraft_name)', [$uuid, $name])->rowsAffected() === 1;
+		$sites = $db->fetchAllColumn('SELECT site FROM ' . self::TABLE . ' WHERE minecraft_uuid = ? AND vote_date > ? AND vote_date < ?',
+			[$uuid, $date - self::SAME_VOTE_SECONDS, $date + self::SAME_VOTE_SECONDS]);
+		$counted = in_array($this->foldSite($site), array_map([$this, 'foldSite'], $sites), true)
+			|| $db->fetchOne('SELECT 1 FROM ' . self::TABLE . ' WHERE vote_id = ?', $id);
 		if ($counted)
 		{
-			return;
+			return $newVoter;
 		}
 
 		$db->insert(self::TABLE, ['vote_id' => $id, 'minecraft_uuid' => $uuid, 'site' => $site, 'vote_date' => $date]);
@@ -69,6 +73,7 @@ class VoteRepository extends Repository
 			ON DUPLICATE KEY UPDATE vote_count = vote_count + 1', [$uuid, $this->month($date)]);
 		$db->query('UPDATE ' . self::VOTER_TABLE . ' SET vote_count = vote_count + 1, recent_count = recent_count + ? WHERE minecraft_uuid = ?',
 			[$date > \XF::$time - self::RECENT_SECONDS ? 1 : 0, $uuid]);
+		return $newVoter;
 	}
 
 	/** Deletes old votes, which the totals no longer need, and counts the last 30 days again. */
@@ -84,7 +89,7 @@ class VoteRepository extends Repository
 	/** The sites the player has voted on since midnight in the time zone, in lower case. */
 	public function sitesVotedToday(string $uuid, string $timeZone): array
 	{
-		$midnight = (new \DateTime('@' . \XF::$time))->setTimezone(new \DateTimeZone($timeZone))->setTime(0, 0)->getTimestamp();
+		$midnight = (new \DateTime('@' . \XF::$time))->setTimezone($this->zone($timeZone))->setTime(0, 0)->getTimestamp();
 		return array_map([$this, 'foldSite'], $this->db()->fetchAllColumn('SELECT DISTINCT site FROM ' . self::TABLE . '
 			WHERE minecraft_uuid = ? AND vote_date >= ?', [$uuid, $midnight]));
 	}
@@ -110,7 +115,7 @@ class VoteRepository extends Repository
 	{
 		[$table, $where, $params] = $this->source($period);
 		$db = $this->db();
-		$rows = $db->fetchAll($db->limit("SELECT minecraft_uuid, vote_count FROM $table WHERE $where ORDER BY vote_count DESC, minecraft_uuid",
+		$rows = $db->fetchAll($db->limit("SELECT minecraft_uuid, vote_count FROM $table WHERE $where ORDER BY vote_count DESC, minecraft_uuid DESC",
 			$perPage, ($page - 1) * $perPage), $params);
 		if (!$rows)
 		{
@@ -180,11 +185,12 @@ class VoteRepository extends Repository
 	{
 		$this->db()->executeTransaction(function (AbstractAdapter $db)
 		{
-			foreach ([self::TABLE, self::TOTAL_TABLE, self::VOTER_TABLE] AS $table)
+			// Voters first, as when a vote is counted, so the two wait for each other.
+			foreach ([self::VOTER_TABLE, self::TABLE, self::TOTAL_TABLE] AS $table)
 			{
 				$db->delete($table, '1=1');
 			}
-		});
+		}, AbstractAdapter::ALLOW_DEADLOCK_RERUN);
 		$this->cache()->setValue('hasVotes', false);
 	}
 
@@ -213,8 +219,20 @@ class VoteRepository extends Repository
 	/** The month in the forum's own time zone, such as 202612. */
 	protected function month(int $date): int
 	{
-		$zone = new \DateTimeZone((string) $this->options()->guestTimeZone ?: 'UTC');
-		return (int) (new \DateTime('@' . $date))->setTimezone($zone)->format('Ym');
+		return (int) (new \DateTime('@' . $date))->setTimezone($this->zone((string) $this->options()->guestTimeZone))->format('Ym');
+	}
+
+	/** UTC for a name PHP doesn't know, which an old or imported account may have. */
+	protected function zone(string $name): \DateTimeZone
+	{
+		try
+		{
+			return new \DateTimeZone($name);
+		}
+		catch (\Exception $e)
+		{
+			return new \DateTimeZone('UTC');
+		}
 	}
 
 	protected function cache(): \XF\SimpleCacheSet

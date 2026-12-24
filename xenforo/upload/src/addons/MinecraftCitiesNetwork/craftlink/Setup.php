@@ -397,7 +397,8 @@ class Setup extends AbstractSetup
 			// Made by the game server, so a repeated report counts once
 			$table->addColumn('vote_id', 'varchar', 36);
 			$table->addColumn('minecraft_uuid', 'varchar', 36);
-			$table->addColumn('site', 'varchar', 100);
+			// Up to 100 characters as they were sent: bytes, so accents and emoji stay and count
+			$table->addColumn('site', 'varbinary', 400);
 			$table->addColumn('vote_date', 'int');
 			$table->addPrimaryKey('vote_id');
 			$table->addKey(['minecraft_uuid', 'vote_date']);
