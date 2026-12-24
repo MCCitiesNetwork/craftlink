@@ -564,6 +564,40 @@
 	}
 }
 
+// How staff voted on an appeal: each side's button and who chose it.
+.mcnCraftlinkVotes
+{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 16px;
+
+	// The row's clearfix would take up a gap.
+	&:before,
+	&:after
+	{
+		display: none;
+	}
+}
+
+@media (max-width: @xf-responsiveNarrow)
+{
+	// So that both sides start at the left.
+	.mcnCraftlinkVotes > strong
+	{
+		flex-basis: 100%;
+	}
+}
+
+.mcnCraftlinkVotes-side
+{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	font-size: @xf-fontSizeSmall;
+}
+
 // An appeal: who wrote each message, and the text beside their head.
 .mcnCraftlinkAppealMessage
 {
@@ -834,10 +868,12 @@
 	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
 </xf:form>]]></template>
   <template type="public" title="mcn_craftlink_appeal_macros" version_id="30070" version_string="0.3.0"><![CDATA[<xf:comment>Appeals as rows, each opening its page.</xf:comment>
-<xf:macro id="list" arg-appeals="!" arg-showPlayer="{{ false }}" arg-forStaff="{{ false }}">
+<xf:macro id="list" arg-appeals="!" arg-showPlayer="{{ false }}" arg-forStaff="{{ false }}" arg-votes="{{ [] }}">
 	<xf:css src="mcn_craftlink.less" />
 	<xf:foreach loop="$appeals" value="$appeal">
 		<xf:set var="$punishment" value="{{ $appeal.getShownPunishment() }}" />
+		<xf:set var="$appealId" value="{$appeal.appeal_id}" />
+		<xf:set var="$voteCount" value="{$votes.{$appealId}}" />
 		<div class="block-row block-row--separated fauxBlockLink mcnCraftlinkPunishment {{ $showPlayer ? '' : 'mcnCraftlinkPunishment--onePlayer' }}">
 			<xf:if is="$showPlayer">
 				<div class="mcnCraftlinkPunishment-player">
@@ -855,6 +891,7 @@
 			<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
 				<li><xf:date time="{$appeal.create_date}" /></li>
 				<xf:if is="$forStaff"><li>{$appeal.username}</li></xf:if>
+				<xf:if is="$forStaff && $voteCount"><li>{{ phrase('mcn_craftlink_vote_counts', {'for': $voteCount.for, 'against': $voteCount.against}) }}</li></xf:if>
 				<xf:if is="$forStaff && $appeal.decide_username && $xf.visitor.canViewCraftLinkPunishmentStaff()"><li>{{ phrase('mcn_craftlink_appeal_decided_by', {'name': $appeal.decide_username}) }}</li></xf:if>
 			</ul>
 			<div class="mcnCraftlinkPunishment-state"><xf:if is="$forStaff"><xf:macro id="staff_state" arg-appeal="{$appeal}" /><xf:else /><xf:macro id="state" arg-appeal="{$appeal}" /></xf:if></div>
@@ -907,7 +944,7 @@
 		</div>
 		<div class="block-body">
 			<xf:if is="$appeals is not empty">
-				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$appeals}" arg-showPlayer="{{ true }}" arg-forStaff="{{ true }}" />
+				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$appeals}" arg-showPlayer="{{ true }}" arg-forStaff="{{ true }}" arg-votes="{$votes}" />
 			<xf:else />
 				<div class="block-row">{{ phrase('mcn_craftlink_no_appeals') }}</div>
 			</xf:if>
@@ -958,6 +995,13 @@
 		<div class="block-body">
 			<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{{ [$punishment] }}"
 				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-appeal="{$appeal}" />
+			<xf:if is="$votes && ($appeal.canVote() OR $votes.for is not empty OR $votes.against is not empty)">
+				<xf:form action="{{ link('appeals/vote', $appeal) }}" ajax="true" class="block-row block-row--separated mcnCraftlinkVotes">
+					<strong>{{ phrase('mcn_craftlink_votes') }}</strong>
+					<xf:macro id="vote" arg-appeal="{$appeal}" arg-side="for" arg-votes="{$votes.for}" arg-isOwn="{{ $ownVote == 'for' }}" />
+					<xf:macro id="vote" arg-appeal="{$appeal}" arg-side="against" arg-votes="{$votes.against}" arg-isOwn="{{ $ownVote == 'against' }}" />
+				</xf:form>
+			</xf:if>
 		</div>
 	</div>
 </div>
@@ -1017,6 +1061,25 @@
 	</div>
 </div>
 
+<xf:comment>One side of the staff vote: its button and count, and who chose it. Choosing the same side again takes the vote back.</xf:comment>
+<xf:macro id="vote" arg-appeal="!" arg-side="!" arg-votes="!" arg-isOwn="!">
+	<div class="mcnCraftlinkVotes-side">
+		<xf:if is="$appeal.canVote()">
+			<xf:button type="submit" name="vote" value="{{ $isOwn ? 'none' : $side }}" class="button--small {{ $isOwn ? 'button--primary' : 'button--link' }}" aria-pressed="{{ $isOwn ? 'true' : 'false' }}">
+				<xf:if is="$side == 'for'"><xf:fa icon="fas fa-thumbs-up" /><xf:else /><xf:fa icon="fas fa-thumbs-down" /></xf:if>
+				{{ phrase_dynamic('mcn_craftlink_vote_' . $side) }} {{ count($votes) }}
+			</xf:button>
+		<xf:else />
+			<span>{{ phrase_dynamic('mcn_craftlink_vote_' . $side) }} {{ count($votes) }}</span>
+		</xf:if>
+		<xf:if is="$votes is not empty && $xf.visitor.canViewCraftLinkPunishmentStaff()">
+			<ul class="listInline listInline--comma">
+				<xf:foreach loop="$votes" value="$vote"><li><xf:username user="$vote.User" defaultname="{$vote.username}" /></li></xf:foreach>
+			</ul>
+		</xf:if>
+	</div>
+</xf:macro>
+
 <xf:macro id="files" arg-attachments="!">
 	<div class="mcnCraftlinkFiles">
 		<xf:foreach loop="$attachments" value="$attachment">
@@ -1032,7 +1095,7 @@
 		<div class="block-container">
 			<h2 class="block-header">{{ phrase('mcn_craftlink_earlier_appeals') }}</h2>
 			<div class="block-body">
-				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$earlier}" arg-forStaff="{{ true }}" />
+				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$earlier}" arg-forStaff="{{ true }}" arg-votes="{$earlierVotes}" />
 			</div>
 		</div>
 	</div>

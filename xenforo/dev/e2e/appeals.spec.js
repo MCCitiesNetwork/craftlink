@@ -123,7 +123,7 @@ test('A player appeals', async () => {
     check('no new server errors', errorLogCount(), errorsBefore);
   } finally {
     await browser.close();
-    sql("DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_punishment; DELETE FROM xf_mcn_craftlink_appeal; DELETE FROM xf_mcn_craftlink_appeal_message; DELETE FROM xf_user_alert WHERE content_type='mcn_craftlink_appeal'");
+    sql("DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_punishment; DELETE FROM xf_mcn_craftlink_appeal; DELETE FROM xf_mcn_craftlink_appeal_message; DELETE FROM xf_mcn_craftlink_appeal_vote; DELETE FROM xf_user_alert WHERE content_type='mcn_craftlink_appeal'");
   }
 });
 
@@ -145,6 +145,13 @@ test('Staff decide appeals', async () => {
     await page.locator('.mcnCraftlinkPunishment-actions').first().getByRole('link', { name, exact: true }).click();
     await overlay(page).waitFor();
   };
+  const vote = async (page, side) => {
+    await page.waitForLoadState('networkidle');
+    await Promise.all([page.waitForNavigation(), page.locator('.mcnCraftlinkVotes button', { hasText: side }).click()]);
+    await page.waitForLoadState('networkidle');
+  };
+  const votes = page => page.locator('.mcnCraftlinkVotes-side').evaluateAll(sides => sides.map(side =>
+    [side.firstElementChild, ...side.querySelectorAll('li')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).join(' ')));
   const badge = page => page.locator('.p-staffBar-link[href*="appeals/manage"]').evaluateAll(links => links.map(l => l.dataset.badge));
   try {
     const player = await openPage(browser), mod = await openPage(browser), mod2 = await openPage(browser);
@@ -170,7 +177,24 @@ test('Staff decide appeals', async () => {
       await reply(mod2, 'Which house was it?');
       check('answered ones are not counted', await badge(mod2), ['1']);
 
+      // Votes guide staff, and the player never sees them.
+      await vote(mod2, 'Against');
+      check('without the permission for staff names there are only counts', await votes(mod2), ['For 0', 'Against 1']);
+      await mod.goto(ban);
+      await vote(mod, 'Against');
+      check('those who may see staff names see who voted', await votes(mod), ['For 0', 'Against 2 cl_mod2 cl_mod']);
+      await vote(mod, 'For');
+      check('a vote can be changed', await votes(mod), ['For 1 cl_mod', 'Against 1 cl_mod2']);
+      check('the own one is marked', (await mod.locator('.mcnCraftlinkVotes button[aria-pressed=true]').textContent()).trim().startsWith('For'), true);
+      await vote(mod, 'For');
+      check('choosing it again takes it back', await votes(mod), ['For 0', 'Against 1 cl_mod2']);
+      await vote(mod, 'For');
+      await shots(mod, 'appeals_votes', ban, 'cl_mod');
+      await player.goto(ban);
+      check('the player sees no votes', [await player.locator('.mcnCraftlinkVotes').count(), /Staff votes|Against/.test(await text(player))], [0, false]);
+
       await mod.goto(manage);
+      check('the list shows the count', (await mod.locator('.mcnCraftlinkPunishment', { hasText: 'Ban' }).textContent()).includes('1 for, 1 against'), true);
       check('those waiting come first', (await mod.locator('.mcnCraftlinkPunishment').allTextContents()).map(s => /Mute|Ban/.exec(s)[0]), ['Mute', 'Ban']);
       const tabsAt = async url => { await mod.goto(url); return (await mod.locator('.block-tabHeader').boundingBox()).y; };
       check('the tabs stay in place', await tabsAt(manage), await tabsAt(`${pub}punishments/`));
@@ -204,7 +228,11 @@ test('Staff decide appeals', async () => {
       await player.goto(ban);
       check('the player sees what changed', /Accepted\. The punishment was changed\.[\s\S]*Reason: Griefing, first time/.test(await text(player)), true);
       check('and that it is still active', (await row(player, 'ban').textContent()).includes('Active'), true);
+      check('nor are there votes', await player.locator('.mcnCraftlinkVotes').count(), 0);
       check('who decided is not said', (await player.content()).includes('cl_mod'), false);
+
+      await mod.goto(ban);
+      check('the votes stay, without buttons', [await votes(mod), await mod.locator('.mcnCraftlinkVotes button').count()], [['For 1 cl_mod', 'Against 1 cl_mod2'], 0]);
 
       // Accept by lifting
       await mod.goto(mute);
@@ -240,6 +268,6 @@ test('Staff decide appeals', async () => {
     check('no new server errors', errorLogCount(), errorsBefore);
   } finally {
     await browser.close();
-    sql("DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_punishment; DELETE FROM xf_mcn_craftlink_action; DELETE FROM xf_mcn_craftlink_job; DELETE FROM xf_mcn_craftlink_appeal; DELETE FROM xf_mcn_craftlink_appeal_message; DELETE FROM xf_user_alert WHERE content_type LIKE 'mcn_craftlink_%'");
+    sql("DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_punishment; DELETE FROM xf_mcn_craftlink_action; DELETE FROM xf_mcn_craftlink_job; DELETE FROM xf_mcn_craftlink_appeal; DELETE FROM xf_mcn_craftlink_appeal_message; DELETE FROM xf_mcn_craftlink_appeal_vote; DELETE FROM xf_user_alert WHERE content_type LIKE 'mcn_craftlink_%'");
   }
 });

@@ -151,6 +151,7 @@ class Setup extends AbstractSetup
 		$sm->dropTable('xf_mcn_craftlink_appeal');
 		$sm->dropTable('xf_mcn_craftlink_appeal_code');
 		$sm->dropTable('xf_mcn_craftlink_appeal_message');
+		$sm->dropTable('xf_mcn_craftlink_appeal_vote');
 		$sm->dropTable('xf_mcn_craftlink_code_attempt');
 		$sm->dropTable('xf_mcn_craftlink_job');
 		$sm->dropTable('xf_mcn_craftlink_link_code');
@@ -297,6 +298,19 @@ class Setup extends AbstractSetup
 			$table->addColumn('attach_count', 'int')->setDefault(0);
 			$table->addColumn('message_date', 'int');
 			$table->addKey(['appeal_id', 'message_date']);
+			$table->addKey('user_id');
+		});
+
+		// Not unique per member: deleted members' votes all have user 0. The service keeps it to one each.
+		$sm->createTable('xf_mcn_craftlink_appeal_vote', function (Create $table)
+		{
+			$table->addColumn('vote_id', 'int')->autoIncrement();
+			$table->addColumn('appeal_id', 'int');
+			$table->addColumn('user_id', 'int');
+			$table->addColumn('username', 'varchar', 50);
+			$table->addColumn('is_for', 'tinyint', 3);
+			$table->addColumn('vote_date', 'int');
+			$table->addKey(['appeal_id', 'user_id']);
 			$table->addKey('user_id');
 		});
 

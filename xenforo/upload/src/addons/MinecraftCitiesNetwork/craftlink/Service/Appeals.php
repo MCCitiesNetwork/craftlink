@@ -110,6 +110,28 @@ class Appeals extends AbstractService
 		});
 	}
 
+	/**
+	 * Records what a staff member thinks, in place of what they said before. It decides nothing, and nobody is told.
+	 *
+	 * @param bool|null $for null takes their vote back
+	 * @throws PrintableException when it is decided or over, or they may not handle it
+	 */
+	public function vote(Appeal $appeal, User $by, ?bool $for): void
+	{
+		$this->db()->executeTransaction(function (AbstractAdapter $db) use ($appeal, $by, $for)
+		{
+			$this->lockOpen($appeal);
+			$this->refuse($this->getAppealRepo()->isHandler($by, $appeal) ? null : \XF::phrase('mcn_craftlink_action_no_permission'));
+			$db->delete(AppealRepository::VOTE_TABLE, 'appeal_id = ? AND user_id = ?', [$appeal->appeal_id, $by->user_id]);
+			if ($for !== null)
+			{
+				$vote = $this->em()->create('MinecraftCitiesNetwork\craftlink:AppealVote');
+				$vote->bulkSet(['appeal_id' => $appeal->appeal_id, 'user_id' => $by->user_id, 'username' => $by->username, 'is_for' => $for]);
+				$vote->save(true, false);
+			}
+		});
+	}
+
 	/** @throws PrintableException when it can't be denied now */
 	public function deny(Appeal $appeal, User $by, string $message): void
 	{

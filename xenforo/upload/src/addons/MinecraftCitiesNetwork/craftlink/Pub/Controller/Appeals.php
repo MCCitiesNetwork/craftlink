@@ -80,7 +80,12 @@ class Appeals extends AbstractController
 	public function actionView(ParameterBag $params)
 	{
 		$appeal = $this->assertAppeal($params);
-		$messages = $this->getAppealRepo()->findMessages($appeal)->fetch();
+		$appeals = $this->getAppealRepo();
+		$messages = $appeals->findMessages($appeal)->fetch();
+		$handles = $appeal->canHandle();
+		$earlier = $handles ? $appeals->findEarlier($appeal)->fetch() : null;
+		$votes = $handles ? $appeals->findVotes($appeal)->fetch() : null;
+		$own = $votes ? $votes->filter(fn($vote) => $vote->user_id === \XF::visitor()->user_id)->first() : null;
 
 		/** @var UserAlertRepository $alerts */
 		$alerts = $this->repository('XF:UserAlert');
@@ -89,9 +94,16 @@ class Appeals extends AbstractController
 		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\View', 'mcn_craftlink_appeal_view', [
 			'appeal' => $appeal,
 			'messages' => $messages,
-			'earlier' => $appeal->canHandle() ? $this->getAppealRepo()->findEarlier($appeal)->fetch() : [],
+			'earlier' => $earlier ?: [],
+			'earlierVotes' => $earlier ? $appeals->countVotes($earlier->keys()) : [],
+			// Only for staff who handle it: the player never learns that there was a vote.
+			'votes' => $votes ? [
+				'for' => $votes->filter(fn($vote) => $vote->is_for),
+				'against' => $votes->filter(fn($vote) => !$vote->is_for),
+			] : null,
+			'ownVote' => $own ? ($own->is_for ? 'for' : 'against') : '',
 			'nextDate' => $appeal->isOwner() && $appeal->Punishment && $appeal->Punishment->getState() === 'active'
-				? $this->getAppealRepo()->nextDate($appeal->source, $appeal->source_id) : 0,
+				? $appeals->nextDate($appeal->source, $appeal->source_id) : 0,
 		]);
 	}
 
@@ -165,6 +177,21 @@ class Appeals extends AbstractController
 		return $this->redirect($this->buildLink('appeals', $appeal));
 	}
 
+	/** 'vote' is what the visitor thinks, 'for' or 'against', or anything else to take their vote back. */
+	public function actionVote(ParameterBag $params)
+	{
+		$this->assertPostOnly();
+		$appeal = $this->assertAppeal($params);
+		if (!$appeal->canHandle())
+		{
+			return $this->noPermission();
+		}
+		$vote = $this->filter('vote', 'str');
+		$this->getAppeals()->vote($appeal, \XF::visitor(), in_array($vote, ['for', 'against'], true) ? $vote === 'for' : null);
+
+		return $this->redirect($this->buildLink('appeals', $appeal), '');
+	}
+
 	/** Everyone's appeals, for staff. */
 	public function actionManage()
 	{
@@ -181,8 +208,11 @@ class Appeals extends AbstractController
 		$total = $finder->total();
 		$this->assertValidPage($page, self::PER_PAGE, $total, 'appeals/manage', null, $params);
 
+		$appeals = $finder->limitByPage($page, self::PER_PAGE)->fetch();
+
 		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Manage', 'mcn_craftlink_appeal_manage', [
-			'appeals' => $finder->limitByPage($page, self::PER_PAGE)->fetch(),
+			'appeals' => $appeals,
+			'votes' => $this->getAppealRepo()->countVotes($appeals->keys()),
 			'state' => $state,
 			'states' => AppealRepository::STATES,
 			'params' => $params,

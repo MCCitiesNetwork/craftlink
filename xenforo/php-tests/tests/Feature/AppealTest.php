@@ -303,6 +303,86 @@ class AppealTest extends TestCase
 		$this->assertEquals(['user_id' => 0, 'username' => 'cl_punished'], \XF::db()->fetchRow('SELECT user_id, username FROM xf_mcn_craftlink_appeal'));
 	}
 
+	/** Everyone's vote, as 'name for' or 'name against'. */
+	private function votes(): array
+	{
+		return \XF::db()->fetchAllColumn("SELECT CONCAT(username, IF(is_for, ' for', ' against')) FROM xf_mcn_craftlink_appeal_vote ORDER BY username");
+	}
+
+	public function test_each_staff_member_has_one_vote_and_can_change_it(): void
+	{
+		$appeal = $this->appeals()->open($this->player(), $this->storedPunishment(1), 'Hello');
+		$first = $this->staff(['handleAppeals'], 'cl_judge');
+		$second = $this->staff(['handleAppeals'], 'cl_second_judge');
+		$repo = \XF::repository('MinecraftCitiesNetwork\craftlink:AppealRepository');
+		$this->assertSame([], $repo->countVotes([$appeal->appeal_id]));
+
+		$this->appeals()->vote($appeal, $first, true);
+		$this->appeals()->vote($appeal, $first, true);
+		$this->appeals()->vote($appeal, $second, true);
+		$this->assertSame(['cl_judge for', 'cl_second_judge for'], $this->votes());
+		$this->appeals()->vote($appeal, $second, false);
+		$this->assertSame([$appeal->appeal_id => ['for' => 1, 'against' => 1]], $repo->countVotes([$appeal->appeal_id]));
+		$this->appeals()->vote($appeal, $first, null);
+		$this->assertSame(['cl_second_judge against'], $this->votes());
+	}
+
+	public function test_votes_decide_nothing_and_close_with_the_appeal(): void
+	{
+		$appeal = $this->appeals()->open($this->player(), $this->storedPunishment(1), 'Hello');
+		$staff = $this->staff(['handleAppeals'], 'cl_judge');
+		$alerts = $this->dbValue('SELECT COUNT(*) FROM xf_user_alert');
+		$this->appeals()->vote($appeal, $staff, true);
+		$this->assertSame('open', $this->fresh($appeal)->state);
+		$this->assertSame($alerts, $this->dbValue('SELECT COUNT(*) FROM xf_user_alert'), 'nobody is told');
+
+		$this->appeals()->deny($appeal, $staff, '');
+		$this->assertSame('denied', $this->fresh($appeal)->state, 'whatever the votes say');
+		$this->assertRefused('mcn_craftlink_appeal_closed', fn() => $this->appeals()->vote($this->fresh($appeal), $staff, false));
+		$this->assertSame(['cl_judge for'], $this->votes(), 'they stay to be read');
+	}
+
+	public function test_only_those_who_handle_an_appeal_can_vote_or_see_the_votes(): void
+	{
+		$player = $this->player();
+		$appeal = $this->appeals()->open($player, $this->storedPunishment(1), 'Hello');
+		$judge = $this->staff(['handleAppeals'], 'cl_judge');
+		$this->appeals()->vote($appeal, $judge, true);
+		$url = "appeals/{$appeal->appeal_id}/";
+
+		$this->actingAs($judge, ['mcnCraftlink' => ['handleAppeals' => true]]);
+		$this->assertCount(1, $this->dispatch($url)->getParam('votes')['for']);
+		$this->assertSame('for', $this->dispatch($url)->getParam('ownVote'));
+
+		// The player, even one who is staff
+		foreach ([[], ['handleAppeals' => true, 'viewPunishmentStaff' => true]] as $permissions)
+		{
+			$this->actingAs($player, ['mcnCraftlink' => $permissions]);
+			$this->assertNull($this->dispatch($url)->getParam('votes'));
+			$this->assertReplyIsError($this->dispatch($url . 'vote', 'public', ['vote' => 'for'], [], 'POST'));
+		}
+		// Someone else without the permission
+		$other = $this->createUserAccount('cl_nobody', ['email' => 'nobody@example.com']);
+		$this->actingAs($other, ['mcnCraftlink' => []]);
+		$this->assertReplyIsError($this->dispatch($url . 'vote', 'public', ['vote' => 'against'], [], 'POST'));
+		$this->assertRefused('mcn_craftlink_action_no_permission', fn() => $this->appeals()->vote($appeal, $other, true));
+		$this->assertSame(['cl_judge for'], $this->votes());
+	}
+
+	public function test_a_deleted_staff_members_vote_stays_under_their_name(): void
+	{
+		$appeal = $this->appeals()->open($this->player(), $this->storedPunishment(1), 'Hello');
+		foreach (['cl_judge', 'cl_second_judge'] as $name)
+		{
+			$staff = $this->staff(['handleAppeals'], $name);
+			$this->appeals()->vote($appeal, $staff, true);
+			$service = \XF::service('XF:User\ContentChange', $staff);
+			$service->setupForDelete();
+			$this->assertTrue($service->apply()->isCompleted());
+		}
+		$this->assertSame(['cl_judge for', 'cl_second_judge for'], $this->votes());
+	}
+
 	public function test_an_appeal_ends_with_its_punishment(): void
 	{
 		$user = $this->player();

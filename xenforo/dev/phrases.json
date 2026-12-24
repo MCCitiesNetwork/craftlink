@@ -263,5 +263,9 @@
   "mcn_craftlink_appeals_linked_already": "Linked your Minecraft account already?",
   "mcn_craftlink_appeals_see_old": "Looking for an earlier appeal?",
   "mcn_craftlink_ban_not_here_yet": "Your punishment hasn't reached the forum yet. Open this page again in a minute.",
-  "mcn_craftlink_register_without": "{problem} <a href=\"{link}\">Sign up without linking a Minecraft account</a>"
+  "mcn_craftlink_register_without": "{problem} <a href=\"{link}\">Sign up without linking a Minecraft account</a>",
+  "mcn_craftlink_votes": "Staff votes",
+  "mcn_craftlink_vote_for": "For",
+  "mcn_craftlink_vote_against": "Against",
+  "mcn_craftlink_vote_counts": "{for} for, {against} against"
 }

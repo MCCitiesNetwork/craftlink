@@ -224,6 +224,10 @@
   <phrase title="mcn_craftlink_unlink_question" version_id="30070" version_string="0.3.0"><![CDATA[Unlink Minecraft account <b>{name}</b> from your forum account?]]></phrase>
   <phrase title="mcn_craftlink_view_appeal" version_id="30070" version_string="0.3.0"><![CDATA[View appeal]]></phrase>
   <phrase title="mcn_craftlink_viewing_punishments" version_id="30070" version_string="0.3.0"><![CDATA[Viewing punishments]]></phrase>
+  <phrase title="mcn_craftlink_vote_against" version_id="30070" version_string="0.3.0"><![CDATA[Against]]></phrase>
+  <phrase title="mcn_craftlink_vote_counts" version_id="30070" version_string="0.3.0"><![CDATA[{for} for, {against} against]]></phrase>
+  <phrase title="mcn_craftlink_vote_for" version_id="30070" version_string="0.3.0"><![CDATA[For]]></phrase>
+  <phrase title="mcn_craftlink_votes" version_id="30070" version_string="0.3.0"><![CDATA[Staff votes]]></phrase>
   <phrase title="mcn_craftlink_warning_group_not_removed" version_id="30070" version_string="0.3.0"><![CDATA[The player may still be in the deported group.]]></phrase>
   <phrase title="mcn_craftlink_warning_mute_not_ended" version_id="30070" version_string="0.3.0"><![CDATA[The deportation's mute may still be active.]]></phrase>
   <phrase title="mcn_craftlink_warning_mute_not_updated" version_id="30070" version_string="0.3.0"><![CDATA[The deportation's mute may still show the old reason or end. Making the same change again repairs it.]]></phrase>

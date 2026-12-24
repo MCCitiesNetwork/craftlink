@@ -14,6 +14,7 @@ use XF\Phrase;
 class AppealRepository extends Repository
 {
 	public const TABLE = 'xf_mcn_craftlink_appeal';
+	public const VOTE_TABLE = 'xf_mcn_craftlink_appeal_vote';
 	public const STATES = ['open', 'accepted', 'denied'];
 
 	/**
@@ -114,5 +115,35 @@ class AppealRepository extends Repository
 			->with('User')
 			->where('appeal_id', $appeal->appeal_id)
 			->order('message_id');
+	}
+
+	/** Staff votes on it, in the order they came. Never for the player. */
+	public function findVotes(Appeal $appeal): Finder
+	{
+		return $this->finder('MinecraftCitiesNetwork\craftlink:AppealVote')
+			->with('User')
+			->where('appeal_id', $appeal->appeal_id)
+			->order('vote_id');
+	}
+
+	/**
+	 * How staff voted on several appeals. One nobody voted on is left out.
+	 *
+	 * @param int[] $appealIds
+	 * @return array<int, array{for: int, against: int}> by appeal
+	 */
+	public function countVotes(array $appealIds): array
+	{
+		$counts = [];
+		if ($appealIds)
+		{
+			$rows = $this->db()->fetchAll('SELECT appeal_id, SUM(is_for = 1) AS votes_for, SUM(is_for = 0) AS votes_against FROM '
+				. self::VOTE_TABLE . ' WHERE appeal_id IN (' . $this->db()->quote($appealIds) . ') GROUP BY appeal_id');
+			foreach ($rows AS $row)
+			{
+				$counts[$row['appeal_id']] = ['for' => (int) $row['votes_for'], 'against' => (int) $row['votes_against']];
+			}
+		}
+		return $counts;
 	}
 }

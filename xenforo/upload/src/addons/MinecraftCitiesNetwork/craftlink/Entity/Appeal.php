@@ -75,6 +75,12 @@ class Appeal extends Entity
 		return $this->state === 'open' && !$this->isEnded() && $this->canHandle() && !$this->Punishment->getPendingAction();
 	}
 
+	/** While it is undecided. A vote decides nothing, so a waiting game server doesn't matter. */
+	public function canVote(): bool
+	{
+		return $this->state === 'open' && !$this->isEnded() && $this->canHandle();
+	}
+
 	public function canReopen(): bool
 	{
 		return $this->state === 'denied' && $this->Punishment && $this->Punishment->getState() === 'active' && $this->canHandle()

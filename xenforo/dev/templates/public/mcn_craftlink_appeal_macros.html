@@ -1,8 +1,10 @@
 <xf:comment>Appeals as rows, each opening its page.</xf:comment>
-<xf:macro id="list" arg-appeals="!" arg-showPlayer="{{ false }}" arg-forStaff="{{ false }}">
+<xf:macro id="list" arg-appeals="!" arg-showPlayer="{{ false }}" arg-forStaff="{{ false }}" arg-votes="{{ [] }}">
 	<xf:css src="mcn_craftlink.less" />
 	<xf:foreach loop="$appeals" value="$appeal">
 		<xf:set var="$punishment" value="{{ $appeal.getShownPunishment() }}" />
+		<xf:set var="$appealId" value="{$appeal.appeal_id}" />
+		<xf:set var="$voteCount" value="{$votes.{$appealId}}" />
 		<div class="block-row block-row--separated fauxBlockLink mcnCraftlinkPunishment {{ $showPlayer ? '' : 'mcnCraftlinkPunishment--onePlayer' }}">
 			<xf:if is="$showPlayer">
 				<div class="mcnCraftlinkPunishment-player">
@@ -20,6 +22,7 @@
 			<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
 				<li><xf:date time="{$appeal.create_date}" /></li>
 				<xf:if is="$forStaff"><li>{$appeal.username}</li></xf:if>
+				<xf:if is="$forStaff && $voteCount"><li>{{ phrase('mcn_craftlink_vote_counts', {'for': $voteCount.for, 'against': $voteCount.against}) }}</li></xf:if>
 				<xf:if is="$forStaff && $appeal.decide_username && $xf.visitor.canViewCraftLinkPunishmentStaff()"><li>{{ phrase('mcn_craftlink_appeal_decided_by', {'name': $appeal.decide_username}) }}</li></xf:if>
 			</ul>
 			<div class="mcnCraftlinkPunishment-state"><xf:if is="$forStaff"><xf:macro id="staff_state" arg-appeal="{$appeal}" /><xf:else /><xf:macro id="state" arg-appeal="{$appeal}" /></xf:if></div>

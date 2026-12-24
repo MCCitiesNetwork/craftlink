@@ -365,6 +365,40 @@
 	}
 }
 
+// How staff voted on an appeal: each side's button and who chose it.
+.mcnCraftlinkVotes
+{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 16px;
+
+	// The row's clearfix would take up a gap.
+	&:before,
+	&:after
+	{
+		display: none;
+	}
+}
+
+@media (max-width: @xf-responsiveNarrow)
+{
+	// So that both sides start at the left.
+	.mcnCraftlinkVotes > strong
+	{
+		flex-basis: 100%;
+	}
+}
+
+.mcnCraftlinkVotes-side
+{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	font-size: @xf-fontSizeSmall;
+}
+
 // An appeal: who wrote each message, and the text beside their head.
 .mcnCraftlinkAppealMessage
 {

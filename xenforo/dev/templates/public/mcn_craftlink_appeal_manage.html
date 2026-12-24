@@ -17,7 +17,7 @@
 		</div>
 		<div class="block-body">
 			<xf:if is="$appeals is not empty">
-				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$appeals}" arg-showPlayer="{{ true }}" arg-forStaff="{{ true }}" />
+				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$appeals}" arg-showPlayer="{{ true }}" arg-forStaff="{{ true }}" arg-votes="{$votes}" />
 			<xf:else />
 				<div class="block-row">{{ phrase('mcn_craftlink_no_appeals') }}</div>
 			</xf:if>

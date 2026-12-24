@@ -1,6 +1,6 @@
 # Staff actions and appeals
 
-**Status:** approved 2026-12-24, with a cooldown between appeals and accepting by adjusting added; appeal forms added the same day
+**Status:** approved 2026-12-24, with a cooldown between appeals and accepting by adjusting added; appeal forms and staff votes added the same day
 **Release 2 of 3**, planned as 0.3.0, with a small Deportation 2.3.0 before it. Release 1 was the [punishments portal](2026-12-23-punishments-portal-design.md) (0.2.0). Release 3 is votes through NuVotifier.
 
 ## Goal
@@ -187,6 +187,8 @@ The **Appeals** page (`appeals/`) is the address on the ban screen. It lists the
 - **A count in the staff bar**, like Reports, of open appeals whose last message is the player's.
 - **On the appeal page:** a reply box, with **Accept** and **Deny** on the punishment's row, each with an optional last message. There is no separate **Lift** or **Change** there, because using one would leave the appeal unanswered.
 
+- **Staff votes:** under the punishment, **For** and **Against**, each with its count and who chose it. Everyone who may handle the appeal has one vote. They can change it or take it back until the appeal is decided, and the votes stay readable afterwards. The lists show the counts. Votes only guide whoever presses **Accept** or **Deny**, which work whatever the count. The player never sees them or hears of them. Staff who may not see staff names see only the counts.
+
 **Accept** asks what to do with the punishment:
 
 - **Lift it**, for those who may lift.
@@ -259,7 +261,7 @@ All four are new, in **CraftLink moderator permissions**, and **off for everyone
 | Lift punishments | Lift, and accepting an appeal by lifting |
 | Change punishment reasons | The reason in Change, and in accepting an appeal |
 | Change when punishments end | The end in Change, and in accepting an appeal |
-| Handle appeals | Reading, answering and denying appeals, and the staff count |
+| Handle appeals | Reading, answering, voting on and denying appeals, and the staff count |
 
 The first three also need **View punishments**, except on an appeal's own page.
 
