@@ -2,6 +2,7 @@
 
 namespace MinecraftCitiesNetwork\craftlink\Service;
 
+use MinecraftCitiesNetwork\craftlink\Attachment\AppealMessage as AttachmentHandler;
 use MinecraftCitiesNetwork\craftlink\Entity\Appeal;
 use MinecraftCitiesNetwork\craftlink\Entity\AppealMessage;
 use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
@@ -13,6 +14,7 @@ use XF\Phrase;
 use XF\PrintableException;
 use XF\Repository\UserAlertRepository;
 use XF\Service\AbstractService;
+use XF\Service\Attachment\PreparerService;
 
 /** Opens and answers appeals, and tells the other side. */
 class Appeals extends AbstractService
@@ -20,12 +22,16 @@ class Appeals extends AbstractService
 	public const MAX_MESSAGE = 2000;
 	public const CONTENT_TYPE = 'mcn_craftlink_appeal';
 
-	/** @throws PrintableException when the member can't appeal it now */
-	public function open(User $user, Punishment $punishment, string $message): Appeal
+	/**
+	 * @param array $answers from AppealForm, already checked; empty when there is a message instead
+	 * @param string $hash what the files were uploaded under
+	 * @throws PrintableException when the member can't appeal it now
+	 */
+	public function open(User $user, Punishment $punishment, string $message, array $answers = [], string $hash = ''): Appeal
 	{
-		$message = $this->cleanMessage($message);
+		$message = $answers ? '' : $this->cleanMessage($message);
 
-		return $this->db()->executeTransaction(function () use ($user, $punishment, $message)
+		return $this->db()->executeTransaction(function () use ($user, $punishment, $message, $answers, $hash)
 		{
 			$this->lockPunishment($punishment->source, $punishment->source_id);
 			$this->refuse($this->getAppealRepo()->problem($user, $punishment));
@@ -34,7 +40,13 @@ class Appeals extends AbstractService
 			$appeal = $this->em()->create('MinecraftCitiesNetwork\craftlink:Appeal');
 			$appeal->bulkSet($punishment->getCopy() + ['user_id' => $user->user_id, 'username' => $user->username]);
 			$appeal->save(true, false);
-			$this->addMessage($appeal, $user, $message);
+			$opening = $this->addMessage($appeal, $user, $message, $answers);
+			if ($hash !== '' && array_column($answers, 'files'))
+			{
+				/** @var PreparerService $files */
+				$files = $this->service(PreparerService::class);
+				$opening->fastUpdate('attach_count', $files->associateAttachmentsWithContent($hash, AttachmentHandler::CONTENT_TYPE, $opening->message_id));
+			}
 
 			return $appeal;
 		});
@@ -78,7 +90,7 @@ class Appeals extends AbstractService
 		return $message;
 	}
 
-	protected function addMessage(Appeal $appeal, User $by, string $message): AppealMessage
+	protected function addMessage(Appeal $appeal, User $by, string $message, array $answers = []): AppealMessage
 	{
 		/** @var AppealMessage $entity */
 		$entity = $this->em()->create('MinecraftCitiesNetwork\craftlink:AppealMessage');
@@ -88,6 +100,7 @@ class Appeals extends AbstractService
 			'username' => $by->username,
 			'is_staff' => $by->user_id !== $appeal->user_id,
 			'message' => $message,
+			'answers' => $answers ?: null,
 		]);
 		$entity->save(true, false);
 

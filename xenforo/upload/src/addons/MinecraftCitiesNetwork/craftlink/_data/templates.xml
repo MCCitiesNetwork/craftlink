@@ -596,6 +596,43 @@
 	overflow-wrap: anywhere;
 }
 
+.mcnCraftlinkAnswers
+{
+	margin: @xf-paddingMedium 0 0;
+	overflow-wrap: anywhere;
+
+	> dt
+	{
+		color: @xf-textColorMuted;
+		font-size: @xf-fontSizeSmall;
+	}
+
+	> dd
+	{
+		margin: 2px 0 @xf-paddingLarge;
+
+		&:last-child
+		{
+			margin-bottom: 0;
+		}
+	}
+}
+
+.mcnCraftlinkFiles
+{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+
+	img
+	{
+		display: block;
+		max-width: 100%;
+		max-height: 150px;
+		border-radius: @xf-borderRadiusMedium;
+	}
+}
+
 .mcnCraftlinkAppealEnd
 {
 	color: @xf-textColorMuted;
@@ -653,6 +690,26 @@
 		<div class="block-body">
 			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{$punishment}" />
 			<xf:textarearow name="message" rows="6" autosize="true" maxlength="2000" autofocus="autofocus" label="{{ phrase('mcn_craftlink_appeal_message') }}" />
+		</div>
+		<xf:submitrow submit="{{ phrase('mcn_craftlink_appeal_send') }}" />
+	</div>
+	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
+</xf:form>]]></template>
+  <template type="public" title="mcn_craftlink_appeal_form" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_appeal') }}</xf:title>
+<xf:css src="mcn_craftlink.less" />
+
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:breadcrumb href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
+
+<xf:comment>The questions are drawn by Advanced Forms, so they look and work as they do there.</xf:comment>
+<xf:form action="{{ link('appeals/create') }}" ajax="true" class="block" data-xf-init="{{ $attachmentData ? 'attachment-manager' : '' }}">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{$punishment}" />
+			<xf:foreach loop="$questions" value="$question">
+				<xf:macro id="snog_forms_question_macros::question" arg-question="{$question}" arg-questions="{$questions}" arg-form="{$form}"
+					arg-warnings="{{ [] }}" arg-conditionQuestions="{$followUps}" arg-canSubmit="{{ true }}" arg-attachmentData="{$attachmentData}" />
+			</xf:foreach>
 		</div>
 		<xf:submitrow submit="{{ phrase('mcn_craftlink_appeal_send') }}" />
 	</div>
@@ -726,7 +783,24 @@
 							<xf:if is="$appeal.canViewAuthor($message)"><xf:username user="$message.User" defaultname="{$message.username}" /><xf:else /><strong>{{ $appeal.getAuthorName($message) }}</strong></xf:if>
 							<span><xf:date time="{$message.message_date}" /></span>
 						</div>
-						<div class="mcnCraftlinkAppealMessage-text">{{ structured_text($message.message) }}</div>
+						<xf:if is="$message.answers">
+							<dl class="mcnCraftlinkAnswers">
+								<xf:foreach loop="$message.answers" value="$answer">
+									<dt>{$answer.question}</dt>
+									<dd>
+										<xf:if is="$answer.files && $message.attach_count">
+											<xf:macro id="files" arg-attachments="{$message.Attachments}" />
+										<xf:elseif is="$answer.answer !== ''" />
+											{{ structured_text($answer.answer) }}
+										<xf:else />
+											<span class="u-muted">{{ phrase('mcn_craftlink_appeal_no_answer') }}</span>
+										</xf:if>
+									</dd>
+								</xf:foreach>
+							</dl>
+						<xf:else />
+							<div class="mcnCraftlinkAppealMessage-text">{{ structured_text($message.message) }}</div>
+						</xf:if>
 					</div>
 				</div>
 			</xf:foreach>
@@ -744,6 +818,16 @@
 		</xf:if>
 	</div>
 </div>
+
+<xf:macro id="files" arg-attachments="!">
+	<div class="mcnCraftlinkFiles">
+		<xf:foreach loop="$attachments" value="$attachment">
+			<a href="{{ link('attachments', $attachment) }}" target="_blank" title="{$attachment.filename}">
+				<xf:if is="$attachment.has_thumbnail"><img src="{$attachment.thumbnail_url}" alt="{$attachment.filename}" loading="lazy" /><xf:else />{$attachment.filename}</xf:if>
+			</a>
+		</xf:foreach>
+	</div>
+</xf:macro>
 
 <xf:comment>What became of it, under the messages.</xf:comment>
 <xf:macro id="end" arg-appeal="!" arg-state="!" arg-nextDate="!">
@@ -1020,7 +1104,7 @@
 	<xf:elseif is="$appeal" />
 		{{ phrase('mcn_craftlink_appealed_elsewhere') }}
 	<xf:elseif is="$punishment.canAppeal()" />
-		<xf:button href="{{ link('appeals/create', null, {'punishment_id': $punishment.punishment_id}) }}" class="button--link button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_appeal') }}</xf:button>
+		<xf:button href="{{ link('appeals/create', null, {'punishment_id': $punishment.punishment_id}) }}" class="button--link button--small" overlay="{{ $punishment.hasAppealForm() ? '' : 'true' }}" data-cache="false">{{ phrase('mcn_craftlink_appeal') }}</xf:button>
 	<xf:elseif is="$xf.options.mcnCraftlinkAppeals && $punishment.getNextAppealDate()" />
 		{{ phrase('mcn_craftlink_appeal_again_from', {'date': date_time($punishment.getNextAppealDate())}) }}
 	</xf:if>

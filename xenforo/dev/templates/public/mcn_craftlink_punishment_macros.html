@@ -58,7 +58,7 @@
 	<xf:elseif is="$appeal" />
 		{{ phrase('mcn_craftlink_appealed_elsewhere') }}
 	<xf:elseif is="$punishment.canAppeal()" />
-		<xf:button href="{{ link('appeals/create', null, {'punishment_id': $punishment.punishment_id}) }}" class="button--link button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_appeal') }}</xf:button>
+		<xf:button href="{{ link('appeals/create', null, {'punishment_id': $punishment.punishment_id}) }}" class="button--link button--small" overlay="{{ $punishment.hasAppealForm() ? '' : 'true' }}" data-cache="false">{{ phrase('mcn_craftlink_appeal') }}</xf:button>
 	<xf:elseif is="$xf.options.mcnCraftlinkAppeals && $punishment.getNextAppealDate()" />
 		{{ phrase('mcn_craftlink_appeal_again_from', {'date': date_time($punishment.getNextAppealDate())}) }}
 	</xf:if>

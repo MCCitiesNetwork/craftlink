@@ -39,8 +39,12 @@
   <phrase title="mcn_craftlink_appeal_denied" version_id="30070" version_string="0.3.0"><![CDATA[Denied]]></phrase>
   <phrase title="mcn_craftlink_appeal_ended" version_id="30070" version_string="0.3.0"><![CDATA[Ended]]></phrase>
   <phrase title="mcn_craftlink_appeal_ended_explain" version_id="30070" version_string="0.3.0"><![CDATA[The punishment has ended, so this appeal is closed.]]></phrase>
+  <phrase title="mcn_craftlink_appeal_form_none" version_id="30070" version_string="0.3.0"><![CDATA[None (one text box)]]></phrase>
+  <phrase title="mcn_craftlink_appeal_form_unsupported" version_id="30070" version_string="0.3.0"><![CDATA[This form can't be used for appeals, because forum, prefix and price questions don't work there: {questions}]]></phrase>
   <phrase title="mcn_craftlink_appeal_message" version_id="30070" version_string="0.3.0"><![CDATA[Your message to staff]]></phrase>
+  <phrase title="mcn_craftlink_appeal_no_answer" version_id="30070" version_string="0.3.0"><![CDATA[No answer]]></phrase>
   <phrase title="mcn_craftlink_appeal_not_yours" version_id="30070" version_string="0.3.0"><![CDATA[You can only appeal your own punishments.]]></phrase>
+  <phrase title="mcn_craftlink_appeal_nothing_answered" version_id="30070" version_string="0.3.0"><![CDATA[Please answer at least one question.]]></phrase>
   <phrase title="mcn_craftlink_appeal_of" version_id="30070" version_string="0.3.0"><![CDATA[Appeal: {name}]]></phrase>
   <phrase title="mcn_craftlink_appeal_open" version_id="30070" version_string="0.3.0"><![CDATA[Open]]></phrase>
   <phrase title="mcn_craftlink_appeal_result_changed" version_id="30070" version_string="0.3.0"><![CDATA[Accepted. The punishment was changed.]]></phrase>
@@ -195,6 +199,7 @@
   <phrase title="nav.mcnCraftlinkPunishments" version_id="30070" version_string="0.3.0"><![CDATA[Punishments]]></phrase>
   <phrase title="option.mcnCraftlinkAllowUnlink" version_id="30070" version_string="0.3.0"><![CDATA[Members can unlink their Minecraft account]]></phrase>
   <phrase title="option.mcnCraftlinkAppealCooldown" version_id="30070" version_string="0.3.0"><![CDATA[Days before appealing again]]></phrase>
+  <phrase title="option.mcnCraftlinkAppealForm" version_id="30070" version_string="0.3.0"><![CDATA[Appeal form]]></phrase>
   <phrase title="option.mcnCraftlinkAppeals" version_id="30070" version_string="0.3.0"><![CDATA[Punishment appeals]]></phrase>
   <phrase title="option.mcnCraftlinkCodeLifetime" version_id="30070" version_string="0.3.0"><![CDATA[Link code lifetime]]></phrase>
   <phrase title="option.mcnCraftlinkDiscordUrl" version_id="30070" version_string="0.3.0"><![CDATA[Discord link]]></phrase>
@@ -204,6 +209,7 @@
   <phrase title="option.mcnCraftlinkServerAddress" version_id="30070" version_string="0.3.0"><![CDATA[Minecraft server address]]></phrase>
   <phrase title="option_explain.mcnCraftlinkAllowUnlink" version_id="30070" version_string="0.3.0"><![CDATA[]]></phrase>
   <phrase title="option_explain.mcnCraftlinkAppealCooldown" version_id="30070" version_string="0.3.0"><![CDATA[How long a player waits after a decision before they can appeal the same punishment again. 0 means they can at once.]]></phrase>
+  <phrase title="option_explain.mcnCraftlinkAppealForm" version_id="30070" version_string="0.3.0"><![CDATA[A form from Advanced Forms whose questions players answer to appeal. The answers go only into the appeal: the form's own threads, messages and emails aren't sent. The form can be turned off in Advanced Forms and still be used here.]]></phrase>
   <phrase title="option_explain.mcnCraftlinkAppeals" version_id="30070" version_string="0.3.0"><![CDATA[When on, players can appeal their active punishments here, and banned players get a code to do it with on the ban screen. First give staff the permission to handle appeals.]]></phrase>
   <phrase title="option_explain.mcnCraftlinkCodeLifetime" version_id="30070" version_string="0.3.0"><![CDATA[How long the link a player gets from /link stays valid.]]></phrase>
   <phrase title="option_explain.mcnCraftlinkDiscordUrl" version_id="30070" version_string="0.3.0"><![CDATA[Where the How to join page sends people who need help. Leave it empty to show no link.]]></phrase>

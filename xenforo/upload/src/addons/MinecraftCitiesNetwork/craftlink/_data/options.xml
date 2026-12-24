@@ -47,4 +47,9 @@ max=365
 units={{ phrase('units_days') }}</edit_format_params>
     <relation group_id="mcnCraftlink" display_order="51"/>
   </option>
+  <option option_id="mcnCraftlinkAppealForm" edit_format="callback" data_type="unsigned_integer" validation_class="MinecraftCitiesNetwork\craftlink\Option\AppealForm" validation_method="verifyOption" advanced="0">
+    <default_value>0</default_value>
+    <edit_format_params>MinecraftCitiesNetwork\craftlink\Option\AppealForm::renderOption</edit_format_params>
+    <relation group_id="mcnCraftlink" display_order="52"/>
+  </option>
 </options>

@@ -2,14 +2,19 @@
 
 namespace MinecraftCitiesNetwork\craftlink\Pub\Controller;
 
+use MinecraftCitiesNetwork\craftlink\Attachment\AppealMessage as AttachmentHandler;
 use MinecraftCitiesNetwork\craftlink\Entity\Appeal;
 use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
 use MinecraftCitiesNetwork\craftlink\Repository\AppealRepository;
 use MinecraftCitiesNetwork\craftlink\Repository\PunishmentRepository;
+use MinecraftCitiesNetwork\craftlink\Service\AppealForm;
 use MinecraftCitiesNetwork\craftlink\Service\Appeals as AppealsService;
 use MinecraftCitiesNetwork\craftlink\XF\Entity\User;
+use XF\Mvc\Entity\Entity;
 use XF\Mvc\ParameterBag;
+use XF\Mvc\Reply\AbstractReply;
 use XF\Pub\Controller\AbstractController;
+use XF\Repository\AttachmentRepository;
 use XF\Repository\UserAlertRepository;
 
 /** appeals/: the player's own punishments and appeals, and one appeal's page. */
@@ -72,6 +77,11 @@ class Appeals extends AbstractController
 		{
 			return $this->error($problem);
 		}
+		$form = $this->getAppealForm()->current();
+		if ($form)
+		{
+			return $this->createWithForm($punishment, $form);
+		}
 		if ($this->isPost())
 		{
 			$message = $this->filterMessage();
@@ -79,6 +89,36 @@ class Appeals extends AbstractController
 		}
 
 		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Create', 'mcn_craftlink_appeal_create', ['punishment' => $punishment]);
+	}
+
+	protected function createWithForm(Punishment $punishment, Entity $form): AbstractReply
+	{
+		$forms = $this->getAppealForm();
+		/** @var AttachmentRepository $attachments */
+		$attachments = $this->repository('XF:Attachment');
+		$takesFiles = $forms->takesFiles($form);
+		if ($this->isPost())
+		{
+			$hash = $takesFiles ? $this->filter('attachment_hash', 'str') : '';
+			$files = $hash === '' ? 0 : $attachments->findAttachmentsByTempHash($hash)->where('content_type', AttachmentHandler::CONTENT_TYPE)->total();
+			$errors = [];
+			$answers = $forms->answers($form, $this->filter('question', 'array'), $files, $errors);
+			if ($errors)
+			{
+				return $this->error($errors);
+			}
+			$this->assertNotFlooding('mcn_craftlink_appeal', 30);
+			return $this->redirect($this->buildLink('appeals', $this->getAppeals()->open(\XF::visitor(), $punishment, '', $answers, $hash)));
+		}
+
+		$questions = $forms->questions($form);
+		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Create', 'mcn_craftlink_appeal_form', [
+			'punishment' => $punishment,
+			'form' => $form,
+			'questions' => $questions,
+			'followUps' => $forms->followUps($questions),
+			'attachmentData' => $takesFiles ? $attachments->getEditorData(AttachmentHandler::CONTENT_TYPE, null, null, ['punishment_id' => $punishment->punishment_id]) : null,
+		]);
 	}
 
 	public function actionReply(ParameterBag $params)
@@ -122,6 +162,11 @@ class Appeals extends AbstractController
 	protected function getAppeals(): AppealsService
 	{
 		return $this->service('MinecraftCitiesNetwork\craftlink:Appeals');
+	}
+
+	protected function getAppealForm(): AppealForm
+	{
+		return $this->service('MinecraftCitiesNetwork\craftlink:AppealForm');
 	}
 
 	protected function getAppealRepo(): AppealRepository

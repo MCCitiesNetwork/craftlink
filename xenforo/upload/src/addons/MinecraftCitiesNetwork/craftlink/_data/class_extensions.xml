@@ -10,4 +10,5 @@
   <extension from_class="Snog\Forms\Entity\Question" to_class="MinecraftCitiesNetwork\craftlink\Snog\Forms\Entity\Question" execute_order="10" active="1"/>
   <extension from_class="Snog\Forms\Service\Form\Submit" to_class="MinecraftCitiesNetwork\craftlink\Snog\Forms\Service\Form\Submit" execute_order="10" active="1"/>
   <extension from_class="Snog\Forms\Purchasable\FormSubmit" to_class="MinecraftCitiesNetwork\craftlink\Snog\Forms\Purchasable\FormSubmit" execute_order="10" active="1"/>
+  <extension from_class="XF\Pub\Controller\AttachmentController" to_class="MinecraftCitiesNetwork\craftlink\XF\Pub\Controller\AttachmentController" execute_order="20" active="1"/>
 </class_extensions>

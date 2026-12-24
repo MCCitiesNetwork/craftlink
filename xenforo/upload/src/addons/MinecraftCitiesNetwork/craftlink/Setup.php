@@ -140,6 +140,12 @@ class Setup extends AbstractSetup
 
 	public function uninstallStep1()
 	{
+		// While the add-on's code can still be found, so that the files themselves go too.
+		foreach (\XF::finder('XF:Attachment')->where('content_type', 'mcn_craftlink_message')->fetch() AS $attachment)
+		{
+			$attachment->delete();
+		}
+
 		$sm = $this->schemaManager();
 		$sm->dropTable('xf_mcn_craftlink_action');
 		$sm->dropTable('xf_mcn_craftlink_appeal');
@@ -159,7 +165,7 @@ class Setup extends AbstractSetup
 
 	public function uninstallStep2()
 	{
-		$this->uninstallContentTypeData(['mcn_craftlink_action', 'mcn_craftlink_appeal']);
+		$this->uninstallContentTypeData(['mcn_craftlink_action', 'mcn_craftlink_appeal', 'mcn_craftlink_message']);
 	}
 
 	protected function createPunishmentTables(): void
@@ -286,6 +292,9 @@ class Setup extends AbstractSetup
 			$table->addColumn('username', 'varchar', 50);
 			$table->addColumn('is_staff', 'tinyint', 3)->setDefault(0);
 			$table->addColumn('message', 'text');
+			// The form's questions and answers, as JSON; null for a plain message
+			$table->addColumn('answers', 'mediumblob')->nullable();
+			$table->addColumn('attach_count', 'int')->setDefault(0);
 			$table->addColumn('message_date', 'int');
 			$table->addKey(['appeal_id', 'message_date']);
 			$table->addKey('user_id');

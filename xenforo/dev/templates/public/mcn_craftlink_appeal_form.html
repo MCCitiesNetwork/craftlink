@@ -1,0 +1,20 @@
+<xf:title>{{ phrase('mcn_craftlink_appeal') }}</xf:title>
+<xf:css src="mcn_craftlink.less" />
+
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:breadcrumb href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
+
+<xf:comment>The questions are drawn by Advanced Forms, so they look and work as they do there.</xf:comment>
+<xf:form action="{{ link('appeals/create') }}" ajax="true" class="block" data-xf-init="{{ $attachmentData ? 'attachment-manager' : '' }}">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{$punishment}" />
+			<xf:foreach loop="$questions" value="$question">
+				<xf:macro id="snog_forms_question_macros::question" arg-question="{$question}" arg-questions="{$questions}" arg-form="{$form}"
+					arg-warnings="{{ [] }}" arg-conditionQuestions="{$followUps}" arg-canSubmit="{{ true }}" arg-attachmentData="{$attachmentData}" />
+			</xf:foreach>
+		</div>
+		<xf:submitrow submit="{{ phrase('mcn_craftlink_appeal_send') }}" />
+	</div>
+	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
+</xf:form>

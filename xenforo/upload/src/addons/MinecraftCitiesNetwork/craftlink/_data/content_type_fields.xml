@@ -5,4 +5,6 @@
   <field content_type="mcn_craftlink_appeal" field_name="alert_handler_class">MinecraftCitiesNetwork\craftlink\Alert\Appeal</field>
   <field content_type="mcn_craftlink_appeal" field_name="email_stop_class">MinecraftCitiesNetwork\craftlink\EmailStop\Appeal</field>
   <field content_type="mcn_craftlink_appeal" field_name="entity">MinecraftCitiesNetwork\craftlink:Appeal</field>
+  <field content_type="mcn_craftlink_message" field_name="attachment_handler_class">MinecraftCitiesNetwork\craftlink\Attachment\AppealMessage</field>
+  <field content_type="mcn_craftlink_message" field_name="entity">MinecraftCitiesNetwork\craftlink:AppealMessage</field>
 </content_type_fields>

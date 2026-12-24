@@ -80,6 +80,12 @@ class Punishment extends Entity
 		return $this->getAppealRepo()->problem(\XF::visitor(), $this) === null;
 	}
 
+	/** Whether appeals are written with a form, which needs a page of its own. */
+	public function hasAppealForm(): bool
+	{
+		return $this->app()->service('MinecraftCitiesNetwork\craftlink:AppealForm')->current() !== null;
+	}
+
 	public function getOpenAppeal(): ?Appeal
 	{
 		return $this->getAppealRepo()->openFor($this->source, $this->source_id);
