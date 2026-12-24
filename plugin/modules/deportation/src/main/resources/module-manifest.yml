@@ -1,0 +1,5 @@
+module-name: deportation
+entry-class: com.minecraftcitiesnetwork.craftlink.deportation.DeportationModule
+author: MinecraftCitiesNetwork
+expected-plugin-class: com.minecraftcitiesnetwork.craftlink.paper.CraftLinkPlugin
+reloadable: false
