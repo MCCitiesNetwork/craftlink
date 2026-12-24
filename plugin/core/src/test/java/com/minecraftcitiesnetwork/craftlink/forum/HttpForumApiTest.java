@@ -1,11 +1,17 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.minecraftcitiesnetwork.craftlink.ContractSamples;
+import com.minecraftcitiesnetwork.craftlink.punishment.HistoryCursor;
+import com.minecraftcitiesnetwork.craftlink.punishment.OpenPunishment;
+import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
+import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentType;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -207,7 +213,7 @@ class HttpForumApiTest {
 
         this.api.complete(List.of(41L, 42L, 43L));
 
-        FakeForumServer.Request request = lastRequest();
+        FakeForumServer.Request request = this.server.lastRequest();
         Assertions.assertEquals("api/craftlink/jobs/complete-batch", request.route());
         Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("jobs-complete-batch.request.json")),
                 JsonParser.parseString(request.body()));
@@ -254,7 +260,7 @@ class HttpForumApiTest {
                 new GroupReport(JEB, null, Set.of("default"), Set.of())));
 
         Assertions.assertEquals(List.of(GroupResult.TAKEN, GroupResult.TAKEN), results, "an unlinked player is taken too");
-        FakeForumServer.Request request = lastRequest();
+        FakeForumServer.Request request = this.server.lastRequest();
         Assertions.assertEquals("api/craftlink/players/groups-batch", request.route());
         Assertions.assertEquals("application/json", request.contentType());
         Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("players-groups-batch.request.json")),
@@ -372,14 +378,149 @@ class HttpForumApiTest {
                 failureKind(() -> this.api.reportStatus(new ServerStatus(12, 100), INSTANCE)));
     }
 
+    @Test
+    void theHandshakeSaysWhetherTheForumTakesPunishments() {
+        this.server.respond(200, ContractSamples.read("handshake.response.json"));
+        Assertions.assertTrue(this.api.handshake().punishments());
+
+        this.server.respond(200, "{\"api_version\": 1, \"server_name\": \"Survival\", \"features\": [\"batch\"]}");
+        Assertions.assertFalse(this.api.handshake().punishments());
+    }
+
+    @Test
+    void aLeaseSendsTheContractBodyAndReadsTheCursor() {
+        connect();
+        this.server.respond(200, ContractSamples.read("punishments-lease.response.json"));
+
+        PunishmentLease lease = this.api.leasePunishments("libertybans", INSTANCE, Set.of("deportation"));
+
+        Assertions.assertEquals(new PunishmentLease.Granted(new HistoryCursor(Instant.ofEpochSecond(1798761600), 41), false), lease);
+        Assertions.assertEquals("api/craftlink/punishments/lease", this.server.lastRequest().route());
+        Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("punishments-lease.request.json")),
+                JsonParser.parseString(this.server.lastRequest().body()));
+    }
+
+    @Test
+    void theFirstLeaseHasNoCursorAndAFullRead() {
+        connect();
+        this.server.respond(200, ContractSamples.read("punishments-lease.first.response.json"));
+
+        Assertions.assertEquals(new PunishmentLease.Granted(null, true),
+                this.api.leasePunishments("libertybans", INSTANCE, Set.of()));
+    }
+
+    @Test
+    void aLeaseAnotherServerHoldsIsRefused() {
+        connect();
+        this.server.respond(200, ContractSamples.read("punishments-lease.refused.response.json"));
+
+        Assertions.assertEquals(new PunishmentLease.Refused(), this.api.leasePunishments("libertybans", INSTANCE, Set.of()));
+    }
+
+    @Test
+    void aForumWithoutPunishmentsIsNeverAskedForALease() {
+        this.server.respond(200, "{\"api_version\": 1, \"server_name\": \"Survival\", \"features\": [\"batch\"]}");
+        this.api.handshake();
+
+        Assertions.assertEquals(new PunishmentLease.Unsupported(), this.api.leasePunishments("libertybans", INSTANCE, Set.of()));
+        Assertions.assertEquals("api/craftlink/handshake", this.server.onlyRequest().route());
+    }
+
+    @Test
+    void aPunishmentBatchSendsTheContractBodyAndReadsEachResult() {
+        connect();
+        this.server.respond(200, ContractSamples.read("punishments-batch.response.json"));
+        Instant start = Instant.ofEpochSecond(1798761600);
+
+        PunishmentReply reply = this.api.reportPunishments("libertybans", INSTANCE, new PunishmentBatch(List.of(
+                new PunishmentRecord(42, PunishmentType.DEPORTATION, NOTCH, "Notch", "Alt account", JEB, "jeb_", start,
+                        Instant.ofEpochSecond(1801353600), false, null, null, null, true),
+                new PunishmentRecord(43, PunishmentType.BAN, JEB, null, "", null, "Console", start, null, true,
+                        Instant.ofEpochSecond(1798765200), NOTCH, "Notch", true)),
+                List.of(17L), new HistoryCursor(start, 43), true));
+
+        Assertions.assertEquals(new PunishmentReply.Results(List.of(new PunishmentResult.Stored(),
+                new PunishmentResult.Refused("craftlink_invalid_punishment"))), reply);
+        Assertions.assertEquals("api/craftlink/punishments/batch", this.server.lastRequest().route());
+        Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("punishments-batch.request.json")),
+                JsonParser.parseString(this.server.lastRequest().body()));
+    }
+
+    @Test
+    void whatABatchDoesNotCarryIsLeftOut() {
+        connect();
+        this.server.respond(200, "{\"results\": []}");
+
+        this.api.reportPunishments("libertybans", INSTANCE, new PunishmentBatch(List.of(), List.of(17L), null, false));
+
+        JsonObject body = JsonParser.parseString(this.server.lastRequest().body()).getAsJsonObject();
+        Assertions.assertEquals(Set.of("source", "instance_id", "removed"), body.keySet());
+    }
+
+    @Test
+    void aPunishmentTheForumCouldNotStoreIsAStoreFailure() {
+        connect();
+        this.server.respond(200, "{\"results\": [{\"id\": 1, \"code\": \"craftlink_report_failed\"}]}");
+
+        Assertions.assertEquals(new PunishmentReply.Results(List.of(new PunishmentResult.StoreFailed())),
+                this.api.reportPunishments("libertybans", INSTANCE, onePunishment()));
+    }
+
+    @Test
+    void aPunishmentReplyWithTheWrongNumberOfResultsIsABadResponse() {
+        connect();
+        this.server.respond(200, "{\"results\": []}");
+
+        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE,
+                failureKind(() -> this.api.reportPunishments("libertybans", INSTANCE, onePunishment())));
+    }
+
+    @Test
+    void losingTheLeaseIsAnAnswerNotAFailure() {
+        connect();
+        this.server.respond(409, ContractSamples.read("punishments-batch.lease-not-held.response.json"));
+
+        Assertions.assertEquals(new PunishmentReply.LeaseNotHeld(), this.api.reportPunishments("libertybans", INSTANCE,
+                new PunishmentBatch(List.of(), List.of(), new HistoryCursor(Instant.EPOCH, 1), false)));
+    }
+
+    @Test
+    void theOpenListIsReadFromTheLastIdOfThePageBefore() {
+        connect();
+        this.server.respond(200, ContractSamples.read("punishments-open.response.json"));
+
+        OpenPunishmentPage page = this.api.openPunishments("libertybans", 41);
+
+        Assertions.assertEquals(new OpenPunishmentPage(List.of(
+                new OpenPunishment(41, PunishmentType.BAN, "Griefing", null),
+                new OpenPunishment(42, PunishmentType.DEPORTATION, "Alt account", Instant.ofEpochSecond(1801353600))), false), page);
+        Assertions.assertEquals("GET", this.server.lastRequest().method());
+        Assertions.assertEquals("api/craftlink/punishments/open&source=libertybans&after=41", this.server.lastRequest().route());
+    }
+
+    @Test
+    void anOpenPunishmentOfAnUnknownTypeIsABadResponse() {
+        connect();
+        this.server.respond(200, "{\"punishments\": [{\"id\": 1, \"type\": \"x\", \"reason\": \"\", \"ends_at\": null}], \"more\": false}");
+
+        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, failureKind(() -> this.api.openPunishments("libertybans", 0)));
+    }
+
+    /** Handshakes with a forum that takes punishments. Later requests get what {@code respond} says next. */
+    private void connect() {
+        this.server.respond(200, ContractSamples.read("handshake.response.json"));
+        this.api.handshake();
+    }
+
+    private static @NotNull PunishmentBatch onePunishment() {
+        return new PunishmentBatch(List.of(new PunishmentRecord(1, PunishmentType.BAN, NOTCH, null, "", null, null,
+                Instant.ofEpochSecond(1), null, false, null, null, null, true)), List.of(), null, false);
+    }
+
     /** Handshakes with a forum that takes batches, as the plugin does before anything else. */
     private void batchForum() {
         this.server.respondTo("api/craftlink/handshake", 200, ContractSamples.read("handshake.response.json"));
         this.api.handshake();
-    }
-
-    private @NotNull FakeForumServer.Request lastRequest() {
-        return this.server.requests.get(this.server.requests.size() - 1);
     }
 
     private @NotNull List<String> routes() {

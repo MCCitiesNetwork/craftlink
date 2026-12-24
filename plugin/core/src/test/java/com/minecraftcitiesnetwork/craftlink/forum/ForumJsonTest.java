@@ -14,7 +14,7 @@ class ForumJsonTest {
 
     @Test
     void theHandshakeSampleParses() {
-        Assertions.assertEquals(new Handshake(1, "Survival", true),
+        Assertions.assertEquals(new Handshake(1, "Survival", true, true),
                 ForumJson.handshake(ContractSamples.read("handshake.response.json")));
     }
 

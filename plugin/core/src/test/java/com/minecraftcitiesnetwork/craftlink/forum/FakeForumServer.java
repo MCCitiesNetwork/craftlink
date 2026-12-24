@@ -95,6 +95,12 @@ final class FakeForumServer implements AutoCloseable {
         }
     }
 
+    @NotNull Request lastRequest() {
+        synchronized (this.requests) {
+            return this.requests.getLast();
+        }
+    }
+
     @Override
     public void close() {
         this.server.stop(0);

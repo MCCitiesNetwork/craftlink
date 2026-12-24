@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.forum;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -52,4 +53,23 @@ public interface ForumApi {
 
     /** Reports a job that could not be done. Succeeds too when another server now holds the job. */
     void fail(long jobId, @NotNull String reason);
+
+    /**
+     * Asks for the lease on a punishment source, or renews it. Sends nothing to a forum that takes no
+     * punishments.
+     *
+     * @param instance this run of the plugin, as in {@link #reportStatus}
+     * @param labels what this server recognises beyond the source's own types
+     */
+    @NotNull PunishmentLease leasePunishments(@NotNull String source, @NotNull UUID instance, @NotNull Set<String> labels);
+
+    /** @param after the last ID of the previous page, or 0 */
+    @NotNull OpenPunishmentPage openPunishments(@NotNull String source, long after);
+
+    /**
+     * Sends punishments, each taken or refused on its own. A whole-request failure is thrown.
+     *
+     * @param batch at most {@link #BATCH_LIMIT} punishments and as many removals, and not empty
+     */
+    @NotNull PunishmentReply reportPunishments(@NotNull String source, @NotNull UUID instance, @NotNull PunishmentBatch batch);
 }

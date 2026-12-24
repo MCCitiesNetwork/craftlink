@@ -3,11 +3,13 @@ package com.minecraftcitiesnetwork.craftlink.forum;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.Stopping;
+import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 public final class HttpForumApi implements ForumApi {
 
     private static final String ALREADY_LINKED = "craftlink_already_linked";
+    private static final String LEASE_NOT_HELD = "craftlink_lease_not_held";
     private static final String NOT_HELD = "craftlink_job_not_held";
     // XenForo's codes for a missing or unknown key. A missing key comes back as 400, not 401.
     private static final Set<String> KEY_ERRORS = Set.of("no_api_key_in_request", "api_key_not_found");
@@ -38,6 +41,8 @@ public final class HttpForumApi implements ForumApi {
     private final Duration timeout;
     // Whether the forum said at the last handshake that it takes batches. Older forums get one request per item.
     private volatile boolean batch;
+    // The same for punishments.
+    private volatile boolean punishments;
 
     /**
      * @param http built with HTTP/1.1, so no server is offered an h2c upgrade it may reject
@@ -58,6 +63,7 @@ public final class HttpForumApi implements ForumApi {
     public @NotNull Handshake handshake() {
         Handshake handshake = ForumJson.handshake(send("GET", "handshake", null).successBody());
         this.batch = handshake.batch();
+        this.punishments = handshake.punishments();
         return handshake;
     }
 
@@ -158,6 +164,83 @@ public final class HttpForumApi implements ForumApi {
         JsonObject body = new JsonObject();
         body.addProperty("reason", reason);
         send("POST", "jobs/" + jobId + "/fail", body).successUnless(404, NOT_HELD);
+    }
+
+    @Override
+    public @NotNull PunishmentLease leasePunishments(@NotNull String source, @NotNull UUID instance, @NotNull Set<String> labels) {
+        if (!this.punishments) {
+            return new PunishmentLease.Unsupported();
+        }
+        JsonObject body = new JsonObject();
+        body.addProperty("source", source);
+        body.addProperty("instance_id", instance.toString());
+        body.add("labels", sortedArray(labels));
+        return ForumJson.punishmentLease(send("POST", "punishments/lease", body).successBody());
+    }
+
+    @Override
+    public @NotNull OpenPunishmentPage openPunishments(@NotNull String source, long after) {
+        return ForumJson.openPunishments(
+                send("GET", "punishments/open&source=" + source + "&after=" + after, null).successBody());
+    }
+
+    @Override
+    public @NotNull PunishmentReply reportPunishments(@NotNull String source, @NotNull UUID instance,
+                                                      @NotNull PunishmentBatch report) {
+        JsonObject body = new JsonObject();
+        body.addProperty("source", source);
+        body.addProperty("instance_id", instance.toString());
+        // What there is none of is left out, since only the lease holder may send the last three.
+        if (!report.punishments().isEmpty()) {
+            JsonArray items = new JsonArray();
+            report.punishments().forEach(punishment -> items.add(punishmentBody(punishment)));
+            body.add("punishments", items);
+        }
+        if (!report.removed().isEmpty()) {
+            JsonArray ids = new JsonArray();
+            report.removed().forEach(ids::add);
+            body.add("removed", ids);
+        }
+        if (report.cursor() != null) {
+            JsonObject cursor = new JsonObject();
+            cursor.addProperty("started_at", report.cursor().startedAt().getEpochSecond());
+            cursor.addProperty("id", report.cursor().id());
+            body.add("cursor", cursor);
+        }
+        if (report.historyEnd()) {
+            body.addProperty("history_end", true);
+        }
+        Reply reply = send("POST", "punishments/batch", body);
+        if (reply.expectedError(409, LEASE_NOT_HELD).isPresent()) {
+            return new PunishmentReply.LeaseNotHeld();
+        }
+        return new PunishmentReply.Results(ForumJson.punishmentResults(reply.successBody(), report.punishments().size()));
+    }
+
+    private static @NotNull JsonObject punishmentBody(@NotNull PunishmentRecord punishment) {
+        JsonObject body = new JsonObject();
+        body.addProperty("id", punishment.id());
+        body.addProperty("type", punishment.type().wireName());
+        body.addProperty("uuid", punishment.player().toString());
+        body.addProperty("name", punishment.name());
+        body.addProperty("reason", punishment.reason());
+        body.addProperty("staff_uuid", text(punishment.staff()));
+        body.addProperty("staff_name", punishment.staffName());
+        body.addProperty("started_at", punishment.startedAt().getEpochSecond());
+        body.addProperty("ends_at", seconds(punishment.endsAt()));
+        body.addProperty("lifted", punishment.lifted());
+        body.addProperty("lifted_at", seconds(punishment.liftedAt()));
+        body.addProperty("lifted_by_uuid", text(punishment.liftedBy()));
+        body.addProperty("lifted_by_name", punishment.liftedByName());
+        return body;
+    }
+
+    private static @Nullable String text(@Nullable UUID uuid) {
+        return uuid == null ? null : uuid.toString();
+    }
+
+    private static @Nullable Long seconds(@Nullable Instant time) {
+        return time == null ? null : time.getEpochSecond();
     }
 
     private @NotNull Reply send(@NotNull String method, @NotNull String path, @Nullable JsonObject body) {

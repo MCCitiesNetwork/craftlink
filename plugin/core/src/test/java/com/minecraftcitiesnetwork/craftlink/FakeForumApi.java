@@ -8,25 +8,37 @@ import com.minecraftcitiesnetwork.craftlink.forum.GroupResult;
 import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.forum.LinkCodeOutcome;
+import com.minecraftcitiesnetwork.craftlink.forum.OpenPunishmentPage;
+import com.minecraftcitiesnetwork.craftlink.forum.PunishmentBatch;
+import com.minecraftcitiesnetwork.craftlink.forum.PunishmentLease;
+import com.minecraftcitiesnetwork.craftlink.forum.PunishmentReply;
+import com.minecraftcitiesnetwork.craftlink.forum.PunishmentResult;
 import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
+import com.minecraftcitiesnetwork.craftlink.punishment.OpenPunishment;
+import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Assertions;
 
 /** A scripted ForumApi that records what was sent to it. Each reply is a supplier, so a test can make it throw. */
 public final class FakeForumApi implements ForumApi {
 
     public static final Duration LEASE = Duration.ofSeconds(60);
 
-    public Supplier<Handshake> handshake = () -> new Handshake(1, "Survival", true);
+    public Supplier<Handshake> handshake = () -> new Handshake(1, "Survival", true, true);
     public Supplier<ClaimedJobs> claim = () -> claimed(List.of());
     public Supplier<LinkCodeOutcome> linkCode = failing(ForumException.Kind.SERVER_ERROR);
     /** Runs once per group batch, so it can throw for the whole batch. */
@@ -51,6 +63,26 @@ public final class FakeForumApi implements ForumApi {
     public int linkCodeCalls;
     public int groupBatches;
     public int completeBatches;
+
+    public Supplier<PunishmentLease> lease = () -> new PunishmentLease.Granted(null, true);
+    /** The answer to a batch, or null when {@link #punishmentResults} decides. It can throw, too. */
+    public @Nullable Supplier<PunishmentReply> punishmentReply;
+    /** Each punishment's result, when {@link #punishmentReply} is null. */
+    public Function<PunishmentRecord, PunishmentResult> punishmentResults = record -> new PunishmentResult.Stored();
+    /** Every batch received, also one the forum then refused. */
+    public final List<PunishmentBatch> punishmentBatches = new ArrayList<>();
+    /** What the forum holds as open before any batch. */
+    public List<OpenPunishment> open = List.of();
+    public int openPageSize = 500;
+    public int openCalls;
+    /** The {@code after} of each open request. */
+    public final List<Long> openAfters = new ArrayList<>();
+    /** The labels of each lease request. */
+    public final List<Set<String>> leaseLabels = new ArrayList<>();
+    /** Decides which stored punishments have ended. */
+    public Clock clock = Clock.systemUTC();
+    private final Map<Long, PunishmentRecord> stored = new LinkedHashMap<>();
+    private final Set<Long> removed = new TreeSet<>();
 
     /** A reply that throws this kind of failure. */
     public static <T> @NotNull Supplier<T> failing(ForumException.@NotNull Kind kind) {
@@ -119,5 +151,54 @@ public final class FakeForumApi implements ForumApi {
     public void fail(long jobId, @NotNull String reason) {
         this.failReply.run();
         this.failed.put(jobId, reason);
+    }
+
+    @Override
+    public @NotNull PunishmentLease leasePunishments(@NotNull String source, @NotNull UUID instance, @NotNull Set<String> labels) {
+        this.leaseLabels.add(labels);
+        return this.lease.get();
+    }
+
+    @Override
+    public @NotNull OpenPunishmentPage openPunishments(@NotNull String source, long after) {
+        this.openCalls++;
+        this.openAfters.add(after);
+        Map<Long, OpenPunishment> held = new TreeMap<>();
+        this.open.forEach(punishment -> held.put(punishment.id(), punishment));
+        held.keySet().removeAll(this.removed);
+        this.stored.values().forEach(record -> {
+            if (record.open(this.clock.instant())) {
+                held.put(record.id(), new OpenPunishment(record.id(), record.type(), record.reason(), record.endsAt()));
+            } else {
+                held.remove(record.id());
+            }
+        });
+        List<OpenPunishment> rest = held.values().stream().filter(punishment -> punishment.id() > after).toList();
+        return new OpenPunishmentPage(rest.stream().limit(this.openPageSize).toList(), rest.size() > this.openPageSize);
+    }
+
+    @Override
+    public @NotNull PunishmentReply reportPunishments(@NotNull String source, @NotNull UUID instance, @NotNull PunishmentBatch batch) {
+        Assertions.assertFalse(batch.punishments().isEmpty() && batch.removed().isEmpty() && batch.cursor() == null
+                && !batch.historyEnd(), "the forum refuses a batch with nothing in it");
+        Assertions.assertTrue(batch.punishments().size() <= BATCH_LIMIT && batch.removed().size() <= BATCH_LIMIT);
+        this.punishmentBatches.add(batch);
+        if (this.punishmentReply != null) {
+            return this.punishmentReply.get();
+        }
+        List<PunishmentResult> results = new ArrayList<>();
+        for (PunishmentRecord record : batch.punishments()) {
+            PunishmentResult result = this.punishmentResults.apply(record);
+            if (result instanceof PunishmentResult.Stored) {
+                this.stored.put(record.id(), record);
+                this.removed.remove(record.id());
+            }
+            results.add(result);
+        }
+        batch.removed().forEach(id -> {
+            this.stored.remove(id);
+            this.removed.add(id);
+        });
+        return new PunishmentReply.Results(results);
     }
 }

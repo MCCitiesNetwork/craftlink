@@ -4,14 +4,20 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.minecraftcitiesnetwork.craftlink.punishment.HistoryCursor;
+import com.minecraftcitiesnetwork.craftlink.punishment.OpenPunishment;
+import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentType;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Reads the forum's JSON replies, as described in contract/v1. Any reply that doesn't match the
@@ -28,7 +34,9 @@ public final class ForumJson {
 
     public static @NotNull Handshake handshake(@NotNull String body) {
         JsonObject root = object(body);
-        return new Handshake(integer(root, "api_version"), string(root, "server_name"), features(root).contains("batch"));
+        List<String> features = features(root);
+        return new Handshake(integer(root, "api_version"), string(root, "server_name"), features.contains("batch"),
+                features.contains("punishments"));
     }
 
     /** The address of a new link code. */
@@ -38,36 +46,88 @@ public final class ForumJson {
 
     /** Whether a status reply says another server reports with this key. A forum that doesn't say means no. */
     public static boolean sharedKey(@NotNull String body) {
-        JsonElement element = object(body).get("shared_key");
-        if (element == null) {
-            return false;
-        }
-        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
-            throw missing("shared_key");
-        }
-        return element.getAsBoolean();
+        JsonObject root = object(body);
+        return root.has("shared_key") && bool(root, "shared_key");
     }
 
     /** Each player's result in a groups-batch reply, in order. A player who isn't linked counts as taken. */
     public static @NotNull List<GroupResult> groupResults(@NotNull String body, int expected) {
+        return results(body, expected, GroupResult.TAKEN, code -> switch (code) {
+            case NOT_LINKED -> GroupResult.TAKEN;
+            case REPORT_FAILED -> GroupResult.STORE_FAILED;
+            default -> GroupResult.refused(code);
+        });
+    }
+
+    /** Each punishment's result in a batch reply, in order. */
+    static @NotNull List<PunishmentResult> punishmentResults(@NotNull String body, int expected) {
+        return results(body, expected, new PunishmentResult.Stored(), code -> REPORT_FAILED.equals(code)
+                ? new PunishmentResult.StoreFailed() : new PunishmentResult.Refused(code));
+    }
+
+    static @NotNull PunishmentLease punishmentLease(@NotNull String body) {
+        JsonObject root = object(body);
+        if (!bool(root, "granted")) {
+            return new PunishmentLease.Refused();
+        }
+        JsonElement cursor = root.get("cursor");
+        if (cursor == null || !cursor.isJsonNull() && !cursor.isJsonObject()) {
+            throw missing("cursor");
+        }
+        return new PunishmentLease.Granted(cursor.isJsonNull() ? null
+                : new HistoryCursor(Instant.ofEpochSecond(longValue(cursor.getAsJsonObject(), "started_at")),
+                        longValue(cursor.getAsJsonObject(), "id")), bool(root, "full_read"));
+    }
+
+    static @NotNull OpenPunishmentPage openPunishments(@NotNull String body) {
+        JsonObject root = object(body);
+        JsonElement list = root.get("punishments");
+        if (list == null || !list.isJsonArray()) {
+            throw missing("punishments");
+        }
+        List<OpenPunishment> found = new ArrayList<>();
+        for (JsonElement element : list.getAsJsonArray()) {
+            if (!element.isJsonObject()) {
+                throw missing("punishments[]");
+            }
+            JsonObject item = element.getAsJsonObject();
+            found.add(new OpenPunishment(longValue(item, "id"), punishmentType(string(item, "type")),
+                    string(item, "reason"), optionalTime(item, "ends_at")));
+        }
+        return new OpenPunishmentPage(List.copyOf(found), bool(root, "more"));
+    }
+
+    private static @NotNull PunishmentType punishmentType(@NotNull String wireName) {
+        for (PunishmentType type : PunishmentType.values()) {
+            if (type.wireName().equals(wireName)) {
+                return type;
+            }
+        }
+        throw missing("type");
+    }
+
+    /**
+     * Each item's result in a batch reply, in order.
+     *
+     * @param stored the result of an item without a code
+     * @param fromCode the result an error code stands for
+     */
+    private static <T> @NotNull List<T> results(@NotNull String body, int expected, @NotNull T stored,
+                                                @NotNull Function<String, T> fromCode) {
         JsonElement results = object(body).get("results");
         if (results == null || !results.isJsonArray() || results.getAsJsonArray().size() != expected) {
             throw missing("results");
         }
-        List<GroupResult> found = new ArrayList<>();
+        List<T> found = new ArrayList<>();
         for (JsonElement result : results.getAsJsonArray()) {
             if (!result.isJsonObject()) {
                 throw missing("results[]");
             }
             JsonElement code = result.getAsJsonObject().get("code");
             if (code == null || code.isJsonNull()) {
-                found.add(GroupResult.TAKEN);
+                found.add(stored);
             } else if (code.isJsonPrimitive() && code.getAsJsonPrimitive().isString()) {
-                found.add(switch (code.getAsString()) {
-                    case NOT_LINKED -> GroupResult.TAKEN;
-                    case REPORT_FAILED -> GroupResult.STORE_FAILED;
-                    default -> GroupResult.refused(code.getAsString());
-                });
+                found.add(fromCode.apply(code.getAsString()));
             } else {
                 throw missing("results[].code");
             }
@@ -189,6 +249,20 @@ public final class ForumJson {
     private static @NotNull String optionalString(@NotNull JsonObject object, @NotNull String field) {
         JsonElement element = object.get(field);
         return element != null && element.isJsonPrimitive() ? element.getAsString() : "";
+    }
+
+    private static boolean bool(@NotNull JsonObject object, @NotNull String field) {
+        JsonElement element = object.get(field);
+        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
+            throw missing(field);
+        }
+        return element.getAsBoolean();
+    }
+
+    /** A Unix time, or null when the field is null. */
+    private static @Nullable Instant optionalTime(@NotNull JsonObject object, @NotNull String field) {
+        JsonElement element = object.get(field);
+        return element != null && element.isJsonNull() ? null : Instant.ofEpochSecond(longValue(object, field));
     }
 
     private static int integer(@NotNull JsonObject object, @NotNull String field) {
