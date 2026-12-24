@@ -42,6 +42,13 @@ status:
   actions-refused: '<yellow>Forum actions: refused on this server by <white>refuse-forum-actions</white> in config.yml.'
   actions-unavailable: '<gray>Forum actions: not available, because no module on this server offers them.'
 
+# Added under LibertyBans' own text when a banned player tries to join.
+appeal-screen:
+  # <url> <code>
+  code: '<gray>To appeal, go to <white><url></white><newline>and enter the code <white><b><code></b></white>'
+  # <url>. For a player who is already linked.
+  linked: '<gray>To appeal, go to <white><url></white><newline>and log in'
+
 reload:
   success: '<prefix> <green>CraftLink reloaded.'
   failed: '<prefix> <red>Reload failed, so the previous settings are still in use. See the console.'

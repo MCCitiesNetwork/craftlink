@@ -515,6 +515,16 @@ class ActionHandlerTest {
         Assertions.assertEquals(List.of(), this.actor.writes);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Outcome.class, names = {"MUTE_NOT_ACTIVE", "RELEASE_PASSED"})
+    void anAnswerMeantForAChangeCountsAsAFailedLift(@NotNull Outcome outcome) {
+        deported("Raiding", null);
+        this.deportations.answer = () -> FakeDeportationActor.answer(outcome);
+
+        assertRefused(Refusal.FAILED, answered(lift("deportation")));
+        Assertions.assertEquals(List.of(), this.actor.writes);
+    }
+
     @Test
     void aFailedLiftThatDidWorkIsAlreadyLifted() {
         deported("Raiding", null);

@@ -2,8 +2,10 @@ package com.minecraftcitiesnetwork.craftlink.libertybans;
 
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRegistry;
+import java.net.InetAddress;
 import java.time.Clock;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
 import space.arim.libertybans.api.LibertyBans;
@@ -35,8 +37,7 @@ final class LibertyBansBinding {
     }
 
     static @NotNull Runnable connect(@NotNull PunishmentRegistry registry, @NotNull Omnibus omnibus) {
-        LibertyBans libertyBans = omnibus.getRegistry().getProvider(LibertyBans.class).orElseThrow(
-                () -> new IllegalStateException("LibertyBans is enabled but hasn't started. See its errors above."));
+        LibertyBans libertyBans = libertyBans(omnibus);
         Runnable stopListening = listen(omnibus.getEventBus(), Clock.systemUTC(), registry::changed);
         registry.source(new LibertyBansSource(libertyBans));
         registry.punishmentActor(new LibertyBansActor(libertyBans));
@@ -45,6 +46,20 @@ final class LibertyBansBinding {
             registry.punishmentActor(null);
             registry.source(null);
         };
+    }
+
+    /**
+     * Tells whether a ban that keeps a login out was given to that player. It waits for LibertyBans, on any thread.
+     *
+     * @throws IllegalStateException when LibertyBans is enabled but didn't start
+     */
+    static @NotNull BiPredicate<UUID, InetAddress> ownBan() {
+        return new OwnBan(libertyBans(OmnibusProvider.getOmnibus()));
+    }
+
+    private static @NotNull LibertyBans libertyBans(@NotNull Omnibus omnibus) {
+        return omnibus.getRegistry().getProvider(LibertyBans.class).orElseThrow(
+                () -> new IllegalStateException("LibertyBans is enabled but hasn't started. See its errors above."));
     }
 
     /**

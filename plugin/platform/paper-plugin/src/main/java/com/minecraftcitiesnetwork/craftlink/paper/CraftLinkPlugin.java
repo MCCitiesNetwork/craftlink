@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.craftlink.paper;
 
 import com.minecraftcitiesnetwork.craftlink.Stopping;
+import com.minecraftcitiesnetwork.craftlink.appeal.AppealCodes;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.HttpForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
@@ -8,6 +9,7 @@ import com.minecraftcitiesnetwork.craftlink.groups.GroupReporter;
 import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import com.minecraftcitiesnetwork.craftlink.link.LinkService;
 import com.minecraftcitiesnetwork.craftlink.paper.action.ForumActions;
+import com.minecraftcitiesnetwork.craftlink.paper.appeal.AppealScreen;
 import com.minecraftcitiesnetwork.craftlink.paper.command.CraftLinkCommand;
 import com.minecraftcitiesnetwork.craftlink.paper.command.LinkCommand;
 import com.minecraftcitiesnetwork.craftlink.paper.command.LinkReplies;
@@ -40,6 +42,7 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -85,6 +88,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
     private @Nullable Poller poller;
     private @Nullable Handoff toMainThread;
     private @Nullable ModuleLifecycleManager<CraftLinkPlugin> modules;
+    private @Nullable AppealScreen appeals;
 
     @Override
     public void onEnable() {
@@ -144,13 +148,15 @@ public final class CraftLinkPlugin extends JavaPlugin {
         PollLoop loop = new PollLoop(background.craftLink(), poller, getLogger());
         LinkService links = new LinkService(forum, poller::state, background.requests(),
                 () -> this.settings.get().linkRequestLimit(), ForumApi.REQUEST_TIMEOUT, getLogger());
+        AppealCodes appealCodes = new AppealCodes(forum, poller::status, background.requests(), clock, getLogger());
+        this.appeals = new AppealScreen(appealCodes::forBanned, this.messages);
         LinkReplies linkReplies = new LinkReplies(this.messages);
         StatusReplies statusReplies = new StatusReplies(this.messages, ZoneId.systemDefault());
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(LinkCommand.create(links, linkReplies, this.messages, mainThread),
                     LinkCommand.DESCRIPTION);
             event.registrar().register(CraftLinkCommand.create(poller, status::sharedKey, punishmentSync::status, actions, statusReplies,
-                    () -> this.settings.get().forumUrl(), () -> reload(loop, status, punishmentSync, background.reloads(), mainThread),
+                    () -> this.settings.get().forumUrl(), () -> reload(loop, status, punishmentSync, appealCodes, background.reloads(), mainThread),
                     this.messages, mainThread), CraftLinkCommand.DESCRIPTION);
         });
 
@@ -186,6 +192,11 @@ public final class CraftLinkPlugin extends JavaPlugin {
     /** Where feature modules add the punishments they supply. */
     public @NotNull PunishmentRegistry punishments() {
         return this.punishments;
+    }
+
+    /** What a module adds to the ban screen. There from before the first module starts. */
+    public @NotNull AppealScreen appeals() {
+        return Objects.requireNonNull(this.appeals, "CraftLink isn't enabled");
     }
 
     /**
@@ -244,7 +255,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
     /**
      * The threads and connections CraftLink runs on: the CraftLink thread for cycles and the settings half
-     * of reloads; a virtual thread per /link request, so players never wait behind a cycle (LinkService
+     * of reloads; a virtual thread per /link request or appeal code, so players never wait behind a cycle (LinkService
      * caps how many reach the forum at once); a thread for reload's file reads, which keeps reloads in
      * order; and the HTTP client.
      */
@@ -268,7 +279,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                     craftLink,
                     // A thread each, which costs little while waiting: LinkService allows each player one request
                     // and caps how many reach the forum at once, so the rest wait their turn here.
-                    Executors.newThreadPerTaskExecutor(threads(Thread.ofVirtual().name("CraftLink /link"), pluginClassLoader)),
+                    Executors.newThreadPerTaskExecutor(threads(Thread.ofVirtual().name("CraftLink request"), pluginClassLoader)),
                     // One thread, so two reloads in a row apply in the order they were typed.
                     Executors.newSingleThreadExecutor(
                             threads(Thread.ofPlatform().name("CraftLink reload").daemon(true), pluginClassLoader)),
@@ -323,7 +334,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
      * undo the new one.
      */
     private @NotNull CompletableFuture<Boolean> reload(@NotNull PollLoop loop, @NotNull StatusReporter status,
-                                                       @NotNull PunishmentSync punishmentSync, @NotNull Executor files,
+                                                       @NotNull PunishmentSync punishmentSync,
+                                                       @NotNull AppealCodes appealCodes, @NotNull Executor files,
                                                        @NotNull Executor mainThread) {
         return Stopping.supplyAsync(files, () -> {
             try {
@@ -345,6 +357,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                     // The key may have changed, so what the forum said about the old one no longer holds.
                     status.forget();
                     punishmentSync.forget();
+                    appealCodes.forget();
                 }).thenApply(done -> true));
     }
 

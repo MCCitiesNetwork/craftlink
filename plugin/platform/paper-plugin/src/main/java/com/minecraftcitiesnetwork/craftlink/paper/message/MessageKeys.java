@@ -31,6 +31,9 @@ public final class MessageKeys {
     public static final String STATUS_ACTIONS_REFUSED = "status.actions-refused";
     public static final String STATUS_ACTIONS_UNAVAILABLE = "status.actions-unavailable";
 
+    public static final String APPEAL_SCREEN_CODE = "appeal-screen.code";
+    public static final String APPEAL_SCREEN_LINKED = "appeal-screen.linked";
+
     public static final String RELOAD_SUCCESS = "reload.success";
     public static final String RELOAD_FAILED = "reload.failed";
 

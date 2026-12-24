@@ -18,13 +18,18 @@ import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import space.arim.libertybans.api.LibertyBans;
+import space.arim.libertybans.api.NetworkAddress;
 import space.arim.libertybans.api.PunishmentType;
 import space.arim.libertybans.api.punish.EnforcementOptions;
 import space.arim.libertybans.api.punish.Punishment;
 import space.arim.libertybans.api.punish.PunishmentEditor;
 import space.arim.libertybans.api.punish.PunishmentRevoker;
 import space.arim.libertybans.api.punish.RevocationOrder;
+import space.arim.libertybans.api.scope.ScopeManager;
+import space.arim.libertybans.api.scope.ServerScope;
 import space.arim.libertybans.api.select.PunishmentSelector;
+import space.arim.libertybans.api.select.SelectionByApplicability;
+import space.arim.libertybans.api.select.SelectionByApplicabilityBuilder;
 import space.arim.libertybans.api.select.SelectionOrder;
 import space.arim.libertybans.api.select.SelectionOrderBuilder;
 import space.arim.libertybans.api.select.SelectionPredicate;
@@ -58,11 +63,20 @@ final class FakeLibertyBans {
     Runnable beforeWrite = () -> { };
     /** Runs once a write has taken effect. */
     Runnable afterWrite = () -> { };
+    final ServerScope global = scope("global");
+    final ServerScope here = scope("here");
+    /** The last question about what applies to a login. */
+    @Nullable Applicable askedFor;
+
+    /** A login, and the scopes it was asked about. */
+    record Applicable(@NotNull UUID uuid, @NotNull NetworkAddress address, @NotNull Set<?> scopes) {
+    }
 
     private final PunishmentSelector selector = fake(PunishmentSelector.class, (name, args) -> switch (name) {
         case "selectionBuilder" -> new Selection().builder();
         case "getHistoricalPunishmentById" -> answer(this.history.stream()
                 .filter(punishment -> punishment.id() == (long) args[0]).map(this::given).findFirst());
+        case "selectionByApplicabilityBuilder" -> applicable((UUID) args[0], (NetworkAddress) args[1]);
         case "getActivePunishmentById" -> answer(active((long) args[0]));
         case "getActivePunishmentByIdAndType" -> answer(active((long) args[0]).filter(punishment -> punishment.getType() == args[1]));
         default -> throw new UnsupportedOperationException(name);
@@ -75,15 +89,61 @@ final class FakeLibertyBans {
         case "revokeByIdAndType" -> revocation((long) args[0], (PunishmentType) args[1]);
         default -> throw new UnsupportedOperationException(name);
     });
+    private final ScopeManager scopes = fake(ScopeManager.class, (name, args) -> switch (name) {
+        case "scopesApplicableToCurrentServer" -> Set.of(this.global, this.here);
+        default -> throw new UnsupportedOperationException(name);
+    });
     final LibertyBans api = fake(LibertyBans.class, (name, args) -> switch (name) {
         case "getSelector" -> this.selector;
         case "getUserResolver" -> this.users;
         case "getRevoker" -> this.revoker;
+        case "getScopeManager" -> this.scopes;
         default -> throw new UnsupportedOperationException(name);
     });
 
     private @NotNull Object answer(@NotNull Object value) {
         return this.trouble == null ? FUTURES.completedFuture(value) : this.trouble.get();
+    }
+
+    private static @NotNull ServerScope scope(@NotNull String scope) {
+        return new ServerScope() {
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean appliesTo(@NotNull String server) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public @NotNull String toString() {
+                return scope;
+            }
+        };
+    }
+
+    /** Every punishment in history counts as one that applies to the login: LibertyBans decides that, not CraftLink. */
+    private @NotNull SelectionByApplicabilityBuilder applicable(@NotNull UUID uuid, @NotNull NetworkAddress address) {
+        SelectionPredicate<?>[] chosen = new SelectionPredicate<?>[2];
+        boolean[] activeOnly = {true};
+        SelectionByApplicabilityBuilder[] builder = new SelectionByApplicabilityBuilder[1];
+        builder[0] = fake(SelectionByApplicabilityBuilder.class, (name, args) -> {
+            switch (name) {
+                case "types" -> chosen[0] = (SelectionPredicate<?>) args[0];
+                case "scopes" -> chosen[1] = (SelectionPredicate<?>) args[0];
+                case "selectActiveOnly" -> activeOnly[0] = (boolean) args[0];
+                case "build" -> {
+                    this.askedFor = new Applicable(uuid, address, chosen[1].acceptedValues());
+                    return fake(SelectionByApplicability.class, (method, order) -> switch (method) {
+                        case "getAllSpecificPunishments" -> answer(this.history.stream()
+                                .filter(punishment -> !activeOnly[0] || this.active.contains(punishment.id()))
+                                .filter(punishment -> chosen[0].acceptedValues().contains(punishment.type())).map(this::given).toList());
+                        default -> throw new UnsupportedOperationException(method);
+                    });
+                }
+                default -> throw new UnsupportedOperationException(name);
+            }
+            return builder[0];
+        });
+        return builder[0];
     }
 
     private @NotNull Punishment given(@NotNull FakePunishment punishment) {
