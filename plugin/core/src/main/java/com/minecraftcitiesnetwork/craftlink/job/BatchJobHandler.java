@@ -17,4 +17,12 @@ public interface BatchJobHandler {
      * @return one outcome per job, in order
      */
     @NotNull List<JobOutcome> handleAll(@NotNull List<Job> jobs, @NotNull BooleanSupplier mayStart);
+
+    /**
+     * Whether a job may wait on another plugin for long. Such jobs run last, once the others are
+     * reported, one at a time, and each is reported at once: so they can't outlast the others' lease.
+     */
+    default boolean slow() {
+        return false;
+    }
 }

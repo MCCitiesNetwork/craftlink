@@ -7,13 +7,16 @@ import com.minecraftcitiesnetwork.craftlink.Stopping;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.groups.GroupSource;
+import com.minecraftcitiesnetwork.craftlink.punishment.ActionAnswer;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.logging.Level;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -28,6 +31,7 @@ class JobDispatcherTest {
     private final FakeForumApi forum = new FakeForumApi();
     private final RecordingLog log = new RecordingLog();
     private int runs;
+    private final List<Long> actionsRun = new ArrayList<>();
     private final JobDispatcher counting = dispatcher("linked", (job, deadline) -> this.runs++);
 
     @Test
@@ -295,6 +299,127 @@ class JobDispatcherTest {
         dispatcher.run(List.of(job(13, "renamed")), DEADLINE, ALWAYS);
 
         Assertions.assertEquals(Map.of(13L, "Unknown job type: renamed"), this.forum.failed);
+    }
+
+    @Test
+    void anAnswerThatDidNotLandIsSentAgainWhole() {
+        ActionAnswer answer = new ActionAnswer(ActionAnswer.Code.DONE, null, Set.of(ActionAnswer.Warning.GROUP_NOT_REMOVED), null);
+        JobDispatcher dispatcher = withActions(job -> new JobOutcome.Answered(answer));
+        this.forum.answerGate = id -> FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE).run();
+        Assertions.assertThrows(ForumException.class, () -> dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS));
+        Assertions.assertEquals(1, dispatcher.owedCount());
+
+        this.forum.answerGate = id -> { };
+        dispatcher.sendOwedReports(LIMIT);
+        dispatcher.sendOwedReports(LIMIT);
+
+        Assertions.assertEquals(List.of(Map.entry(9L, answer)), this.forum.answers, "sent once, then cleared");
+        Assertions.assertEquals(List.of(), this.forum.completed);
+        Assertions.assertEquals(0, dispatcher.owedCount());
+    }
+
+    @Test
+    void anOwedActionIsNotRunAgain() {
+        JobDispatcher dispatcher = withActions(job -> answer());
+        this.forum.answerGate = id -> FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR).run();
+        dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS);
+        this.forum.answerGate = id -> { };
+        dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS);
+
+        Assertions.assertEquals(List.of(9L), this.actionsRun);
+        Assertions.assertEquals(1, this.forum.answers.size());
+        Assertions.assertEquals(0, dispatcher.owedCount());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING), "one warning when it became owed");
+    }
+
+    @Test
+    void linkJobsRunWhenAnActionIsLeft() {
+        JobDispatcher dispatcher = withActions(job -> JobOutcome.LEFT);
+
+        dispatcher.run(List.of(job(9, "punishment_action"), job(10, "linked")), DEADLINE, ALWAYS);
+
+        Assertions.assertEquals(1, this.runs);
+        Assertions.assertEquals(List.of(10L), this.forum.completed);
+        Assertions.assertEquals(List.of(), this.forum.answers);
+        Assertions.assertTrue(this.forum.failed.isEmpty());
+    }
+
+    @Test
+    void anActionStartsOnlyOnceTheOtherJobsAreReportedAndEachIsAnsweredAtOnce() {
+        // An action may wait on another plugin for longer than the link jobs' lease.
+        List<String> seen = new ArrayList<>();
+        JobDispatcher dispatcher = withActions(job -> {
+            seen.add(job.id() + ": " + this.forum.completed + " " + this.forum.answers.size());
+            return answer();
+        });
+
+        dispatcher.run(List.of(job(8, "punishment_action"), job(9, "punishment_action"), job(10, "linked"), job(11, "resync")),
+                DEADLINE, ALWAYS);
+
+        Assertions.assertEquals(List.of("8: [10, 11] 0", "9: [10, 11] 1"), seen);
+    }
+
+    @Test
+    void anActionThatCantBeReadIsReportedFailed() {
+        withActions(job -> JobOutcome.failed("no source")).run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS);
+
+        Assertions.assertEquals(Map.of(9L, "no source"), this.forum.failed);
+    }
+
+    @Test
+    void anAnswerTheForumKeepsTurningDownGoesBehindTheOthers() {
+        JobDispatcher dispatcher = withActions(job -> answer());
+        this.forum.answerGate = id -> FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE).run();
+        dispatcher.run(List.of(job(1, "punishment_action"), job(2, "punishment_action"), job(3, "punishment_action")), DEADLINE, ALWAYS);
+        this.forum.answerGate = id -> {
+            if (id == 1) {
+                FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE).run();
+            }
+        };
+
+        dispatcher.sendOwedReports(1);
+        dispatcher.sendOwedReports(1);
+        dispatcher.sendOwedReports(1);
+
+        Assertions.assertEquals(List.of(2L, 3L), this.forum.answers.stream().map(Map.Entry::getKey).toList());
+        Assertions.assertEquals(1, dispatcher.owedCount());
+    }
+
+    @Test
+    void anOutageWhileSendingOwedAnswersKeepsThem() {
+        JobDispatcher dispatcher = withActions(job -> answer());
+        this.forum.answerGate = id -> FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE).run();
+        dispatcher.run(List.of(job(1, "punishment_action"), job(2, "punishment_action")), DEADLINE, ALWAYS);
+        this.forum.answerGate = id -> FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE).run();
+
+        Assertions.assertThrows(ForumException.class, () -> dispatcher.sendOwedReports(LIMIT));
+
+        Assertions.assertEquals(2, dispatcher.owedCount());
+    }
+
+    private static @NotNull JobOutcome answer() {
+        return new JobOutcome.Answered(new ActionAnswer(ActionAnswer.Code.ALREADY_LIFTED, null, Set.of(), null));
+    }
+
+    /** Link jobs count in {@link #runs}, a resync is done at once, and each action's outcome is given. */
+    private @NotNull JobDispatcher withActions(@NotNull Function<Job, JobOutcome> outcome) {
+        BatchJobHandler actions = new BatchJobHandler() {
+            @Override
+            public @NotNull List<JobOutcome> handleAll(@NotNull List<Job> jobs, @NotNull BooleanSupplier mayStart) {
+                return jobs.stream().map(job -> {
+                    JobDispatcherTest.this.actionsRun.add(job.id());
+                    return outcome.apply(job);
+                }).toList();
+            }
+
+            @Override
+            public boolean slow() {
+                return true;
+            }
+        };
+        return new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> this.runs++),
+                Map.of("punishment_action", actions, "resync", (jobs, mayStart) -> List.of(JobOutcome.DONE)), this.log.logger);
     }
 
     private @NotNull JobDispatcher dispatcher(@NotNull String type, @NotNull JobHandler handler) {

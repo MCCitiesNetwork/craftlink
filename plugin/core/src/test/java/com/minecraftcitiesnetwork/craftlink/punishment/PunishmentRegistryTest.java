@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.punishment;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -46,5 +47,16 @@ class PunishmentRegistryTest {
         Assertions.assertFalse(this.registry.labellerWithoutSource());
         this.registry.source(null);
         Assertions.assertTrue(this.registry.labellerWithoutSource());
+    }
+
+    @Test
+    void theActionsOfferedFollowWhatIsRegistered() {
+        Assertions.assertEquals(Set.of(), this.registry.actions());
+        this.registry.deportationActor(new FakeDeportationActor());
+        Assertions.assertEquals(Set.of(), this.registry.actions(), "a deportation's mute needs the source's module too");
+        this.registry.punishmentActor(new FakePunishmentActor(new FakePunishmentSource()));
+        Assertions.assertEquals(List.of("punishment", "deportation"), List.copyOf(this.registry.actions()));
+        this.registry.deportationActor(null);
+        Assertions.assertEquals(Set.of("punishment"), this.registry.actions());
     }
 }

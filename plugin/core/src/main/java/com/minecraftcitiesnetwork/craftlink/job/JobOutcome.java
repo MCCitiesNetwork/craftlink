@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.job;
 
+import com.minecraftcitiesnetwork.craftlink.punishment.ActionAnswer;
 import org.jetbrains.annotations.NotNull;
 
 /** How one job of a batch went, as a {@link BatchJobHandler} reports it. */
@@ -19,6 +20,10 @@ public sealed interface JobOutcome {
     }
 
     record Left() implements JobOutcome {
+    }
+
+    /** A staff action was decided, one way or the other: the forum gets this answer. */
+    record Answered(@NotNull ActionAnswer answer) implements JobOutcome {
     }
 
     record Failed(@NotNull String reason) implements JobOutcome {
