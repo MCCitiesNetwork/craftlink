@@ -1,0 +1,109 @@
+// The punishments portal and the player pages: who may open them, what a row shows, search and filters.
+const { sql, check, launch, pub, userId, errorLogCount, openPage, login, shots, NOTCH, JEB, reset, dev, linkPlayer, addPunishment } = require('./lib');
+const { test } = require('@playwright/test');
+
+const NAMELESS = '11111111-1111-4111-8111-111111111111', FILLER = '22222222-2222-4222-8222-222222222222';
+const now = Math.floor(Date.now() / 1000);
+const portal = `${pub}punishments/`;
+const playerUrl = uuid => `${pub}punishments/player/${uuid}/`;
+
+const seed = () => {
+  reset();
+  dev('makeModerator', 'cl_mod', 'viewPunishments,viewPunishmentStaff,viewDeportedNotice');
+  dev('makeModerator', 'cl_mod2', 'viewPunishments');
+  linkPlayer(userId('cl_player'), NOTCH, 'Notch');
+  addPunishment(1, { reason: '<b>x</b> [b]y[/b]', start_date: now - 100 });
+  addPunishment(2, { punishment_type: 'mute', is_lifted: 1, lifted_by_uuid: JEB, lifted_by_name: 'jeb_', start_date: now - 200 });
+  addPunishment(3, { punishment_type: 'warn', minecraft_uuid: JEB, minecraft_name: 'jeb_', staff_uuid: '', staff_name: 'Console', start_date: now - 7200, end_date: now - 3600 });
+  addPunishment(4, { punishment_type: 'kick', minecraft_uuid: JEB, minecraft_name: 'jeb_', staff_uuid: '', staff_name: 'Console', start_date: now - 7300 });
+  addPunishment(5, { punishment_type: 'deportation', minecraft_uuid: NAMELESS, minecraft_name: '', reason: 'Alt account', start_date: now - 7400 });
+  for (let id = 6; id <= 32; id++) addPunishment(id, { minecraft_uuid: FILLER, minecraft_name: 'Filler', start_date: now - 86400 * id });
+};
+const rows = page => page.locator('.mcnCraftlinkPunishment');
+// Each row as 'player: type', which is enough to tell the seeded ones apart.
+const listed = page => page.$$eval('.mcnCraftlinkPunishment', all => all.map(r => `${r.querySelector('.mcnCraftlinkPunishment-player').textContent.trim()}: ${r.querySelector('.mcnCraftlinkPunishment-what strong').textContent.trim()}`));
+const navEntry = page => page.locator('.p-nav [data-nav-id="mcnCraftlinkPunishments"]').count();
+
+test('The punishments portal and the player pages', async () => {
+  seed();
+  const errorsBefore = errorLogCount();
+  const browser = await launch();
+  try {
+    const guest = await openPage(browser), member = await openPage(browser), mod = await openPage(browser), mod2 = await openPage(browser);
+    await login(member, 'cl_other');
+    await login(mod, 'cl_mod');
+    await login(mod2, 'cl_mod2');
+
+    for (const [who, page] of [['a guest', guest], ['a member', member]]) {
+      check(`${who} can't open the portal`, (await page.goto(portal)).status(), 403);
+      check(`${who} can't open a player page`, (await page.goto(playerUrl(NOTCH))).status(), 403);
+      check(`${who} sees no navigation entry`, await navEntry(page), 0);
+    }
+
+    check('a moderator can open the portal', (await mod.goto(portal)).status(), 200);
+    check('a moderator sees the navigation entry', await navEntry(mod) > 0, true);
+    const selected = () => mod.locator('.p-nav .p-navEl.is-selected [data-nav-id="mcnCraftlinkPunishments"]').count();
+    check('Punishments is selected on the portal', await selected(), 1);
+    check('the newest come first', (await listed(mod)).slice(0, 5), ['Notch: Ban', 'Notch: Mute', 'jeb_: Warning', 'jeb_: Kick', 'Unknown player: Deportation']);
+    check('25 rows on page 1', await rows(mod).count(), 25);
+    check('a reason is shown as typed', (await mod.textContent('.mcnCraftlinkPunishment-what')).includes('<b>x</b> [b]y[/b]'), true);
+    check('a reason never becomes HTML', await mod.locator('.mcnCraftlinkPunishment b').count(), 0);
+    check('who lifted it is shown', (await rows(mod).nth(1).textContent()).includes('Lifted by jeb_'), true);
+    check('a player without a name links to their page', new URL(await rows(mod).nth(4).locator('a').getAttribute('href'), pub).href, playerUrl(NAMELESS));
+    // XenForo's block rows hold clearfix elements, which would shift a grid's cells.
+    const edges = await mod.$$eval('.mcnCraftlinkPunishment', all => all.map(r => ['player', 'what', 'meta'].map(c => Math.round(r.querySelector(`.mcnCraftlinkPunishment-${c}`).getBoundingClientRect().left - r.getBoundingClientRect().left))));
+    check('every row lines up', [new Set(edges.map(String)).size, edges[0][0] < edges[0][1], edges[0][1] === edges[0][2]], [1, true, true]);
+    check('the portal is not indexed', await mod.locator('meta[name=robots][content=noindex]').count(), 1);
+    await mod.goto(`${portal}&page=2`);
+    check('7 rows on page 2', await rows(mod).count(), 7);
+
+    const search = async query => { await mod.goto(`${portal}&${query}`); return listed(mod); };
+    check('a search matches the start of a name', await search('name=not'), ['Notch: Ban', 'Notch: Mute']);
+    check('typed wildcards find nothing', await search('name=%25'), []);
+    check('an empty list says so', (await mod.textContent('.p-body')).includes('No punishments found.'), true);
+    check('the type filter', await search('type=mute'), ['Notch: Mute']);
+    check('the lifted filter', await search('state=lifted'), ['Notch: Mute']);
+    check('the expired filter', await search('state=expired'), ['jeb_: Warning']);
+    check('the active filter leaves out kicks', [(await search('state=active')).slice(0, 3), await rows(mod).count()], [['Notch: Ban', 'Unknown player: Deportation', 'Filler: Ban'], 25]);
+    check('unknown filters are ignored', (await search('type=fine&state=x')).length, 25);
+    sql(`UPDATE xf_mcn_craftlink_link SET minecraft_name='Renamed' WHERE minecraft_uuid='${NOTCH}'`);
+    check("a search finds the player's current name too", await search('name=ren'), ['Notch: Ban', 'Notch: Mute']);
+
+    await mod.goto(portal);
+    await mod.fill('.mcnCraftlinkFilters input[name=name]', 'fill');
+    await mod.selectOption('.mcnCraftlinkFilters select[name=type]', 'ban');
+    await Promise.all([mod.waitForNavigation(), mod.click('.mcnCraftlinkFilters button')]);
+    check('the form searches', [await rows(mod).count(), new Set(await listed(mod))], [25, new Set(['Filler: Ban'])]);
+    await Promise.all([mod.waitForNavigation(), mod.click('.pageNav-jump--next >> visible=true')]);
+    check('page 2 keeps the filters', await listed(mod), ['Filler: Ban', 'Filler: Ban']);
+    check('the form still shows them', [await mod.inputValue('.mcnCraftlinkFilters input[name=name]'), await mod.inputValue('.mcnCraftlinkFilters select[name=type]')], ['fill', 'ban']);
+
+    check('a player page opens', (await mod.goto(playerUrl(NOTCH))).status(), 200);
+    check('it lists only that player', await rows(mod).count(), 2);
+    check('it links to the forum profile', await mod.locator(`.p-body-inner a[href*="members/cl_player.${userId('cl_player')}/"]`).count() > 0, true);
+    check('Punishments is selected on a player page', await selected(), 1);
+    check('a player page has a breadcrumb to the portal', await mod.locator('.p-breadcrumbs a[href$="punishments/"]').count() > 0, true);
+    check('a player page is not indexed', await mod.locator('meta[name=robots][content=noindex]').count(), 1);
+    await mod.goto(playerUrl(JEB));
+    check('an unlinked player has no profile link', await mod.locator('.p-body-inner a[href*="members/"]').count(), 0);
+    check('a player without punishments is a 404', (await mod.goto(playerUrl('33333333-3333-4333-8333-333333333333'))).status(), 404);
+
+    for (const url of [portal, playerUrl(NOTCH)]) {
+      await mod2.goto(url);
+      const html = await mod2.locator('.p-body-main').innerHTML();
+      // jeb_ is also a punished player on the portal, so look for who gave and lifted.
+      check('staff names need their own permission', [html.includes('By '), html.includes('Lifted by')], [false, false]);
+    }
+
+    sql(`UPDATE xf_mcn_craftlink_link SET minecraft_name='Notch' WHERE minecraft_uuid='${NOTCH}'`);
+    addPunishment(33, { reason: 'A long reason that staff typed out in full, with a link https://example.com/' + 'x'.repeat(120), start_date: now - 50, end_date: now + 86400 * 30 });
+    await shots(mod, 'punishments_portal', portal, 'cl_mod');
+    await shots(mod, 'punishments_player', playerUrl(NOTCH), 'cl_mod');
+
+    check('no JavaScript errors', [guest, member, mod, mod2].flatMap(p => p.errors), []);
+    check('no new server errors', errorLogCount(), errorsBefore);
+  } finally {
+    await browser.close();
+    sql('DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_punishment');
+  }
+});

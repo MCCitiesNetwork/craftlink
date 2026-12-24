@@ -1,0 +1,35 @@
+<xf:title page="{$page}">{{ phrase('nav.mcnCraftlinkPunishments') }}</xf:title>
+
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:css src="mcn_craftlink.less" />
+
+<div class="block">
+	<div class="block-container">
+		<xf:form action="{{ link('punishments') }}" method="get" class="mcnCraftlinkFilters">
+			<xf:textbox name="name" value="{$filters.name}" type="search" maxlength="17"
+				placeholder="{{ phrase('mcn_craftlink_minecraft_name') }}" aria-label="{{ phrase('mcn_craftlink_minecraft_name') }}" />
+			<xf:select name="type" value="{$filters.type}" aria-label="{{ phrase('mcn_craftlink_punishment_type') }}">
+				<xf:option value="">{{ phrase('mcn_craftlink_all_types') }}</xf:option>
+				<xf:foreach loop="$types" value="$type">
+					<xf:option value="{$type}">{{ phrase_dynamic('mcn_craftlink_punishment_' . $type) }}</xf:option>
+				</xf:foreach>
+			</xf:select>
+			<xf:select name="state" value="{$filters.state}" aria-label="{{ phrase('mcn_craftlink_punishment_state') }}">
+				<xf:option value="">{{ phrase('mcn_craftlink_all_states') }}</xf:option>
+				<xf:foreach loop="$states" value="$state">
+					<xf:option value="{$state}">{{ phrase_dynamic('mcn_craftlink_punishment_' . $state) }}</xf:option>
+				</xf:foreach>
+			</xf:select>
+			<xf:button type="submit" class="button--primary" icon="search">{{ phrase('search') }}</xf:button>
+		</xf:form>
+		<div class="block-body">
+			<xf:if is="$punishments is not empty">
+				<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
+					arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" />
+			<xf:else />
+				<div class="block-row">{{ phrase('mcn_craftlink_no_punishments') }}</div>
+			</xf:if>
+		</div>
+	</div>
+	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="punishments" params="{$filters}" wrapperclass="block-outer block-outer--after" />
+</div>

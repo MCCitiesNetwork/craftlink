@@ -6,6 +6,8 @@
   <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="20070" version_string="0.2.0"><![CDATA[CraftLink: remove expired link codes and old failed jobs]]></phrase>
   <phrase title="mcn_craftlink_add_mapping" version_id="20070" version_string="0.2.0"><![CDATA[Add mapping]]></phrase>
   <phrase title="mcn_craftlink_admin_link_explain" version_id="20070" version_string="0.2.0"><![CDATA[Fill both to link this member, or clear both to unlink.]]></phrase>
+  <phrase title="mcn_craftlink_all_states" version_id="20070" version_string="0.2.0"><![CDATA[All states]]></phrase>
+  <phrase title="mcn_craftlink_all_types" version_id="20070" version_string="0.2.0"><![CDATA[All types]]></phrase>
   <phrase title="mcn_craftlink_already_linked" version_id="20070" version_string="0.2.0"><![CDATA[This Minecraft account is already linked to {forum_username}.]]></phrase>
   <phrase title="mcn_craftlink_already_linked_other" version_id="20070" version_string="0.2.0"><![CDATA[That Minecraft account is already linked to another forum account.]]></phrase>
   <phrase title="mcn_craftlink_already_linked_you" version_id="20070" version_string="0.2.0"><![CDATA[Your forum account is already linked to a Minecraft account.]]></phrase>
@@ -14,6 +16,7 @@
   <phrase title="mcn_craftlink_edit_mapping" version_id="20070" version_string="0.2.0"><![CDATA[Edit mapping]]></phrase>
   <phrase title="mcn_craftlink_forum_groups" version_id="20070" version_string="0.2.0"><![CDATA[Forum groups]]></phrase>
   <phrase title="mcn_craftlink_forum_groups_explain" version_id="20070" version_string="0.2.0"><![CDATA[Linked members who hold the LuckPerms group, or are on the track, get these as secondary groups. Members who don't, lose them.]]></phrase>
+  <phrase title="mcn_craftlink_forum_profile" version_id="20070" version_string="0.2.0"><![CDATA[Forum profile]]></phrase>
   <phrase title="mcn_craftlink_group_missing" version_id="20070" version_string="0.2.0"><![CDATA[Deleted forum group]]></phrase>
   <phrase title="mcn_craftlink_group_sync" version_id="20070" version_string="0.2.0"><![CDATA[CraftLink group sync]]></phrase>
   <phrase title="mcn_craftlink_head_custom" version_id="20070" version_string="0.2.0"><![CDATA[Custom address]]></phrase>
@@ -43,6 +46,12 @@
   <phrase title="mcn_craftlink_join_stuck" version_id="20070" version_string="0.2.0"><![CDATA[Stuck?]]></phrase>
   <phrase title="mcn_craftlink_join_title" version_id="20070" version_string="0.2.0"><![CDATA[How to join]]></phrase>
   <phrase title="mcn_craftlink_lease_not_held" version_id="20070" version_string="0.2.0"><![CDATA[Another game server is syncing punishments.]]></phrase>
+  <phrase title="mcn_craftlink_length_day" version_id="20070" version_string="0.2.0"><![CDATA[1 day]]></phrase>
+  <phrase title="mcn_craftlink_length_days" version_id="20070" version_string="0.2.0"><![CDATA[{count} days]]></phrase>
+  <phrase title="mcn_craftlink_length_hour" version_id="20070" version_string="0.2.0"><![CDATA[1 hour]]></phrase>
+  <phrase title="mcn_craftlink_length_hours" version_id="20070" version_string="0.2.0"><![CDATA[{count} hours]]></phrase>
+  <phrase title="mcn_craftlink_length_minute" version_id="20070" version_string="0.2.0"><![CDATA[1 minute]]></phrase>
+  <phrase title="mcn_craftlink_length_minutes" version_id="20070" version_string="0.2.0"><![CDATA[{count} minutes]]></phrase>
   <phrase title="mcn_craftlink_link_account" version_id="20070" version_string="0.2.0"><![CDATA[Link account]]></phrase>
   <phrase title="mcn_craftlink_link_guest_question" version_id="20070" version_string="0.2.0"><![CDATA[Link Minecraft account <b>{name}</b> to a forum account.]]></phrase>
   <phrase title="mcn_craftlink_link_question" version_id="20070" version_string="0.2.0"><![CDATA[Link Minecraft account <b>{name}</b> to <b>{username}</b>?]]></phrase>
@@ -55,10 +64,25 @@
   <phrase title="mcn_craftlink_minecraft_name" version_id="20070" version_string="0.2.0"><![CDATA[Minecraft name]]></phrase>
   <phrase title="mcn_craftlink_minecraft_uuid" version_id="20070" version_string="0.2.0"><![CDATA[Minecraft UUID]]></phrase>
   <phrase title="mcn_craftlink_no_mappings" version_id="20070" version_string="0.2.0"><![CDATA[No mappings yet. Add one to give forum groups to players who hold a LuckPerms group or are on a LuckPerms track.]]></phrase>
+  <phrase title="mcn_craftlink_no_punishments" version_id="20070" version_string="0.2.0"><![CDATA[No punishments found.]]></phrase>
   <phrase title="mcn_craftlink_not_linked" version_id="20070" version_string="0.2.0"><![CDATA[Not linked. Type /link in game to link your account.]]></phrase>
   <phrase title="mcn_craftlink_not_linked_api" version_id="20070" version_string="0.2.0"><![CDATA[This Minecraft account is not linked to a forum account.]]></phrase>
+  <phrase title="mcn_craftlink_permanent" version_id="20070" version_string="0.2.0"><![CDATA[Permanent]]></phrase>
   <phrase title="mcn_craftlink_players_count" version_id="20070" version_string="0.2.0"><![CDATA[{online} / {max} players]]></phrase>
   <phrase title="mcn_craftlink_players_total" version_id="20070" version_string="0.2.0"><![CDATA[{count} players online]]></phrase>
+  <phrase title="mcn_craftlink_punishment_active" version_id="20070" version_string="0.2.0"><![CDATA[Active]]></phrase>
+  <phrase title="mcn_craftlink_punishment_ban" version_id="20070" version_string="0.2.0"><![CDATA[Ban]]></phrase>
+  <phrase title="mcn_craftlink_punishment_by" version_id="20070" version_string="0.2.0"><![CDATA[By {name}]]></phrase>
+  <phrase title="mcn_craftlink_punishment_deportation" version_id="20070" version_string="0.2.0"><![CDATA[Deportation]]></phrase>
+  <phrase title="mcn_craftlink_punishment_expired" version_id="20070" version_string="0.2.0"><![CDATA[Expired]]></phrase>
+  <phrase title="mcn_craftlink_punishment_kick" version_id="20070" version_string="0.2.0"><![CDATA[Kick]]></phrase>
+  <phrase title="mcn_craftlink_punishment_lifted" version_id="20070" version_string="0.2.0"><![CDATA[Lifted]]></phrase>
+  <phrase title="mcn_craftlink_punishment_lifted_by" version_id="20070" version_string="0.2.0"><![CDATA[Lifted by {name}]]></phrase>
+  <phrase title="mcn_craftlink_punishment_mute" version_id="20070" version_string="0.2.0"><![CDATA[Mute]]></phrase>
+  <phrase title="mcn_craftlink_punishment_state" version_id="20070" version_string="0.2.0"><![CDATA[State]]></phrase>
+  <phrase title="mcn_craftlink_punishment_type" version_id="20070" version_string="0.2.0"><![CDATA[Type]]></phrase>
+  <phrase title="mcn_craftlink_punishment_warn" version_id="20070" version_string="0.2.0"><![CDATA[Warning]]></phrase>
+  <phrase title="mcn_craftlink_punishments_of" version_id="20070" version_string="0.2.0"><![CDATA[Punishments: {name}]]></phrase>
   <phrase title="mcn_craftlink_recomputing_groups" version_id="20070" version_string="0.2.0"><![CDATA[Updating CraftLink forum groups]]></phrase>
   <phrase title="mcn_craftlink_register_will_link" version_id="20070" version_string="0.2.0"><![CDATA[Your Minecraft account <b>{name}</b> will be linked to this forum account.]]></phrase>
   <phrase title="mcn_craftlink_resync_all" version_id="20070" version_string="0.2.0"><![CDATA[Resync all linked players]]></phrase>
@@ -73,7 +97,10 @@
   <phrase title="mcn_craftlink_source_name_explain" version_id="20070" version_string="0.2.0"><![CDATA[The group or track name as LuckPerms shows it, such as vip.]]></phrase>
   <phrase title="mcn_craftlink_source_track" version_id="20070" version_string="0.2.0"><![CDATA[LuckPerms track]]></phrase>
   <phrase title="mcn_craftlink_source_type" version_id="20070" version_string="0.2.0"><![CDATA[Map a]]></phrase>
+  <phrase title="mcn_craftlink_unknown_player" version_id="20070" version_string="0.2.0"><![CDATA[Unknown player]]></phrase>
   <phrase title="mcn_craftlink_unlink_question" version_id="20070" version_string="0.2.0"><![CDATA[Unlink Minecraft account <b>{name}</b> from your forum account?]]></phrase>
+  <phrase title="mcn_craftlink_viewing_punishments" version_id="20070" version_string="0.2.0"><![CDATA[Viewing punishments]]></phrase>
+  <phrase title="nav.mcnCraftlinkPunishments" version_id="20070" version_string="0.2.0"><![CDATA[Punishments]]></phrase>
   <phrase title="option.mcnCraftlinkAllowUnlink" version_id="20070" version_string="0.2.0"><![CDATA[Members can unlink their Minecraft account]]></phrase>
   <phrase title="option.mcnCraftlinkCodeLifetime" version_id="20070" version_string="0.2.0"><![CDATA[Link code lifetime]]></phrase>
   <phrase title="option.mcnCraftlinkDiscordUrl" version_id="20070" version_string="0.2.0"><![CDATA[Discord link]]></phrase>

@@ -25,6 +25,18 @@ class User extends XFCP_User
 		return $structure;
 	}
 
+	/** Whether this user may open the punishments portal and players' pages. */
+	public function canViewCraftLinkPunishments(): bool
+	{
+		return $this->hasPermission('mcnCraftlink', 'viewPunishments');
+	}
+
+	/** Whether this user may see who gave and lifted punishments. */
+	public function canViewCraftLinkPunishmentStaff(): bool
+	{
+		return $this->hasPermission('mcnCraftlink', 'viewPunishmentStaff');
+	}
+
 	/** Whether the visitor may ask the game servers to report this member's groups again: those who can edit the member. */
 	public function canResyncCraftLink(): bool
 	{

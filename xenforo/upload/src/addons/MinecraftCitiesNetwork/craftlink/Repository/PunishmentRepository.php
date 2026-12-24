@@ -4,14 +4,17 @@ namespace MinecraftCitiesNetwork\craftlink\Repository;
 
 use MinecraftCitiesNetwork\craftlink\Helper\MinecraftId;
 use XF\Db\AbstractAdapter;
+use XF\Mvc\Entity\Finder;
 use XF\Mvc\Entity\Repository;
 
-/** Stores the punishments game servers send. */
+/** Stores the punishments game servers send, and finds them for the portal. */
 class PunishmentRepository extends Repository
 {
 	public const TABLE = 'xf_mcn_craftlink_punishment';
 	public const SOURCES = ['libertybans'];
 	public const TYPES = ['ban', 'mute', 'warn', 'kick', 'deportation'];
+	/** Entity\Punishment::getState()'s values. */
+	public const STATES = ['active', 'expired', 'lifted'];
 	/** The latest time an int column holds. end_date is a bigint, for bans that last longer. */
 	public const MAX_DATE = 4294967295;
 
@@ -65,6 +68,44 @@ class PunishmentRepository extends Repository
 		}, AbstractAdapter::ALLOW_DEADLOCK_RERUN);
 
 		return null;
+	}
+
+	/** Newest first, with the player's link for their current name. */
+	public function findForList(): Finder
+	{
+		return $this->finder('MinecraftCitiesNetwork\craftlink:Punishment')
+			->with('Link')
+			->order([['start_date', 'DESC'], ['source_id', 'DESC']]);
+	}
+
+	/** @param array{name?: string, type?: string, state?: string} $filters unknown values are ignored */
+	public function applyFilters(Finder $finder, array $filters): Finder
+	{
+		$name = $filters['name'] ?? '';
+		if ($name !== '')
+		{
+			$like = $finder->escapeLike($name, '?%');
+			$finder->whereOr(['minecraft_name', 'LIKE', $like], ['Link.minecraft_name', 'LIKE', $like]);
+		}
+		$type = $filters['type'] ?? '';
+		if (in_array($type, self::TYPES, true))
+		{
+			$finder->where('punishment_type', $type);
+		}
+		$state = $filters['state'] ?? '';
+		if (in_array($state, self::STATES, true))
+		{
+			$finder->where('punishment_type', '<>', 'kick')->where('is_lifted', $state === 'lifted' ? 1 : 0);
+			if ($state === 'expired')
+			{
+				$finder->where('end_date', '>', 0)->where('end_date', '<=', \XF::$time);
+			}
+			else if ($state === 'active')
+			{
+				$finder->whereOr(['end_date', '=', 0], ['end_date', '>', \XF::$time]);
+			}
+		}
+		return $finder;
 	}
 
 	/** @param int[] $sourceIds */

@@ -30,6 +30,20 @@ class Dev
 		$user->save();
 	}
 
+	/** Makes the user and gives them exactly these mcnCraftlink permissions (comma-separated, or none), on top of their groups'. */
+	public static function makeModerator(string $name, string $permissions = ''): void
+	{
+		self::makeUser($name);
+		$values = array_fill_keys(['viewPunishments', 'viewPunishmentStaff', 'viewDeportedNotice'], 'unset');
+		foreach (array_filter(explode(',', $permissions)) as $permission)
+		{
+			$values[$permission] = 'allow';
+		}
+		$updater = \XF::service('XF:UpdatePermissions');
+		$updater->setUser(\XF::em()->findOne('XF:User', ['username' => $name]))->setGlobal();
+		$updater->updatePermissions(['mcnCraftlink' => $values]);
+	}
+
 	public static function deleteUser(string $name): void
 	{
 		$user = \XF::em()->findOne('XF:User', ['username' => $name]);

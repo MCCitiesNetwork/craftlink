@@ -575,7 +575,7 @@ public static function states(): array
 	</xf:foreach>
 </xf:macro>
 ```
-  In the LESS, `.mcnCraftlinkPunishment` is a grid of `180px 1fr auto 80px`, with `overflow-wrap: anywhere` on the reason. Below `@xf-responsiveMedium` it has two columns: player and state on the first line, then what and meta, each at full width. Without the player column (player page and profile tab), it starts at the second column.
+  In the LESS, `.mcnCraftlinkPunishment` is a grid of three columns: player (180px), then what with meta under it, then state. The row's own clearfix is hidden, because it would take up cells, and the reason has `overflow-wrap: anywhere`. Below `@xf-responsiveMedium`, player and state share the first line, then what and meta, each at full width. Without the player column (player page and profile tab), it has two columns.
 - [ ] The portal's filters are one line above the list: the name box, the type and state selects, and a **Search** button, in a plain GET form without the `ajax` attribute. Use `<xf:pagenav>` with the filters as its params, and "No punishments found." when empty. Put `<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>` on both pages.
 - [ ] Add the phrases: the five types (Ban, Mute, Warning, Kick, Deportation), the three states, `_by` ("By {name}"), `_lifted_by` ("Lifted by {name}"), Unknown player, Permanent, singular and plural day, hour and minute, the filter labels and the empty text.
 - [ ] Refresh the forum. Run the data check, PHPUnit and `npx playwright test punishments`. Expect PASS.

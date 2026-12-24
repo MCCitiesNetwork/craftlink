@@ -1,0 +1,31 @@
+<xf:macro id="list" arg-punishments="!" arg-showStaff="!" arg-showPlayer="{{ true }}" arg-canOpenPlayer="{{ true }}">
+	<xf:css src="mcn_craftlink.less" />
+	<xf:foreach loop="$punishments" value="$punishment">
+		<xf:set var="$state" value="{{ $punishment.getState() }}" />
+		<div class="block-row block-row--separated mcnCraftlinkPunishment {{ $showPlayer ? '' : 'mcnCraftlinkPunishment--onePlayer' }}">
+			<xf:if is="$showPlayer">
+				<div class="mcnCraftlinkPunishment-player">
+					<img class="mcnCraftlinkPlayer-head" src="{{ $punishment.getHeadUrl(24) }}" width="24" height="24" alt="" loading="lazy" />
+					<xf:if is="$canOpenPlayer">
+						<a href="{{ link('punishments/player', $punishment) }}">{{ $punishment.getPlayerName() }}</a>
+					<xf:else />
+						{{ $punishment.getPlayerName() }}
+					</xf:if>
+				</div>
+			</xf:if>
+			<div class="mcnCraftlinkPunishment-what">
+				<strong>{{ phrase_dynamic('mcn_craftlink_punishment_' . $punishment.punishment_type) }}</strong>
+				<xf:if is="$punishment.reason">{$punishment.reason}</xf:if>
+			</div>
+			<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
+				<li><xf:date time="{$punishment.start_date}" /></li>
+				<xf:if is="$punishment.getLength()"><li>{{ $punishment.getLength() }}</li></xf:if>
+				<xf:if is="$showStaff && $punishment.staff_name"><li>{{ phrase('mcn_craftlink_punishment_by', {'name': $punishment.staff_name}) }}</li></xf:if>
+				<xf:if is="$showStaff && $state == 'lifted' && $punishment.lifted_by_name"><li>{{ phrase('mcn_craftlink_punishment_lifted_by', {'name': $punishment.lifted_by_name}) }}</li></xf:if>
+			</ul>
+			<div class="mcnCraftlinkPunishment-state">
+				<xf:if is="$state"><span class="label {{ $state == 'active' ? 'label--red' : 'label--subtle' }}">{{ phrase_dynamic('mcn_craftlink_punishment_' . $state) }}</span></xf:if>
+			</div>
+		</div>
+	</xf:foreach>
+</xf:macro>

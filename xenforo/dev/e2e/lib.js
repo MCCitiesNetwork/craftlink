@@ -98,6 +98,13 @@ const withOptions = async (options, fn) => {
 const group = title => Number(dev('makeGroup', title));
 const secondary = name => sql(`SELECT secondary_group_ids FROM xf_user WHERE username='${name}'`).split(',').filter(Boolean).map(Number).sort((a, b) => a - b);
 const linkPlayer = (userIdValue, uuid, name) => sql(`INSERT INTO xf_mcn_craftlink_link (user_id, minecraft_uuid, minecraft_name, link_date) VALUES (${userIdValue}, '${uuid}', '${name}', UNIX_TIMESTAMP())`);
+// A stored punishment: by default a permanent ban of Notch by jeb_, a day ago.
+const addPunishment = (id, values = {}) => {
+  const row = { source: 'libertybans', source_id: id, punishment_type: 'ban', minecraft_uuid: NOTCH, minecraft_name: 'Notch', reason: 'Griefing',
+    staff_uuid: JEB, staff_name: 'jeb_', start_date: Math.floor(Date.now() / 1000) - 86400, end_date: 0, is_lifted: 0, report_date: 1, ...values };
+  const quoted = Object.values(row).map(v => typeof v === 'number' ? v : `'${v.replace(/[\\']/g, '\\$&')}'`);
+  sql(`INSERT INTO xf_mcn_craftlink_punishment (${Object.keys(row).join(', ')}) VALUES (${quoted.join(', ')})`);
+};
 // A fresh /link code made by test server A, replacing any code for the same player.
 const newCode = (uuid, name, expires = 'UNIX_TIMESTAMP()+600') => {
   const code = require('crypto').randomBytes(16).toString('hex');
@@ -129,4 +136,4 @@ const submitForm = async (page, formSelector) => {
 };
 module.exports = { D, E, sql, php, check, apiCall, keyOf, idOf, launch, pub, acp, userId, phrase,
   errorLogCount, text, openPage, login, acpLogin, shots, NOTCH, JEB, reset, dev, withOptions, group,
-  secondary, linkPlayer, newCode, linkUrl, shows, submitForm, jobs, postWithToken };
+  secondary, linkPlayer, addPunishment, newCode, linkUrl, shows, submitForm, jobs, postWithToken };

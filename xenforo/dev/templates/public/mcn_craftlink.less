@@ -146,3 +146,86 @@
 	color: @xf-textColorMuted;
 	line-height: 1.8;
 }
+
+// The punishments portal: the search and filters on one line above the list.
+.mcnCraftlinkFilters
+{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: @xf-paddingLarge;
+	border-bottom: 1px solid @xf-borderColorLight;
+
+	.input
+	{
+		flex: 1 1 140px;
+		width: auto;
+		min-width: 0;
+	}
+}
+
+// One punishment: the player, what and why with the details under it, and its state.
+.mcnCraftlinkPunishment
+{
+	display: grid;
+	grid-template-columns: 180px minmax(0, 1fr) auto;
+	grid-template-areas: "player what state" "player meta state";
+	align-items: center;
+	gap: 2px 16px;
+
+	&--onePlayer
+	{
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: "what state" "meta state";
+	}
+
+	// The row's clearfix would take up cells of the grid.
+	&:before,
+	&:after
+	{
+		display: none;
+	}
+}
+
+.mcnCraftlinkPunishment-player
+{
+	grid-area: player;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	font-weight: @xf-fontWeightHeavy;
+
+	> a
+	{
+		min-width: 0;
+		.m-overflowEllipsis();
+	}
+}
+
+.mcnCraftlinkPunishment-what
+{
+	grid-area: what;
+	overflow-wrap: anywhere;
+}
+
+.mcnCraftlinkPunishment-meta
+{
+	grid-area: meta;
+	color: @xf-textColorMuted;
+	font-size: @xf-fontSizeSmall;
+}
+
+.mcnCraftlinkPunishment-state
+{
+	grid-area: state;
+}
+
+@media (max-width: @xf-responsiveMedium)
+{
+	.mcnCraftlinkPunishment:not(.mcnCraftlinkPunishment--onePlayer)
+	{
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: "player state" "what what" "meta meta";
+	}
+}
