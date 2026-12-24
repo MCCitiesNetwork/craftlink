@@ -25,7 +25,10 @@ class PollLoopTest {
     private final ScheduledThreadPoolExecutor pool = new ScheduledThreadPoolExecutor(1);
     private Runnable followUp = () -> { };
     private final Poller poller = new Poller(this.forum, new JobDispatcher(this.forum, Map.of(), Map.of(), this.log.logger),
-            List.of(stopping -> this.followUp.run()), new Backoff(() -> 10), Clock.systemUTC(), this.log.logger);
+            List.of(stopping -> {
+                this.followUp.run();
+                return false;
+            }), new Backoff(() -> 10), Clock.systemUTC(), this.log.logger);
     private final PollLoop loop = new PollLoop(this.pool, this.poller, this.log.logger);
 
     @AfterEach

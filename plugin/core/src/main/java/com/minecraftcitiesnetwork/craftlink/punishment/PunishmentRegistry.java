@@ -1,0 +1,82 @@
+package com.minecraftcitiesnetwork.craftlink.punishment;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/** Thread-safe. Modules add what they offer, and report events; the sync empties the events each cycle. */
+public final class PunishmentRegistry {
+
+    private @Nullable PunishmentSource source;
+    private @Nullable PunishmentLabeller labeller;
+    private final Map<Long, PunishmentRecord> changed = new LinkedHashMap<>();
+    private final List<DeportationEvent> deportationEvents = new ArrayList<>();
+
+    /** @param source null removes it */
+    public synchronized void source(@Nullable PunishmentSource source) {
+        this.source = source;
+    }
+
+    /** @param labeller null removes it */
+    public synchronized void labeller(@Nullable PunishmentLabeller labeller) {
+        this.labeller = labeller;
+    }
+
+    /** Reports a new or lifted punishment. A later report of the same ID replaces the earlier. */
+    public synchronized void changed(@NotNull PunishmentRecord record) {
+        this.changed.put(record.id(), record);
+    }
+
+    public synchronized void deported(@NotNull UUID player) {
+        this.deportationEvents.add(new Deported(player));
+    }
+
+    /** @param by who ended the player's deportation */
+    public synchronized void released(@NotNull UUID player, @NotNull UUID by, @NotNull Instant at) {
+        this.deportationEvents.add(new Released(player, by, at));
+    }
+
+    /** Whether something recognises punishments that nothing supplies. */
+    public synchronized boolean labellerWithoutSource() {
+        return this.labeller != null && this.source == null;
+    }
+
+    synchronized @Nullable PunishmentSource source() {
+        return this.source;
+    }
+
+    synchronized @Nullable PunishmentLabeller labeller() {
+        return this.labeller;
+    }
+
+    /** Empties the reported punishments. */
+    synchronized @NotNull List<PunishmentRecord> takeChanged() {
+        List<PunishmentRecord> taken = List.copyOf(this.changed.values());
+        this.changed.clear();
+        return taken;
+    }
+
+    /** Empties the deportation events, oldest first. */
+    synchronized @NotNull List<DeportationEvent> takeDeportationEvents() {
+        List<DeportationEvent> taken = List.copyOf(this.deportationEvents);
+        this.deportationEvents.clear();
+        return taken;
+    }
+
+    /** Something that happened to a player, whose mute the sync still has to find. */
+    sealed interface DeportationEvent {
+
+        @NotNull UUID player();
+    }
+
+    record Deported(@NotNull UUID player) implements DeportationEvent {
+    }
+
+    record Released(@NotNull UUID player, @NotNull UUID by, @NotNull Instant at) implements DeportationEvent {
+    }
+}

@@ -106,7 +106,15 @@ public final class CraftLinkPlugin extends JavaPlugin {
         // New each time the plugin enables, and kept through a reload, so the forum can tell servers sharing a key apart.
         StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock), clock,
                 UUID.randomUUID(), getLogger());
-        Poller poller = new Poller(forum, dispatcher, List.of(groups::flush, stopping -> status.report()),
+        Poller poller = new Poller(forum, dispatcher, List.of(
+                stopping -> {
+                    groups.flush(stopping);
+                    return false;
+                },
+                stopping -> {
+                    status.report();
+                    return false;
+                }),
                 new Backoff(() -> this.settings.get().pollIntervalSeconds()), clock, getLogger());
         this.poller = poller;
 

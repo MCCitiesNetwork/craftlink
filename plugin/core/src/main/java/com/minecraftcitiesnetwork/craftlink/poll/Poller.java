@@ -37,7 +37,7 @@ public final class Poller {
      */
     public static final int CLAIM_LIMIT_WITHOUT_BATCH = 20;
     /**
-     * The wait before the next cycle when more jobs are likely waiting: short, so a backlog drains
+     * The wait before the next cycle when more work is likely waiting: short, so a backlog drains
      * quickly, but not none, so a long backlog stays under the rate limits often found in front of a
      * forum (about three requests a cycle).
      */
@@ -168,9 +168,9 @@ public final class Poller {
      * follow-ups. While a full batch of reports is still owed, nothing is claimed: more jobs whose
      * reports can't land would only add to them.
      *
-     * @return whether more jobs are likely waiting, so the next cycle can start soon: the batch was
+     * @return whether more is likely waiting, so the next cycle can start soon: the batch of jobs was
      *         full and none met an outage (a batch an outage stopped is still held, so claiming again
-     *         at once would only loop)
+     *         at once would only loop), or a follow-up has more to do
      */
     private boolean cycle() {
         // First, so a job whose work ran here is reported before it can be claimed again.
@@ -188,7 +188,7 @@ public final class Poller {
                 break;
             }
             try {
-                followUp.run(this::stopping);
+                moreWaiting |= followUp.run(this::stopping);
             } catch (Outage met) {
                 heldUp = met.getMessage();
             }
@@ -235,8 +235,11 @@ public final class Poller {
     @FunctionalInterface
     public interface FollowUp {
 
-        /** @param stopping whether CraftLink is stopping, so long work can end early */
-        void run(@NotNull BooleanSupplier stopping);
+        /**
+         * @param stopping whether CraftLink is stopping, so long work can end early
+         * @return whether more work is waiting, so the next cycle can start soon
+         */
+        boolean run(@NotNull BooleanSupplier stopping);
     }
 
     private void recordSuccess() {

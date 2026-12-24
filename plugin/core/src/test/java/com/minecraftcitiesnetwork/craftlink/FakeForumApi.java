@@ -14,6 +14,7 @@ import com.minecraftcitiesnetwork.craftlink.forum.PunishmentLease;
 import com.minecraftcitiesnetwork.craftlink.forum.PunishmentReply;
 import com.minecraftcitiesnetwork.craftlink.forum.PunishmentResult;
 import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
+import com.minecraftcitiesnetwork.craftlink.punishment.HistoryCursor;
 import com.minecraftcitiesnetwork.craftlink.punishment.OpenPunishment;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
 import java.time.Clock;
@@ -83,6 +84,8 @@ public final class FakeForumApi implements ForumApi {
     public Clock clock = Clock.systemUTC();
     private final Map<Long, PunishmentRecord> stored = new LinkedHashMap<>();
     private final Set<Long> removed = new TreeSet<>();
+    private @Nullable HistoryCursor cursor;
+    private boolean readEnded;
 
     /** A reply that throws this kind of failure. */
     public static <T> @NotNull Supplier<T> failing(ForumException.@NotNull Kind kind) {
@@ -153,6 +156,11 @@ public final class FakeForumApi implements ForumApi {
         this.failed.put(jobId, reason);
     }
 
+    /** A lease as the forum would give it: with the last cursor sent, and a full read until a batch ended it. */
+    public @NotNull PunishmentLease leaseFromBatches() {
+        return new PunishmentLease.Granted(this.cursor, !this.readEnded);
+    }
+
     @Override
     public @NotNull PunishmentLease leasePunishments(@NotNull String source, @NotNull UUID instance, @NotNull Set<String> labels) {
         this.leaseLabels.add(labels);
@@ -199,6 +207,11 @@ public final class FakeForumApi implements ForumApi {
             this.stored.remove(id);
             this.removed.add(id);
         });
+        if (batch.cursor() != null) {
+            this.cursor = batch.cursor();
+        }
+        // A punishment that failed to store was found, so the forum doesn't end the read yet.
+        this.readEnded |= batch.historyEnd() && results.stream().noneMatch(PunishmentResult.StoreFailed.class::isInstance);
         return new PunishmentReply.Results(results);
     }
 }

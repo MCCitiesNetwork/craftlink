@@ -37,7 +37,10 @@ class PollerTest {
     private final List<Long> handled = new ArrayList<>();
     private final List<Instant> deadlines = new ArrayList<>();
     private final List<String> followUpsRun = new ArrayList<>();
-    private Poller.FollowUp followUp = stopping -> this.followUpsRun.add("follow-up");
+    private Poller.FollowUp followUp = stopping -> {
+        this.followUpsRun.add("follow-up");
+        return false;
+    };
     private final Poller poller = poller((job, deadline) -> {
         this.handled.add(job.id());
         this.deadlines.add(deadline);
@@ -178,6 +181,7 @@ class PollerTest {
             seen.add(stopping.getAsBoolean());
             this.poller.stop();
             seen.add(stopping.getAsBoolean());
+            return false;
         };
 
         this.poller.pollOnce();
@@ -245,7 +249,10 @@ class PollerTest {
                 stopping -> {
                     throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
                 },
-                stopping -> ran.add("status")), new Backoff(() -> 10), Clock.fixed(NOW, ZoneOffset.UTC), this.log.logger);
+                stopping -> {
+                    ran.add("status");
+                    return false;
+                }), new Backoff(() -> 10), Clock.fixed(NOW, ZoneOffset.UTC), this.log.logger);
 
         List<Long> delays = List.of(outage.pollOnce(), outage.pollOnce());
 
@@ -293,6 +300,7 @@ class PollerTest {
             if (down[0]) {
                 throw new GroupSource.Unavailable("LuckPerms took over 10 seconds", new IllegalStateException());
             }
+            return false;
         };
 
         this.poller.pollOnce();
@@ -382,6 +390,7 @@ class PollerTest {
             if (down[0]) {
                 throw new GroupSource.Unavailable("storage timed out", new IllegalStateException());
             }
+            return false;
         };
         this.poller.pollOnce();
         Assertions.assertEquals("storage timed out", this.poller.status().heldUpBy());
@@ -444,6 +453,30 @@ class PollerTest {
     }
 
     @Test
+    void aFollowUpWithMoreWaitingMakesTheNextCycleStartSoon() {
+        this.followUp = stopping -> true;
+
+        Assertions.assertEquals(Poller.BATCH_PAUSE_SECONDS, this.poller.pollOnce());
+    }
+
+    @Test
+    void aFollowUpWithNothingWaitingLeavesThePollInterval() {
+        this.followUp = stopping -> false;
+
+        Assertions.assertEquals(10, this.poller.pollOnce());
+    }
+
+    @Test
+    void aFollowUpWithMoreWaitingDoesNotShortenABackoff() {
+        Poller backingOff = new Poller(this.forum, new JobDispatcher(this.forum, Map.of(), Map.of(), this.log.logger),
+                List.of(stopping -> true, stopping -> {
+                    throw new ForumException(ForumException.Kind.UNREACHABLE, "down");
+                }), new Backoff(() -> 10), Clock.fixed(NOW, ZoneOffset.UTC), this.log.logger);
+
+        Assertions.assertEquals(20, backingOff.pollOnce());
+    }
+
+    @Test
     void aBatchClaimsAsManyJobsAsTheForumAllows() {
         Assertions.assertEquals(ForumApi.BATCH_LIMIT, Poller.CLAIM_LIMIT);
     }
@@ -478,14 +511,14 @@ class PollerTest {
 
     @Test
     void aFailingFollowUpBacksOffToo() {
-        this.followUp = stopping -> FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR).run();
+        this.followUp = stopping -> FakeForumApi.<Boolean>failing(ForumException.Kind.SERVER_ERROR).get();
 
         Assertions.assertEquals(20, this.poller.pollOnce());
     }
 
     @Test
     void aKeyRejectedDuringAFollowUpStopsPolling() {
-        this.followUp = stopping -> FakeForumApi.failingCall(ForumException.Kind.KEY_REJECTED).run();
+        this.followUp = stopping -> FakeForumApi.<Boolean>failing(ForumException.Kind.KEY_REJECTED).get();
 
         this.poller.pollOnce();
         this.poller.pollOnce();
