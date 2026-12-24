@@ -232,4 +232,25 @@ class Dev
 			\XF::$time + 600,
 		]);
 	}
+
+	/** Prints an OAuth access token for this member, as if they had signed in to the bot with this scope. */
+	public static function accessToken(string $username, string $scope): void
+	{
+		$db = \XF::db();
+		$clientId = '9000000000000001';
+		$db->query("REPLACE INTO xf_oauth_client (client_id, client_secret, client_type, title, description, redirect_uris, allowed_scopes, active, creation_date)
+			VALUES (?, ?, 'confidential', 'CraftLink test client', '', '[]', ?, 1, ?)", [$clientId, bin2hex(random_bytes(16)), json_encode([$scope]), \XF::$time]);
+		$token = bin2hex(random_bytes(32));
+		$db->insert('xf_oauth_token', ['token' => $token, 'client_id' => $clientId, 'issue_date' => \XF::$time, 'last_use_date' => \XF::$time,
+			'user_id' => $db->fetchOne('SELECT user_id FROM xf_user WHERE username = ?', $username), 'expiry_date' => \XF::$time + 600,
+			'scopes' => json_encode([$scope => true])]);
+		echo $token;
+	}
+
+	public static function removeAccessTokens(): void
+	{
+		$db = \XF::db();
+		$db->delete('xf_oauth_token', "client_id = '9000000000000001'");
+		$db->delete('xf_oauth_client', "client_id = '9000000000000001'");
+	}
 }

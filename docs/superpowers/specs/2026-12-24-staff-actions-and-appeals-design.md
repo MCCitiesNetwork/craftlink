@@ -284,6 +284,15 @@ Reasons for a refusal: `expired`, `not_found`, `changed_since`, `is_deportation`
 
 A result is accepted from the server that holds the job, even after its lease or the 15 minutes, and once. The plugin keeps the whole answer until the forum takes it.
 
+### For the staff bot
+
+Staff also see and vote on appeals in Discord, through the network's own bot (the private `Utilities` repo). `docs/bot-api.md` describes the calls: list appeals, read one, vote.
+
+- **Its own scope,** `craftlink:appeals`. A game server's key can't read appeals, and the bot's can't do a game server's work.
+- **Always as a member.** The bot knows each staff member's forum account from its `/link` command. It names that member now, and can send their own OAuth sign-in later, with the same calls. The forum checks the member each time, so a Discord role gives nobody a vote.
+- **Asked, not told.** The bot already checks the forum each minute, so the forum sends no webhooks, and the bot needs no public address for this.
+- **Voting only.** Accepting can mean choosing a shorter punishment, so decisions stay on the forum.
+
 ## Data
 
 New tables, added to the install step and to `upgrade30070Step1`, and dropped on uninstall:
@@ -339,6 +348,7 @@ Actions run on the CraftLink thread, after link jobs. When LibertyBans doesn't a
 
 - **The forum can now change punishments in game.** Someone who takes over a staff account could lift bans. The separate permissions, the log and the server setting limit this. The README recommends two-step verification for staff who hold them.
 - **Codes appear in the server log,** because Paper logs the ban screen. Anyone who reads the log, or sees a screenshot, could use a live code to link that Minecraft account to their own forum account. A code works once and lasts 30 minutes, the page names the account, and an administrator can unlink a wrong one.
+- **The bot's key can act as any forum member,** as it already could before this. Once staff vote with their own sign-in, voting no longer needs that power.
 - **IP addresses still never leave the game server.** The forum stores the addresses of people who enter wrong codes, for a day.
 - **Text from players and staff** is shown as plain text, never as BB code or HTML. Links in it can be clicked.
 

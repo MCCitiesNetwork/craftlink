@@ -10,8 +10,8 @@ const php = (script, ...args) => execFileSync('php', [`${E}/${script}`, ...args.
 // A named check that lets the test carry on, so one run reports every broken check.
 const check = (n, a, e) => expect.soft(a, n).toEqual(e);
 // Calls the add-on's API the way the plugin does: index.php?api/craftlink/<route>, JSON bodies.
-const apiCall = async (method, route, key, body) => {
-  const headers = key ? { 'XF-Api-Key': key } : {};
+const apiCall = async (method, route, key, body, extraHeaders = {}) => {
+  const headers = { ...(key ? { 'XF-Api-Key': key } : {}), ...extraHeaders };
   if (body) headers['Content-Type'] = 'application/json';
   const r = await fetch(`http://127.0.0.1:8099/index.php?api/craftlink/${route}`,
     { method, headers, body: body ? JSON.stringify(body) : undefined });

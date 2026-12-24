@@ -12,7 +12,8 @@ foreach (['cl_player', 'cl_other'] as $name)
 	\MinecraftCitiesNetwork\craftlink\Dev::makeUser($name);
 }
 
-$keys = ['CraftLink test A' => ['craftlink:server'], 'CraftLink test B' => ['craftlink:server'], 'CraftLink test no scope' => []];
+$keys = ['CraftLink test A' => ['craftlink:server'], 'CraftLink test B' => ['craftlink:server'], 'CraftLink test no scope' => [],
+	'CraftLink test bot' => ['craftlink:appeals']];
 foreach ($keys as $title => $scopes)
 {
 	if (XF::em()->findOne('XF:ApiKey', ['title' => $title]))
@@ -21,7 +22,8 @@ foreach ($keys as $title => $scopes)
 	}
 	$manager = XF::service('XF:ApiKey\Manager', XF::em()->create('XF:ApiKey'));
 	$manager->setTitle($title);
-	$manager->setKeyType('guest');
+	// The bot reads and votes as different members, which only a super user key can.
+	$manager->setKeyType($title === 'CraftLink test bot' ? 'super' : 'guest');
 	$manager->setScopes(false, $scopes);
 	$manager->save();
 }

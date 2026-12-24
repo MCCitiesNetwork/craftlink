@@ -11,6 +11,7 @@ One repo, two halves that ship together under one version number. The design is 
   - `modules/libertybans` and `modules/deportation`: feature modules, a jar each. They register with `PunishmentRegistry` in `core`. Only a module's binding class may name the other plugin's types.
 - `xenforo/`: the XenForo add-on `MinecraftCitiesNetwork/craftlink`. Its PHP is in `xenforo/upload/src/addons/MinecraftCitiesNetwork/craftlink/`, linked into the test forum.
 - `contract/`: the API. Both halves test against `contract/v1/*.json`.
+- `docs/bot-api.md`: the forum's API for the network's Discord bot, which lives in another repo.
 - `scripts/scrub-check.sh`: run before every commit.
 
 ## Commands
@@ -33,7 +34,7 @@ One repo, two halves that ship together under one version number. The design is 
 The add-on has two kinds of test:
 
 - **PHPUnit** (`xenforo/php-tests`): the API endpoints, the job queue, group sync, the recompute job, storing punishments and their sync, and user deletion. They boot the forum in-process through `hampel/xenforo-test-framework`, run each test in a transaction that is rolled back, and clear CraftLink's tables first. Assert API error codes, not phrase text: the plugin branches on the codes. Never save an `XF:UserGroup` in a test; it rebuilds permissions and commits the transaction, so insert the row instead.
-- **Playwright tests** (`xenforo/dev/e2e/*.spec.js`, run by `@playwright/test`, one at a time), for what needs a real request or a browser: `install`, `api_http` (the JSON wire format against `contract/v1`, keys on a private or closed forum, two servers claiming at once), `link_page`, `register`, `account`, `resync`, `acp`, `acp_groups`, `acp_punishments`, `punishments`, `display`, `widget` and `import`. Each resets its own data, so a retry starts clean. `check(name, actual, expected)` is a soft assertion: a test reports every broken check, not only the first. Minecraft head images are answered locally, so the tests don't reach mc-heads.net. `uninstall_check.sh` runs after an uninstall.
+- **Playwright tests** (`xenforo/dev/e2e/*.spec.js`, run by `@playwright/test`, one at a time), for what needs a real request or a browser: `install`, `api_http` (the JSON wire format against `contract/v1`, keys on a private or closed forum, two servers claiming at once), `bot_api`, `link_page`, `register`, `account`, `resync`, `acp`, `acp_groups`, `acp_punishments`, `punishments`, `display`, `widget` and `import`. Each resets its own data, so a retry starts clean. `check(name, actual, expected)` is a soft assertion: a test reports every broken check, not only the first. Minecraft head images are answered locally, so the tests don't reach mc-heads.net. `uninstall_check.sh` runs after an uninstall.
 
 ## Rules
 

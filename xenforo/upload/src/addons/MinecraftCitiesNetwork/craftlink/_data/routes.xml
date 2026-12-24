@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <routes>
   <route route_type="api" route_prefix="craftlink" controller="MinecraftCitiesNetwork\craftlink:CraftLink"/>
+  <route route_type="api" route_prefix="craftlink" sub_name="appeals" format="appeals/:int&lt;appeal_id&gt;/" controller="MinecraftCitiesNetwork\craftlink:Appeals"/>
   <route route_type="api" route_prefix="craftlink" sub_name="jobs" format="jobs/:int&lt;job_id&gt;/" controller="MinecraftCitiesNetwork\craftlink:Jobs"/>
   <route route_type="api" route_prefix="craftlink" sub_name="players" format="players/" controller="MinecraftCitiesNetwork\craftlink:Players"/>
   <route route_type="api" route_prefix="craftlink" sub_name="punishments" format="punishments/" controller="MinecraftCitiesNetwork\craftlink:Punishments"/>

@@ -146,4 +146,26 @@ class AppealRepository extends Repository
 		}
 		return $counts;
 	}
+
+	/**
+	 * How one member voted on several appeals. One they didn't vote on is left out.
+	 *
+	 * @param int[] $appealIds
+	 * @return array<int, int> 1 for, 0 against, by appeal
+	 */
+	public function votesOf(User $user, array $appealIds): array
+	{
+		return $appealIds && $user->user_id ? $this->db()->fetchPairs('SELECT appeal_id, is_for FROM ' . self::VOTE_TABLE
+			. ' WHERE user_id = ? AND appeal_id IN (' . $this->db()->quote($appealIds) . ')', $user->user_id) : [];
+	}
+
+	/**
+	 * @param int[] $appealIds
+	 * @return array<int, int> by appeal
+	 */
+	public function countMessages(array $appealIds): array
+	{
+		return $appealIds ? $this->db()->fetchPairs('SELECT appeal_id, COUNT(*) FROM xf_mcn_craftlink_appeal_message WHERE appeal_id IN ('
+			. $this->db()->quote($appealIds) . ') GROUP BY appeal_id') : [];
+	}
 }

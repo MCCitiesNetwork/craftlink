@@ -3,6 +3,7 @@
   <phrase title="admin_navigation.mcnCraftlinkGroups" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink group sync]]></phrase>
   <phrase title="admin_navigation.mcnCraftlinkImport" version_id="30070" version_string="0.3.0"><![CDATA[Import from MineSync]]></phrase>
   <phrase title="admin_navigation.mcnCraftlinkPunishments" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink punishments]]></phrase>
+  <phrase title="api_scope.craftlink_appeals" version_id="30070" version_string="0.3.0"><![CDATA[Read CraftLink appeals and vote on them]]></phrase>
   <phrase title="api_scope.craftlink_server" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink game server]]></phrase>
   <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink: remove expired codes and old failed jobs]]></phrase>
   <phrase title="mcn_craftlink_accept" version_id="30070" version_string="0.3.0"><![CDATA[Accept]]></phrase>
@@ -48,6 +49,7 @@
   <phrase title="mcn_craftlink_appeal_answered" version_id="30070" version_string="0.3.0"><![CDATA[Answered]]></phrase>
   <phrase title="mcn_craftlink_appeal_changed" version_id="30070" version_string="0.3.0"><![CDATA[Changed]]></phrase>
   <phrase title="mcn_craftlink_appeal_closed" version_id="30070" version_string="0.3.0"><![CDATA[This appeal is closed.]]></phrase>
+  <phrase title="mcn_craftlink_appeal_closed_api" version_id="30070" version_string="0.3.0"><![CDATA[This appeal is closed, so votes no longer change.]]></phrase>
   <phrase title="mcn_craftlink_appeal_code_limit" version_id="30070" version_string="0.3.0"><![CDATA[Too many wrong codes. Try again in half an hour.]]></phrase>
   <phrase title="mcn_craftlink_appeal_code_wrong" version_id="30070" version_string="0.3.0"><![CDATA[That code is wrong or has expired. Join the Minecraft server again to see a new one.]]></phrase>
   <phrase title="mcn_craftlink_appeal_decided_by" version_id="30070" version_string="0.3.0"><![CDATA[Decided by {name}]]></phrase>
@@ -62,6 +64,7 @@
   <phrase title="mcn_craftlink_appeal_message" version_id="30070" version_string="0.3.0"><![CDATA[Your message to staff]]></phrase>
   <phrase title="mcn_craftlink_appeal_no_answer" version_id="30070" version_string="0.3.0"><![CDATA[No answer]]></phrase>
   <phrase title="mcn_craftlink_appeal_not_denied" version_id="30070" version_string="0.3.0"><![CDATA[This appeal isn't denied.]]></phrase>
+  <phrase title="mcn_craftlink_appeal_not_found_api" version_id="30070" version_string="0.3.0"><![CDATA[There is no appeal with this number.]]></phrase>
   <phrase title="mcn_craftlink_appeal_not_yours" version_id="30070" version_string="0.3.0"><![CDATA[You can only appeal your own punishments.]]></phrase>
   <phrase title="mcn_craftlink_appeal_nothing_answered" version_id="30070" version_string="0.3.0"><![CDATA[Please answer at least one question.]]></phrase>
   <phrase title="mcn_craftlink_appeal_of" version_id="30070" version_string="0.3.0"><![CDATA[Appeal: {name}]]></phrase>
@@ -117,6 +120,7 @@
   <phrase title="mcn_craftlink_invalid_result" version_id="30070" version_string="0.3.0"><![CDATA[The result of the action is malformed.]]></phrase>
   <phrase title="mcn_craftlink_invalid_status" version_id="30070" version_string="0.3.0"><![CDATA[Player counts must be whole numbers of 0 or more, and the instance ID a UUID.]]></phrase>
   <phrase title="mcn_craftlink_invalid_uuid" version_id="30070" version_string="0.3.0"><![CDATA[That is not a valid Minecraft UUID.]]></phrase>
+  <phrase title="mcn_craftlink_invalid_vote_api" version_id="30070" version_string="0.3.0"><![CDATA[The vote must be for, against or none.]]></phrase>
   <phrase title="mcn_craftlink_job_not_held" version_id="30070" version_string="0.3.0"><![CDATA[This server does not hold that job. Another server may have claimed it.]]></phrase>
   <phrase title="mcn_craftlink_join_copied" version_id="30070" version_string="0.3.0"><![CDATA[Copied {address}]]></phrase>
   <phrase title="mcn_craftlink_join_discord" version_id="30070" version_string="0.3.0"><![CDATA[Ask on Discord]]></phrase>
