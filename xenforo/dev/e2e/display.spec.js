@@ -1,5 +1,5 @@
 // The Minecraft name and head beside posts, on profiles and in hover cards, and the image source option.
-const { D, sql, check, launch, pub, userId, phrase, errorLogCount, text, openPage, login, shots, NOTCH, reset, dev, withOptions, linkPlayer } = require('./lib');
+const { D, sql, check, launch, pub, userId, phrase, errorLogCount, text, openPage, login, shots, NOTCH, reset, dev, withOptions, linkPlayer, addPunishment, JEB } = require('./lib');
 const { test } = require('@playwright/test');
 const NOTCH_HEX = NOTCH.replace(/-/g, '');
 
@@ -64,5 +64,61 @@ test('The Minecraft name and head beside posts, on profiles and in hover cards, 
     await browser.close();
     dev('deleteThread', threadId);
     sql('DELETE FROM xf_mcn_craftlink_link');
+  }
+});
+
+test('The Deported notice', async () => {
+  reset();
+  const errorsBefore = errorLogCount();
+  dev('makeModerator', 'cl_mod', 'viewPunishments,viewPunishmentStaff,viewDeportedNotice');
+  const player = userId('cl_player');
+  linkPlayer(player, NOTCH, 'Notch');
+  linkPlayer(userId('cl_other'), JEB, 'jeb_');
+  const threadId = dev('makeThread', 'cl_player', 'CraftLink deported test');
+  dev('reply', threadId, 'cl_other');
+  const threadUrl = `${pub}threads/${threadId}/`;
+  addPunishment(1, { punishment_type: 'deportation', reason: 'Secret reason', start_date: 1700000000, end_date: 1700086400 });
+  // 15 June 2100, noon UTC
+  addPunishment(2, { punishment_type: 'deportation', reason: 'Secret reason', end_date: 4116744000 });
+  addPunishment(3, { minecraft_uuid: JEB, minecraft_name: 'jeb_' });
+  const browser = await launch();
+  try {
+    const mod = await openPage(browser), guest = await openPage(browser), other = await openPage(browser), own = await openPage(browser);
+    await login(mod, 'cl_mod');
+    await login(other, 'cl_other');
+    await login(own, 'cl_player');
+    const notice = page => page.locator('.mcnCraftlinkDeported');
+
+    for (const [who, page] of [['a moderator', mod], ['a guest', guest], ['another member', other], ['the deported member', own]]) {
+      await page.goto(threadUrl);
+      check(`${who} sees one notice, under the deported member's name`, await page.locator('.message').filter({ hasText: 'Notch' }).locator('.mcnCraftlinkDeported').count(), 1);
+      check(`${who} sees no other notice`, await notice(page).count(), 1);
+      check(`${who} sees when it ends`, (await notice(page).textContent()).trim(), 'Deported until Jun 15, 2100');
+      check(`${who} isn't told the reason`, (await page.content()).includes('Secret reason'), false);
+      check(`${who} gets a link only with the portal's permission`, await notice(page).locator('a').count(), page === mod ? 1 : 0);
+    }
+    check("the link opens the player's page", new URL(await notice(mod).locator('a').getAttribute('href'), pub).href, `${pub}punishments/player/${NOTCH}/`);
+    await shots(mod, 'deported_thread', threadUrl, 'cl_mod');
+
+    await mod.goto(`${pub}members/${player}/`);
+    check('it shows on the profile', await notice(mod).count(), 1);
+    await mod.waitForLoadState('networkidle');
+    await mod.screenshot({ path: `${D}/shots/deported_profile.png` });
+    await mod.goto(`${pub}members/${player}/tooltip`);
+    check('it shows in the hover card', await notice(mod).count(), 1);
+
+    sql('UPDATE xf_mcn_craftlink_punishment SET end_date=0 WHERE source_id=2');
+    await guest.goto(threadUrl);
+    check('without an end it only says Deported', (await notice(guest).textContent()).trim(), phrase('mcn_craftlink_deported'));
+    sql('UPDATE xf_mcn_craftlink_punishment SET is_lifted=1 WHERE source_id=2');
+    await guest.goto(threadUrl);
+    check('it goes away when lifted', await notice(guest).count(), 0);
+
+    check('no JavaScript errors', [mod, guest, other, own].flatMap(p => p.errors), []);
+    check('no new server errors', errorLogCount(), errorsBefore);
+  } finally {
+    await browser.close();
+    dev('deleteThread', threadId);
+    sql('DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_punishment');
   }
 });

@@ -35,6 +35,9 @@ const HEAD_HOSTS = /^https:\/\/(mc-heads\.net|crafatar\.com|minotar\.net)\//;
 const BLANK_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 const openPage = async browser => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  // A missing element fails its test soon, instead of using up the whole test's time.
+  page.setDefaultTimeout(15000);
+  page.setDefaultNavigationTimeout(30000);
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
   await page.route(HEAD_HOSTS, route => route.fulfill({ contentType: 'image/png', body: BLANK_PNG }));

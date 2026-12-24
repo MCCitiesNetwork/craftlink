@@ -49,6 +49,26 @@ $0]]></replace>
     <replace><![CDATA[$0
 							<xf:macro id="mcn_craftlink_player_macros::player" arg-user="{$user}" arg-size="24" arg-class="memberHeader-blurb" />]]></replace>
   </modification>
+  <modification type="public" template="member_view" modification_key="mcn_craftlink_profile_punishments_tab" description="Adds the Punishments tab to the profile" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<!--[XF:tabs:end]-->]]></find>
+    <replace><![CDATA[<xf:if is="$user.hasCraftLinkHistory()">
+					<a href="{{ link('members/punishments', $user) }}"
+						rel="nofollow"
+						class="tabs-tab"
+						id="punishments"
+						role="tab">{{ phrase('nav.mcnCraftlinkPunishments') }}</a>
+				</xf:if>
+				$0]]></replace>
+  </modification>
+  <modification type="public" template="member_view" modification_key="mcn_craftlink_profile_punishments_pane" description="Adds the Punishments tab's content to the profile" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<!--[XF:tab_panes:end]-->]]></find>
+    <replace><![CDATA[<xf:if is="$user.hasCraftLinkHistory()">
+		<li data-href="{{ link('members/punishments', $user) }}" role="tabpanel" aria-labelledby="punishments">
+			<div class="blockMessage">{{ phrase('loading...') }}</div>
+		</li>
+	</xf:if>
+	$0]]></replace>
+  </modification>
   <modification type="public" template="member_tooltip" modification_key="mcn_craftlink_tooltip_player" description="Shows the Minecraft name and head in the member hover card" execution_order="10" enabled="1" action="str_replace">
     <find><![CDATA[<div class="memberTooltip-blurbContainer">]]></find>
     <replace><![CDATA[$0

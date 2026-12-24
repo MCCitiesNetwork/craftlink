@@ -66,6 +66,8 @@
   "mcn_craftlink_punishment_lifted": "Lifted",
   "mcn_craftlink_punishment_by": "By {name}",
   "mcn_craftlink_punishment_lifted_by": "Lifted by {name}",
+  "mcn_craftlink_deported": "Deported",
+  "mcn_craftlink_deported_until": "Deported until {date}",
   "mcn_craftlink_permanent": "Permanent",
   "mcn_craftlink_length_day": "1 day",
   "mcn_craftlink_length_days": "{count} days",

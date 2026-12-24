@@ -29,6 +29,18 @@ class Link extends Entity
 		return \MinecraftCitiesNetwork\craftlink\Helper\MinecraftHead::url($this->minecraft_uuid, $size);
 	}
 
+	/** Null when not deported or the visitor may not know; 0 without an end date; else when it ends. */
+	public function getDeportedUntil(): ?int
+	{
+		if (!\XF::visitor()->hasPermission('mcnCraftlink', 'viewDeportedNotice'))
+		{
+			return null;
+		}
+		/** @var \MinecraftCitiesNetwork\craftlink\Repository\PunishmentRepository $punishments */
+		$punishments = $this->repository('MinecraftCitiesNetwork\craftlink:PunishmentRepository');
+		return $punishments->deportedPlayers()[$this->minecraft_uuid] ?? null;
+	}
+
 	public static function getStructure(Structure $structure)
 	{
 		$structure->table = 'xf_mcn_craftlink_link';

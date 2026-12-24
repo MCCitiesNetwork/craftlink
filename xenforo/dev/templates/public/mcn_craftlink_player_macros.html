@@ -6,5 +6,19 @@
 				width="{$size}" height="{$size}" alt="" loading="lazy" />
 			<span class="mcnCraftlinkPlayer-name">{{ $user.CraftLink.getDisplayName() }}</span>
 		</div>
+		<xf:set var="$deportedUntil" value="{{ $user.CraftLink.getDeportedUntil() }}" />
+		<xf:if is="$deportedUntil !== null">
+			<div class="mcnCraftlinkDeported {$class}">
+				<xf:if is="$xf.visitor.canViewCraftLinkPunishments()">
+					<a href="{{ link('punishments/player', $user.CraftLink) }}" class="labelLink"><span class="label label--red"><xf:macro id="deported_text" arg-until="{$deportedUntil}" /></span></a>
+				<xf:else />
+					<span class="label label--red"><xf:macro id="deported_text" arg-until="{$deportedUntil}" /></span>
+				</xf:if>
+			</div>
+		</xf:if>
 	</xf:if>
+</xf:macro>
+
+<xf:macro id="deported_text" arg-until="!">
+	<xf:if is="$until">{{ phrase('mcn_craftlink_deported_until', {'date': date($until)}) }}<xf:else />{{ phrase('mcn_craftlink_deported') }}</xf:if>
 </xf:macro>

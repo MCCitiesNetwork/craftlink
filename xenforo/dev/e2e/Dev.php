@@ -87,6 +87,18 @@ class Dev
 		});
 	}
 
+	public static function reply(string $threadId, string $name): void
+	{
+		$user = \XF::em()->findOne('XF:User', ['username' => $name]);
+		\XF::asVisitor($user, function () use ($threadId)
+		{
+			$replier = \XF::service('XF:Thread\Replier', \XF::em()->find('XF:Thread', (int) $threadId));
+			$replier->setMessage('Testing a reply.');
+			$replier->setIsAutomated();
+			$replier->save();
+		});
+	}
+
 	public static function deleteThread(string $threadId): void
 	{
 		$thread = \XF::em()->find('XF:Thread', (int) $threadId);

@@ -1,5 +1,5 @@
 // The punishments portal and the player pages: who may open them, what a row shows, search and filters.
-const { sql, check, launch, pub, userId, errorLogCount, openPage, login, shots, NOTCH, JEB, reset, dev, linkPlayer, addPunishment } = require('./lib');
+const { D, sql, check, launch, pub, userId, errorLogCount, openPage, login, shots, NOTCH, JEB, reset, dev, linkPlayer, addPunishment } = require('./lib');
 const { test } = require('@playwright/test');
 
 const NAMELESS = '11111111-1111-4111-8111-111111111111', FILLER = '22222222-2222-4222-8222-222222222222';
@@ -101,6 +101,61 @@ test('The punishments portal and the player pages', async () => {
     await shots(mod, 'punishments_player', playerUrl(NOTCH), 'cl_mod');
 
     check('no JavaScript errors', [guest, member, mod, mod2].flatMap(p => p.errors), []);
+    check('no new server errors', errorLogCount(), errorsBefore);
+  } finally {
+    await browser.close();
+    sql('DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_punishment');
+  }
+});
+
+test("The Punishments tab on a member's profile", async () => {
+  seed();
+  const errorsBefore = errorLogCount();
+  const player = userId('cl_player');
+  const tabUrl = `${pub}members/${player}/punishments`;
+  const browser = await launch();
+  try {
+    const own = await openPage(browser), other = await openPage(browser), mod = await openPage(browser), guest = await openPage(browser);
+    await login(own, 'cl_player');
+    await login(other, 'cl_other');
+    await login(mod, 'cl_mod');
+    const tab = page => page.locator('a.tabs-tab#punishments');
+
+    await own.goto(`${pub}members/${player}/`);
+    check('members see their own tab', await tab(own).count(), 1);
+    const address = own.url();
+    // XenForo loads its tab script after the page. A click before that opens the tab's own address instead.
+    await own.waitForFunction(() => window.XF && XF.Element.getHandler(document.querySelector('.block-tabHeader--memberTabs'), 'tabs'));
+    await tab(own).click();
+    await own.waitForSelector('.mcnCraftlinkPunishment');
+    check('it opens without leaving the profile', [own.url().split('#')[0], await rows(own).count()], [address, 2]);
+    check('without staff names', (await own.locator('.p-body-main').innerHTML()).includes('jeb_'), false);
+    check('without links to the portal, which they may not open', await own.locator('.mcnCraftlinkPunishment a').count(), 0);
+    await own.screenshot({ path: `${D}/shots/punishments_tab_own.png` });
+
+    for (const [who, page] of [['another member', other], ['a guest', guest]]) {
+      await page.goto(`${pub}members/${player}/`);
+      check(`${who} sees no tab`, await tab(page).count(), 0);
+      check(`${who} can't open its address`, (await page.goto(tabUrl)).status(), 403);
+    }
+
+    await mod.goto(`${pub}members/${player}/`);
+    check('a moderator sees the tab', await tab(mod).count(), 1);
+    check('its own address opens', (await mod.goto(tabUrl)).status(), 200);
+    check('it is not indexed', await mod.locator('meta[name=robots][content=noindex]').count(), 1);
+    check('a moderator sees staff names', (await rows(mod).first().textContent()).includes('By jeb_'), true);
+    await shots(mod, 'punishments_tab', tabUrl, 'cl_mod');
+
+    for (let id = 101; id <= 124; id++) addPunishment(id, { start_date: now - 86400 * id });
+    await mod.goto(tabUrl);
+    await Promise.all([mod.waitForNavigation(), mod.click('.pageNav-jump--next >> visible=true')]);
+    check('the 26th punishment is on page 2', await rows(mod).count(), 1);
+
+    linkPlayer(userId('cl_other'), '44444444-4444-4444-8444-444444444444', 'Clean');
+    await mod.goto(`${pub}members/${userId('cl_other')}/`);
+    check('a linked member without punishments has no tab', await tab(mod).count(), 0);
+
+    check('no JavaScript errors', [own, other, mod, guest].flatMap(p => p.errors), []);
     check('no new server errors', errorLogCount(), errorsBefore);
   } finally {
     await browser.close();

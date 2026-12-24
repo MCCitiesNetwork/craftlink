@@ -147,11 +147,23 @@
 	.m-overflowEllipsis();
 }
 
+// Beside a post, centred like the name above it. A label with a date takes two lines there.
+.mcnCraftlinkDeported.mcnCraftlinkPlayer--message,
+.mcnCraftlinkDeported.mcnCraftlinkPlayer--message .label
+{
+	text-align: center;
+}
+
 @media (max-width: @xf-messageSingleColumnWidth)
 {
 	.mcnCraftlinkPlayer--message
 	{
 		margin: 4px 0 0;
+	}
+
+	.mcnCraftlinkDeported.mcnCraftlinkPlayer--message
+	{
+		text-align: left;
 	}
 }
 
@@ -445,7 +457,21 @@
 				width="{$size}" height="{$size}" alt="" loading="lazy" />
 			<span class="mcnCraftlinkPlayer-name">{{ $user.CraftLink.getDisplayName() }}</span>
 		</div>
+		<xf:set var="$deportedUntil" value="{{ $user.CraftLink.getDeportedUntil() }}" />
+		<xf:if is="$deportedUntil !== null">
+			<div class="mcnCraftlinkDeported {$class}">
+				<xf:if is="$xf.visitor.canViewCraftLinkPunishments()">
+					<a href="{{ link('punishments/player', $user.CraftLink) }}" class="labelLink"><span class="label label--red"><xf:macro id="deported_text" arg-until="{$deportedUntil}" /></span></a>
+				<xf:else />
+					<span class="label label--red"><xf:macro id="deported_text" arg-until="{$deportedUntil}" /></span>
+				</xf:if>
+			</div>
+		</xf:if>
 	</xf:if>
+</xf:macro>
+
+<xf:macro id="deported_text" arg-until="!">
+	<xf:if is="$until">{{ phrase('mcn_craftlink_deported_until', {'date': date($until)}) }}<xf:else />{{ phrase('mcn_craftlink_deported') }}</xf:if>
 </xf:macro>]]></template>
   <template type="public" title="mcn_craftlink_punishment_macros" version_id="20070" version_string="0.2.0"><![CDATA[<xf:macro id="list" arg-punishments="!" arg-showStaff="!" arg-showPlayer="{{ true }}" arg-canOpenPlayer="{{ true }}">
 	<xf:css src="mcn_craftlink.less" />
@@ -478,6 +504,20 @@
 		</div>
 	</xf:foreach>
 </xf:macro>]]></template>
+  <template type="public" title="mcn_craftlink_punishment_member" version_id="20070" version_string="0.2.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_punishments_of', {'name': $user.username}) }}</xf:title>
+
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:breadcrumb href="{{ link('members', $user) }}">{$user.username}</xf:breadcrumb>
+
+<div class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
+				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" />
+		</div>
+	</div>
+	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="members/punishments" data="{$user}" wrapperclass="block-outer block-outer--after" />
+</div>]]></template>
   <template type="public" title="mcn_craftlink_punishment_player" version_id="20070" version_string="0.2.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_punishments_of', {'name': $latest.getPlayerName()}) }}</xf:title>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>

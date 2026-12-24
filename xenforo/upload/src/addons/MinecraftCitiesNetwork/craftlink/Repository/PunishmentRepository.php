@@ -18,6 +18,9 @@ class PunishmentRepository extends Repository
 	/** The latest time an int column holds. end_date is a bigint, for bans that last longer. */
 	public const MAX_DATE = 4294967295;
 
+	/** @var array<string, int>|null */
+	protected ?array $deportedPlayers = null;
+
 	/**
 	 * Stores one punishment as the contract sends it. Returns null, or the code of why not.
 	 *
@@ -68,6 +71,29 @@ class PunishmentRepository extends Repository
 		}, AbstractAdapter::ALLOW_DEADLOCK_RERUN);
 
 		return null;
+	}
+
+	public function playerHasAny(string $uuid): bool
+	{
+		return (bool) $this->db()->fetchOne('SELECT 1 FROM ' . self::TABLE . ' WHERE minecraft_uuid = ? LIMIT 1', $uuid);
+	}
+
+	/**
+	 * Every linked player deported now. Queried once per page, however many posters it shows.
+	 *
+	 * @return array<string, int> when it ends (0: no end date) by UUID
+	 */
+	public function deportedPlayers(): array
+	{
+		return $this->deportedPlayers ??= array_map('intval', $this->db()->fetchPairs(
+			'SELECT punishment.minecraft_uuid, IF(MIN(punishment.end_date) = 0, 0, MAX(punishment.end_date))
+			FROM ' . self::TABLE . " AS punishment
+			INNER JOIN xf_mcn_craftlink_link AS link ON (link.minecraft_uuid = punishment.minecraft_uuid)
+			WHERE punishment.punishment_type = 'deportation' AND punishment.is_lifted = 0
+				AND (punishment.end_date = 0 OR punishment.end_date > ?)
+			GROUP BY punishment.minecraft_uuid",
+			\XF::$time
+		));
 	}
 
 	/** Newest first, with the player's link for their current name. */

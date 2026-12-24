@@ -32,11 +32,23 @@
 	.m-overflowEllipsis();
 }
 
+// Beside a post, centred like the name above it. A label with a date takes two lines there.
+.mcnCraftlinkDeported.mcnCraftlinkPlayer--message,
+.mcnCraftlinkDeported.mcnCraftlinkPlayer--message .label
+{
+	text-align: center;
+}
+
 @media (max-width: @xf-messageSingleColumnWidth)
 {
 	.mcnCraftlinkPlayer--message
 	{
 		margin: 4px 0 0;
+	}
+
+	.mcnCraftlinkDeported.mcnCraftlinkPlayer--message
+	{
+		text-align: left;
 	}
 }
 

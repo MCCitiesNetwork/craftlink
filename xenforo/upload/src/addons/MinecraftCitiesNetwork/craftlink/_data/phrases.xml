@@ -13,6 +13,8 @@
   <phrase title="mcn_craftlink_already_linked_you" version_id="20070" version_string="0.2.0"><![CDATA[Your forum account is already linked to a Minecraft account.]]></phrase>
   <phrase title="mcn_craftlink_code_invalid" version_id="20070" version_string="0.2.0"><![CDATA[This link has expired or was already used. Type /link in game for a new one.]]></phrase>
   <phrase title="mcn_craftlink_delete_mapping_question" version_id="20070" version_string="0.2.0"><![CDATA[Delete the mapping for <b>{name}</b>? Linked members lose the forum groups it gave them.]]></phrase>
+  <phrase title="mcn_craftlink_deported" version_id="20070" version_string="0.2.0"><![CDATA[Deported]]></phrase>
+  <phrase title="mcn_craftlink_deported_until" version_id="20070" version_string="0.2.0"><![CDATA[Deported until {date}]]></phrase>
   <phrase title="mcn_craftlink_edit_mapping" version_id="20070" version_string="0.2.0"><![CDATA[Edit mapping]]></phrase>
   <phrase title="mcn_craftlink_forum_groups" version_id="20070" version_string="0.2.0"><![CDATA[Forum groups]]></phrase>
   <phrase title="mcn_craftlink_forum_groups_explain" version_id="20070" version_string="0.2.0"><![CDATA[Linked members who hold the LuckPerms group, or are on the track, get these as secondary groups. Members who don't, lose them.]]></phrase>

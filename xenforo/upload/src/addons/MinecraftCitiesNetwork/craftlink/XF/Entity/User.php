@@ -37,6 +37,25 @@ class User extends XFCP_User
 		return $this->hasPermission('mcnCraftlink', 'viewPunishmentStaff');
 	}
 
+	/** Whether the visitor may see this member's punishments: their own, or anyone's with the portal's permission. */
+	public function canViewCraftLinkHistory(): bool
+	{
+		$visitor = \XF::visitor();
+		return $this->CraftLink && ($visitor->user_id === $this->user_id || $visitor->canViewCraftLinkPunishments());
+	}
+
+	/** Whether to show the visitor this member's Punishments tab. */
+	public function hasCraftLinkHistory(): bool
+	{
+		if (!$this->canViewCraftLinkHistory())
+		{
+			return false;
+		}
+		/** @var \MinecraftCitiesNetwork\craftlink\Repository\PunishmentRepository $punishments */
+		$punishments = $this->repository('MinecraftCitiesNetwork\craftlink:PunishmentRepository');
+		return $punishments->playerHasAny($this->CraftLink->minecraft_uuid);
+	}
+
 	/** Whether the visitor may ask the game servers to report this member's groups again: those who can edit the member. */
 	public function canResyncCraftLink(): bool
 	{
