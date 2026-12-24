@@ -31,6 +31,7 @@
   <phrase title="mcn_craftlink_invalid_batch" version_id="20070" version_string="0.2.0"><![CDATA[A batch must be a list of 1 to {max} items.]]></phrase>
   <phrase title="mcn_craftlink_invalid_groups" version_id="20070" version_string="0.2.0"><![CDATA[Groups and tracks must be lists of names.]]></phrase>
   <phrase title="mcn_craftlink_invalid_name" version_id="20070" version_string="0.2.0"><![CDATA[That is not a valid Minecraft name.]]></phrase>
+  <phrase title="mcn_craftlink_invalid_punishments" version_id="20070" version_string="0.2.0"><![CDATA[The punishments request is malformed.]]></phrase>
   <phrase title="mcn_craftlink_invalid_status" version_id="20070" version_string="0.2.0"><![CDATA[Player counts must be whole numbers of 0 or more, and the instance ID a UUID.]]></phrase>
   <phrase title="mcn_craftlink_invalid_uuid" version_id="20070" version_string="0.2.0"><![CDATA[That is not a valid Minecraft UUID.]]></phrase>
   <phrase title="mcn_craftlink_job_not_held" version_id="20070" version_string="0.2.0"><![CDATA[This server does not hold that job. Another server may have claimed it.]]></phrase>

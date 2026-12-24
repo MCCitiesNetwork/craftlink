@@ -1,0 +1,170 @@
+<?php
+
+namespace MinecraftCitiesNetwork\craftlink\Repository;
+
+use MinecraftCitiesNetwork\craftlink\Helper\MinecraftId;
+use XF\Db\AbstractAdapter;
+use XF\Mvc\Entity\Repository;
+
+/** Stores the punishments game servers send. */
+class PunishmentRepository extends Repository
+{
+	public const TABLE = 'xf_mcn_craftlink_punishment';
+	public const SOURCES = ['libertybans'];
+	public const TYPES = ['ban', 'mute', 'warn', 'kick', 'deportation'];
+	/** The latest time an int column holds. end_date is a bigint, for bans that last longer. */
+	protected const MAX_DATE = 4294967295;
+
+	/**
+	 * Stores one punishment as the contract sends it. Returns null, or the code of why not.
+	 *
+	 * @param bool $fromHolder whether the server syncing punishments sent it. Any other server's report may be old.
+	 */
+	public function store(string $source, array $item, bool $fromHolder): ?string
+	{
+		if (!$this->isValid($item))
+		{
+			return 'craftlink_invalid_punishment';
+		}
+		$uuid = is_string($item['uuid'] ?? null) ? MinecraftId::uuid($item['uuid']) : null;
+		if ($uuid === null)
+		{
+			return 'craftlink_invalid_uuid';
+		}
+
+		[$staffUuid, $staffName] = $this->person($item, 'staff');
+		[$liftedByUuid, $liftedByName] = $this->person($item, 'lifted_by');
+		$report = [
+			'punishment_type' => $item['type'],
+			'minecraft_uuid' => $uuid,
+			'minecraft_name' => $this->nameOf($item['name'] ?? null),
+			// Batch bodies skip XenForo's input filter, which drops what the database can't store.
+			'reason' => $this->app()->inputFilterer()->filter($item['reason'], 'str'),
+			'staff_uuid' => $staffUuid,
+			'staff_name' => $staffName,
+			'start_date' => $item['started_at'],
+			'end_date' => $item['ends_at'] ?? 0,
+			'is_lifted' => (int) $item['lifted'],
+			'lifted_date' => $item['lifted_at'] ?? 0,
+			'lifted_by_uuid' => $liftedByUuid,
+			'lifted_by_name' => $liftedByName,
+			'report_date' => \XF::$time,
+		];
+
+		// Two servers adding punishments at once can deadlock; the loser tries again.
+		$this->db()->executeTransaction(function (AbstractAdapter $db) use ($source, $item, $report, $fromHolder)
+		{
+			$known = $db->fetchRow('SELECT * FROM ' . self::TABLE . ' WHERE source = ? AND source_id = ? FOR UPDATE', [$source, $item['id']]);
+			if (!$known)
+			{
+				$db->insert(self::TABLE, ['source' => $source, 'source_id' => $item['id']] + $report);
+				return;
+			}
+			$row = $fromHolder ? $this->mergeCurrent($known, $report) : $this->mergeOld($known, $report);
+			$db->update(self::TABLE, $row, 'punishment_id = ?', $known['punishment_id']);
+		}, AbstractAdapter::ALLOW_DEADLOCK_RERUN);
+
+		return null;
+	}
+
+	/** The row after a report from the server syncing punishments: its values, without losing a name. */
+	protected function mergeCurrent(array $known, array $report): array
+	{
+		$row = $report;
+		$row['minecraft_name'] = $report['minecraft_name'] !== '' ? $report['minecraft_name'] : $known['minecraft_name'];
+		$row['lifted_date'] = $report['lifted_date'] ?: $known['lifted_date'];
+		$row = $this->mergePerson($known, $report, 'staff') + $this->mergePerson($known, $report, 'lifted_by') + $row;
+		if ($known['punishment_type'] === 'deportation' && $report['punishment_type'] === 'mute')
+		{
+			// Sent by a server that doesn't recognise deportations.
+			$row['punishment_type'] = $known['punishment_type'];
+			$row['reason'] = $known['reason'];
+		}
+		return $row;
+	}
+
+	/** The row after a report that may be old: only what was missing, that it is lifted, or that a mute is a deportation. */
+	protected function mergeOld(array $known, array $report): array
+	{
+		$row = ['report_date' => $report['report_date']];
+		if ($known['minecraft_name'] === '')
+		{
+			$row['minecraft_name'] = $report['minecraft_name'];
+		}
+		if ($this->lacksName($known, $report, 'staff'))
+		{
+			$row += $this->mergePerson($known, $report, 'staff');
+		}
+		if ($report['is_lifted'])
+		{
+			$row['is_lifted'] = 1;
+			if (!$known['is_lifted'] || !$known['lifted_date'])
+			{
+				$row['lifted_date'] = $report['lifted_date'] ?: $known['lifted_date'];
+			}
+			if (!$known['is_lifted'] || $this->lacksName($known, $report, 'lifted_by'))
+			{
+				$row += $this->mergePerson($known, $report, 'lifted_by');
+			}
+		}
+		if ($known['punishment_type'] === 'mute' && $report['punishment_type'] === 'deportation')
+		{
+			$row['punishment_type'] = $report['punishment_type'];
+			$row['reason'] = $report['reason'];
+			$row['end_date'] = $report['end_date'];
+		}
+		return $row;
+	}
+
+	/** Whether the known person has no name, and the report can add one without changing who it is. */
+	protected function lacksName(array $known, array $report, string $prefix): bool
+	{
+		return $known[$prefix . '_name'] === '' && in_array($known[$prefix . '_uuid'], ['', $report[$prefix . '_uuid']], true);
+	}
+
+	/** The reported person, or the known one when the report names nobody. Never one's UUID with another's name. */
+	protected function mergePerson(array $known, array $report, string $prefix): array
+	{
+		$uuid = $report[$prefix . '_uuid'];
+		$name = $report[$prefix . '_name'];
+		if ($uuid === '' && $name === '')
+		{
+			$uuid = $known[$prefix . '_uuid'];
+			$name = $known[$prefix . '_name'];
+		}
+		else if ($name === '' && $uuid === $known[$prefix . '_uuid'])
+		{
+			$name = $known[$prefix . '_name'];
+		}
+		return [$prefix . '_uuid' => $uuid, $prefix . '_name' => $name];
+	}
+
+	protected function isValid(array $item): bool
+	{
+		return is_int($item['id'] ?? null) && $item['id'] >= 1
+			&& in_array($item['type'] ?? null, self::TYPES, true)
+			&& is_string($item['reason'] ?? null)
+			&& is_bool($item['lifted'] ?? null)
+			&& $this->isDate($item['started_at'] ?? null, self::MAX_DATE)
+			&& (!isset($item['ends_at']) || $this->isDate($item['ends_at'], PHP_INT_MAX))
+			&& (!isset($item['lifted_at']) || $this->isDate($item['lifted_at'], self::MAX_DATE));
+	}
+
+	protected function isDate($value, int $max): bool
+	{
+		return is_int($value) && $value >= 1 && $value <= $max;
+	}
+
+	/** @return array{string, string} the UUID and name of staff or whoever lifted it, each '' when not known */
+	protected function person(array $item, string $prefix): array
+	{
+		$uuid = $item[$prefix . '_uuid'] ?? null;
+		return [is_string($uuid) ? (string) MinecraftId::uuid($uuid) : '', $this->nameOf($item[$prefix . '_name'] ?? null)];
+	}
+
+	/** The name, or '' when there is none. History can hold odd names, which don't stop a punishment being stored. */
+	protected function nameOf($name): string
+	{
+		return is_string($name) ? (string) MinecraftId::name($name) : '';
+	}
+}

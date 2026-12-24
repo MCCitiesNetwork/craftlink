@@ -18,6 +18,8 @@ abstract class TestCase extends \Hampel\Testing\TestCase
 {
 	public const NOTCH = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
 	public const JEB = '853c80ef-3c37-49fd-aa49-938b674adae6';
+	/** The game server's instance ID. */
+	protected const INSTANCE = '7d9f3c52-1f0e-4a57-9d0b-3a1f0c9b8e21';
 
 	// From xenforo/php-tests to the forum: craftlink sits in xenforo-dev/addons, next to www.
 	protected $rootDir = '../../../../www';
@@ -125,6 +127,14 @@ abstract class TestCase extends \Hampel\Testing\TestCase
 			'create_date' => $created ?? \XF::$time,
 		]);
 		return (int) $db->lastInsertId();
+	}
+
+	/** A punishment as a game server sends it. */
+	protected static function punishment(int $id, array $changes = []): array
+	{
+		return $changes + ['id' => $id, 'type' => 'ban', 'uuid' => self::NOTCH, 'name' => 'Notch', 'reason' => 'Griefing',
+			'staff_uuid' => self::JEB, 'staff_name' => 'jeb_', 'started_at' => 1798761600, 'ends_at' => null,
+			'lifted' => false, 'lifted_at' => null, 'lifted_by_uuid' => null, 'lifted_by_name' => null];
 	}
 
 	protected function dbValue(string $sql, $params = [])

@@ -44,6 +44,7 @@
   "mcn_craftlink_run_import": "Run import",
   "mcn_craftlink_importing": "Importing MineSync links",
   "mcn_craftlink_invalid_groups": "Groups and tracks must be lists of names.",
+  "mcn_craftlink_invalid_punishments": "The punishments request is malformed.",
   "mcn_craftlink_not_linked_api": "This Minecraft account is not linked to a forum account.",
   "admin_navigation.mcnCraftlinkGroups": "CraftLink group sync",
   "mcn_craftlink_group_sync": "CraftLink group sync",

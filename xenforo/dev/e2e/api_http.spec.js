@@ -35,7 +35,7 @@ test('The API over real HTTP, as the plugin calls it', async () => {
 
   const handshake = (await call('GET', 'handshake', A)).json;
   same('handshake', handshake, 'handshake.response.json');
-  check('the handshake offers the batch calls', handshake.features, ['batch']);
+  check('the handshake offers the batch and punishment calls', handshake.features, ['batch', 'punishments']);
   same('link code', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.response.json');
   linkPlayer(userId('cl_player'), NOTCH, 'Notch');
   same('already linked', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.already-linked.response.json');

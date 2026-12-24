@@ -21,7 +21,8 @@ class CraftLink extends AbstractServerController
 			'addon_version' => $addOn ? $addOn->version_string : '',
 			'server_name' => \XF::apiKey()->title,
 			// What this forum offers beyond version 1's first calls. "batch": players/groups-batch and jobs/complete-batch.
-			'features' => ['batch'],
+			// "punishments": the punishments/ calls.
+			'features' => ['batch', 'punishments'],
 		]);
 	}
 
