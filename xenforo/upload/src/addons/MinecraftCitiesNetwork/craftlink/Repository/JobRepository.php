@@ -13,10 +13,13 @@ class JobRepository extends Repository
 {
 	public const TABLE = 'xf_mcn_craftlink_job';
 	public const MAX_ATTEMPTS = 10;
+	/** What a server is given when it doesn't say what it can do: the types from before it could. */
+	public const DEFAULT_TYPES = ['linked', 'unlinked', 'resync'];
 	// A job waiting for a server: not failed, and no server's lease on it is running. Takes the current time.
 	private const WAITING = 'failed = 0 AND claimed_until < ?';
 
-	public function queue(string $type, string $uuid, string $name, array $payload, int $targetApiKeyId = 0): void
+	/** Queues a job and returns its ID. */
+	public function queue(string $type, string $uuid, string $name, array $payload, int $targetApiKeyId = 0): int
 	{
 		$this->db()->insert(self::TABLE, [
 			'job_type' => $type,
@@ -27,6 +30,8 @@ class JobRepository extends Repository
 			'target_api_key_id' => $targetApiKeyId,
 			'create_date' => \XF::$time,
 		]);
+
+		return (int) $this->db()->lastInsertId();
 	}
 
 	/**
@@ -64,13 +69,23 @@ class JobRepository extends Repository
 		$db->commit();
 	}
 
-	/** Claims up to $limit jobs for the key and returns their rows. */
-	public function claim(int $apiKeyId, int $limit, int $leaseSeconds): array
+	/**
+	 * Claims up to $limit jobs of these types for the key and returns their rows. Staff actions go
+	 * first, so a long queue doesn't use up their time.
+	 */
+	public function claim(int $apiKeyId, int $limit, int $leaseSeconds, array $types = self::DEFAULT_TYPES): array
 	{
+		/** @var ActionRepository $actions */
+		$actions = $this->repository('MinecraftCitiesNetwork\craftlink:ActionRepository');
+		$actions->expire();
+		if (!$types)
+		{
+			return [];
+		}
 		$candidates = $this->db()->fetchAllColumn(
 			'SELECT job_id FROM ' . self::TABLE . '
-			WHERE ' . self::WAITING . ' AND target_api_key_id IN (0, ?)
-			ORDER BY job_id
+			WHERE ' . self::WAITING . ' AND target_api_key_id IN (0, ?) AND job_type IN (' . $this->db()->quote($types) . ')
+			ORDER BY job_type IN (' . $this->db()->quote(ActionRepository::JOB_TYPES) . ') DESC, job_id
 			LIMIT ' . $limit,
 			[\XF::$time, $apiKeyId]
 		);

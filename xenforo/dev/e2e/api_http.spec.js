@@ -35,7 +35,7 @@ test('The API over real HTTP, as the plugin calls it', async () => {
 
   const handshake = (await call('GET', 'handshake', A)).json;
   same('handshake', handshake, 'handshake.response.json');
-  check('the handshake offers the batch and punishment calls', handshake.features, ['batch', 'punishments']);
+  check('the handshake offers the batch, punishment and action calls', handshake.features, ['batch', 'punishments', 'actions']);
   same('link code', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.response.json');
   linkPlayer(userId('cl_player'), NOTCH, 'Notch');
   same('already linked', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.already-linked.response.json');
@@ -61,6 +61,23 @@ test('The API over real HTTP, as the plugin calls it', async () => {
   same('fail', (await call('POST', `jobs/${id}/fail`, A, sample('job-fail.request.json'))).json, 'job-fail.response.json');
   await call('POST', 'jobs/claim', A, sample('jobs-claim.request.json'));
   same('complete', (await call('POST', `jobs/${id}/complete`, A)).json, 'job-complete.response.json');
+
+  // Staff actions, stored as the add-on stores them, for the samples' two punishments.
+  sql('DELETE FROM xf_mcn_craftlink_job');
+  for (const { type, uuid, name, payload } of sample('jobs-claim.actions.response.json').jobs) {
+    sql(`INSERT INTO xf_mcn_craftlink_job (job_type, minecraft_uuid, minecraft_name, payload, create_date) VALUES ('${type}', '${uuid}', '${name}', '${JSON.stringify(payload)}', 0)`);
+    sql(`INSERT INTO xf_mcn_craftlink_action (job_id, source, source_id, punishment_type, reason, action, user_id, username, state, create_date, expiry_date)
+      VALUES ((SELECT MAX(job_id) FROM xf_mcn_craftlink_job), 'libertybans', ${payload.id}, '${payload.type}', '', '${payload.action}', 1, 'admin', 'pending', UNIX_TIMESTAMP(), UNIX_TIMESTAMP() + 900)`);
+  }
+  same('status report with actions', (await call('POST', 'servers/status', A, sample('servers-status.actions.request.json'))).json, 'servers-status.response.json');
+  check('a claim without types gets no action', ids(await call('POST', 'jobs/claim', A, sample('jobs-claim.request.json'))), []);
+  const actions = await call('POST', 'jobs/claim', A, sample('jobs-claim.types.request.json'));
+  same('claim with actions', actions.json, 'jobs-claim.actions.response.json');
+  check("a lift's empty fields are objects, as the plugin reads them", /"expected":\s*\{\},\s*"changes":\s*\{\}/.test(actions.text), true);
+  const [changeJob, liftJob] = ids(actions);
+  same('result', (await call('POST', `jobs/${changeJob}/result`, A, sample('jobs-result.request.json'))).json, 'jobs-result.response.json');
+  check('a result is taken once', (await call('POST', `jobs/${changeJob}/result`, A, sample('jobs-result.request.json'))).code, 'craftlink_job_not_held');
+  check('a result with a warning is taken', (await call('POST', `jobs/${liftJob}/result`, A, sample('jobs-result.warning.request.json'))).status, 200);
 
   sql('DELETE FROM xf_mcn_craftlink_job');
   for (let i = 0; i < 40; i++) job();

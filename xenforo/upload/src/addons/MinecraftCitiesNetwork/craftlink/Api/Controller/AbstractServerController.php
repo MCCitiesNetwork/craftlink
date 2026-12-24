@@ -48,6 +48,12 @@ abstract class AbstractServerController extends AbstractController
 		return is_array($value) && $value && count($value) <= self::MAX_BATCH && array_values($value) === $value;
 	}
 
+	/** Whether the value is a list of strings, perhaps an empty one. */
+	protected function isStringList($value): bool
+	{
+		return is_array($value) && array_is_list($value) && !array_filter($value, fn($item) => !is_string($item));
+	}
+
 	protected function invalidBatch()
 	{
 		return $this->apiError(\XF::phrase('mcn_craftlink_invalid_batch', ['max' => self::MAX_BATCH]), 'craftlink_invalid_batch', null, 400);

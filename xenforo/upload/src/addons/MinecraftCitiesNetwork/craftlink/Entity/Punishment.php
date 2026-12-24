@@ -25,7 +25,10 @@ use XF\Mvc\Entity\Structure;
  * @property string $lifted_by_uuid
  * @property string $lifted_by_name
  * @property int $report_date
+ * @property int $lifted_by_user_id the forum account that lifted it, 0 when it wasn't lifted from the forum
+ * @property string $lifted_by_username
  *
+ * @property-read Action|null $PendingAction
  * @property-read Link|null $Link
  */
 class Punishment extends Entity
@@ -42,6 +45,35 @@ class Punishment extends Entity
 			return 'lifted';
 		}
 		return $this->end_date && $this->end_date <= \XF::$time ? 'expired' : 'active';
+	}
+
+	/** What staff asked for that no server has answered yet, or null. */
+	public function getPendingAction(): ?Action
+	{
+		$action = $this->PendingAction;
+		return $action && $action->expiry_date > \XF::$time ? $action : null;
+	}
+
+	/** Which punishment it is and how it is now, for rows that must outlive this one. */
+	public function getCopy(): array
+	{
+		return array_intersect_key($this->toArray(false), self::copyColumns());
+	}
+
+	/** The columns of getCopy(), for the entities that keep one. */
+	public static function copyColumns(): array
+	{
+		return [
+			'source' => ['type' => self::STR, 'maxLength' => 20, 'required' => true],
+			'source_id' => ['type' => self::UINT, 'required' => true, 'max' => PHP_INT_MAX],
+			'punishment_type' => ['type' => self::STR, 'maxLength' => 11, 'required' => true],
+			'minecraft_uuid' => ['type' => self::STR, 'maxLength' => 36, 'default' => ''],
+			'minecraft_name' => ['type' => self::STR, 'maxLength' => 17, 'default' => ''],
+			'reason' => ['type' => self::STR, 'default' => ''],
+			'start_date' => ['type' => self::UINT, 'default' => 0],
+			// A 100-year ban ends after 2106, where XenForo's own limit is
+			'end_date' => ['type' => self::UINT, 'default' => 0, 'max' => PHP_INT_MAX],
+		];
 	}
 
 	/** The name in the punishment, else the linked account's, else "Unknown player". */
@@ -109,12 +141,19 @@ class Punishment extends Entity
 			'lifted_by_uuid' => ['type' => self::STR, 'maxLength' => 36, 'default' => ''],
 			'lifted_by_name' => ['type' => self::STR, 'maxLength' => 17, 'default' => ''],
 			'report_date' => ['type' => self::UINT, 'default' => 0],
+			'lifted_by_user_id' => ['type' => self::UINT, 'default' => 0],
+			'lifted_by_username' => ['type' => self::STR, 'maxLength' => 50, 'default' => ''],
 		];
 		$structure->relations = [
 			'Link' => [
 				'entity' => 'MinecraftCitiesNetwork\craftlink:Link',
 				'type' => self::TO_ONE,
 				'conditions' => 'minecraft_uuid',
+			],
+			'PendingAction' => [
+				'entity' => 'MinecraftCitiesNetwork\craftlink:Action',
+				'type' => self::TO_ONE,
+				'conditions' => [['source', '=', '$source'], ['source_id', '=', '$source_id'], ['state', '=', 'pending']],
 			],
 		];
 

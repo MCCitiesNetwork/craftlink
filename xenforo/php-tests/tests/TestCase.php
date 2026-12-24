@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
 use XF\Api\ErrorMessage;
 use XF\Entity\User;
 use XF\Mvc\Reply\AbstractReply;
@@ -136,6 +137,44 @@ abstract class TestCase extends \Hampel\Testing\TestCase
 		return $changes + ['id' => $id, 'type' => 'ban', 'uuid' => self::NOTCH, 'name' => 'Notch', 'reason' => 'Griefing',
 			'staff_uuid' => self::JEB, 'staff_name' => 'jeb_', 'started_at' => 1798761600, 'ends_at' => null,
 			'lifted' => false, 'lifted_at' => null, 'lifted_by_uuid' => null, 'lifted_by_name' => null];
+	}
+
+	/** Stores a punishment as the server syncing them sends it, and returns it. The changes are the API's fields. */
+	protected function storedPunishment(int $id, array $changes = []): Punishment
+	{
+		$repo = \XF::repository('MinecraftCitiesNetwork\craftlink:PunishmentRepository');
+		$this->assertNull($repo->store('libertybans', self::punishment($id, $changes), true));
+		return $this->freshPunishment($id);
+	}
+
+	/** The punishment as the database has it now. */
+	protected function freshPunishment(int $id): Punishment
+	{
+		\XF::em()->clearEntityCache('MinecraftCitiesNetwork\craftlink:Punishment');
+		\XF::em()->clearEntityCache('MinecraftCitiesNetwork\craftlink:Action');
+		return \XF::em()->findOne('MinecraftCitiesNetwork\craftlink:Punishment', ['source' => 'libertybans', 'source_id' => $id]);
+	}
+
+	/** Reports a server that can carry out these staff actions, this many seconds ago. */
+	protected function serverCanAct(array $actions = ['punishment', 'deportation'], int $secondsAgo = 0, int $keyId = 900001): void
+	{
+		\XF::db()->insert('xf_mcn_craftlink_server', ['api_key_id' => $keyId, 'report_date' => \XF::$time - $secondsAgo,
+			'actions' => implode(',', $actions)], true);
+	}
+
+	/** A saved member with these CraftLink permissions. */
+	protected function staff(array $permissions, string $name = 'cl_staff'): User
+	{
+		$user = $this->createUserAccount($name, ['email' => md5($name) . '@example.com']);
+		$this->setVisitorPermissions($user, ['general' => ['view' => true],
+			'mcnCraftlink' => ['viewPunishments' => true] + array_fill_keys($permissions, true)]);
+		return $user;
+	}
+
+	/** A sample from contract/v1. */
+	protected static function sample(string $file): array
+	{
+		return json_decode(file_get_contents(dirname(__DIR__, 3) . '/contract/v1/' . $file), true);
 	}
 
 	protected function dbValue(string $sql, $params = [])

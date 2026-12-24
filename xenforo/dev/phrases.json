@@ -141,5 +141,16 @@
   "mcn_craftlink_resync_groups": "Resync groups",
   "mcn_craftlink_resync_queued": "Asked the game servers for the groups again. They update within a minute.",
   "mcn_craftlink_resync_member_question": "Ask the game servers to report the groups of Minecraft account <b>{name}</b> again?",
-  "mcn_craftlink_invalid_batch": "A batch must be a list of 1 to {max} items."
+  "mcn_craftlink_invalid_batch": "A batch must be a list of 1 to {max} items.",
+  "mcn_craftlink_invalid_result": "The result of the action is malformed.",
+  "mcn_craftlink_action_no_permission": "You don't have permission to do that to a punishment.",
+  "mcn_craftlink_action_own": "You can't lift or change your own punishment.",
+  "mcn_craftlink_action_pending": "Someone has already asked for a change to this punishment. Wait until a game server has answered.",
+  "mcn_craftlink_action_not_active": "This punishment is no longer active.",
+  "mcn_craftlink_action_nothing": "Nothing was changed.",
+  "mcn_craftlink_action_no_server": "No game server can do this right now. Try again later.",
+  "mcn_craftlink_action_reason_empty": "Enter a reason.",
+  "mcn_craftlink_action_reason_long": "The reason is too long. It can have 256 characters, or 173 for a deportation.",
+  "mcn_craftlink_action_reason_text": "A reason can't have line breaks or names between % signs, and a mute's can't start with \"Deportation: \".",
+  "mcn_craftlink_action_end_past": "Choose an end in the future. To end the punishment now, lift it."
 }

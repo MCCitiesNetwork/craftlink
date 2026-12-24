@@ -21,6 +21,13 @@ class ServerRepository extends Repository
 	/** How long a key counts as shared after it was last seen to be: three of the plugin's heartbeats. */
 	public const SHARED_KEY_HOLD_SECONDS = 90;
 
+	/** Whether a server that reported in the last minute can do this, one of ActionRepository::ABILITIES. */
+	public function canAct(string $ability): bool
+	{
+		return (bool) $this->db()->fetchOne('SELECT 1 FROM ' . self::SERVER_TABLE . ' WHERE report_date >= ? AND FIND_IN_SET(?, actions) LIMIT 1',
+			[\XF::$time - 60, $ability]);
+	}
+
 	/**
 	 * Records this instance's report, after the key's server row was written. Returns whether
 	 * another server uses the key too. The first time in a while, it is written to the error log.

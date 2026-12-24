@@ -195,7 +195,7 @@ class PunishmentRepository extends Repository
 		if ($known['is_lifted'] && !$row['is_lifted'])
 		{
 			// Reopened, so who lifted it before must not be named for a later lift.
-			$row = ['lifted_date' => 0, 'lifted_by_uuid' => '', 'lifted_by_name' => ''] + $row;
+			$row = ['lifted_date' => 0, 'lifted_by_uuid' => '', 'lifted_by_name' => '', 'lifted_by_user_id' => 0, 'lifted_by_username' => ''] + $row;
 		}
 		if ($known['punishment_type'] === 'deportation' && $report['punishment_type'] === 'mute')
 		{
@@ -203,7 +203,27 @@ class PunishmentRepository extends Repository
 			$row['punishment_type'] = $known['punishment_type'];
 			$row['reason'] = $known['reason'];
 		}
+		else if ($known['punishment_type'] === 'deportation' && self::isShortened($report['reason'], $known['reason']))
+		{
+			$row['reason'] = $known['reason'];
+		}
 		return $row;
+	}
+
+	/**
+	 * Whether a reason is only the start of this whole one, as Deportation shortens one of over 173
+	 * characters to fit in its mute: the first 172, or 171 so as not to split one, and "…". It counts
+	 * as Java does, two for a character outside the basic plane.
+	 */
+	public static function isShortened(string $reason, string $whole): bool
+	{
+		if (!str_ends_with($reason, '…'))
+		{
+			return false;
+		}
+		$start = substr($reason, 0, -strlen('…'));
+		$units = strlen(mb_convert_encoding($start, 'UTF-16LE', 'UTF-8')) / 2;
+		return ($units === 171 || $units === 172) && $whole !== $reason && str_starts_with($whole, $start);
 	}
 
 	/** The row after a report that may be old: only what was missing, that it is lifted, or that a mute is a deportation. */

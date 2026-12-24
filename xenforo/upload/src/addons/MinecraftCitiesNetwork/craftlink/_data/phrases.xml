@@ -5,6 +5,16 @@
   <phrase title="admin_navigation.mcnCraftlinkPunishments" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink punishments]]></phrase>
   <phrase title="api_scope.craftlink_server" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink game server]]></phrase>
   <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink: remove expired link codes and old failed jobs]]></phrase>
+  <phrase title="mcn_craftlink_action_end_past" version_id="30070" version_string="0.3.0"><![CDATA[Choose an end in the future. To end the punishment now, lift it.]]></phrase>
+  <phrase title="mcn_craftlink_action_no_permission" version_id="30070" version_string="0.3.0"><![CDATA[You don't have permission to do that to a punishment.]]></phrase>
+  <phrase title="mcn_craftlink_action_no_server" version_id="30070" version_string="0.3.0"><![CDATA[No game server can do this right now. Try again later.]]></phrase>
+  <phrase title="mcn_craftlink_action_not_active" version_id="30070" version_string="0.3.0"><![CDATA[This punishment is no longer active.]]></phrase>
+  <phrase title="mcn_craftlink_action_nothing" version_id="30070" version_string="0.3.0"><![CDATA[Nothing was changed.]]></phrase>
+  <phrase title="mcn_craftlink_action_own" version_id="30070" version_string="0.3.0"><![CDATA[You can't lift or change your own punishment.]]></phrase>
+  <phrase title="mcn_craftlink_action_pending" version_id="30070" version_string="0.3.0"><![CDATA[Someone has already asked for a change to this punishment. Wait until a game server has answered.]]></phrase>
+  <phrase title="mcn_craftlink_action_reason_empty" version_id="30070" version_string="0.3.0"><![CDATA[Enter a reason.]]></phrase>
+  <phrase title="mcn_craftlink_action_reason_long" version_id="30070" version_string="0.3.0"><![CDATA[The reason is too long. It can have 256 characters, or 173 for a deportation.]]></phrase>
+  <phrase title="mcn_craftlink_action_reason_text" version_id="30070" version_string="0.3.0"><![CDATA[A reason can't have line breaks or names between % signs, and a mute's can't start with "Deportation: ".]]></phrase>
   <phrase title="mcn_craftlink_add_mapping" version_id="30070" version_string="0.3.0"><![CDATA[Add mapping]]></phrase>
   <phrase title="mcn_craftlink_admin_link_explain" version_id="30070" version_string="0.3.0"><![CDATA[Fill both to link this member, or clear both to unlink.]]></phrase>
   <phrase title="mcn_craftlink_already_linked" version_id="30070" version_string="0.3.0"><![CDATA[This Minecraft account is already linked to {forum_username}.]]></phrase>
@@ -36,6 +46,7 @@
   <phrase title="mcn_craftlink_invalid_groups" version_id="30070" version_string="0.3.0"><![CDATA[Groups and tracks must be lists of names.]]></phrase>
   <phrase title="mcn_craftlink_invalid_name" version_id="30070" version_string="0.3.0"><![CDATA[That is not a valid Minecraft name.]]></phrase>
   <phrase title="mcn_craftlink_invalid_punishments" version_id="30070" version_string="0.3.0"><![CDATA[The punishments request is malformed.]]></phrase>
+  <phrase title="mcn_craftlink_invalid_result" version_id="30070" version_string="0.3.0"><![CDATA[The result of the action is malformed.]]></phrase>
   <phrase title="mcn_craftlink_invalid_status" version_id="30070" version_string="0.3.0"><![CDATA[Player counts must be whole numbers of 0 or more, and the instance ID a UUID.]]></phrase>
   <phrase title="mcn_craftlink_invalid_uuid" version_id="30070" version_string="0.3.0"><![CDATA[That is not a valid Minecraft UUID.]]></phrase>
   <phrase title="mcn_craftlink_job_not_held" version_id="30070" version_string="0.3.0"><![CDATA[This server does not hold that job. Another server may have claimed it.]]></phrase>
