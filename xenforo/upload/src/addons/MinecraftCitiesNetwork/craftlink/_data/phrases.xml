@@ -42,6 +42,7 @@
   <phrase title="mcn_craftlink_join_step_type" version_id="20070" version_string="0.2.0"><![CDATA[Type <code>/link</code> in the chat]]></phrase>
   <phrase title="mcn_craftlink_join_stuck" version_id="20070" version_string="0.2.0"><![CDATA[Stuck?]]></phrase>
   <phrase title="mcn_craftlink_join_title" version_id="20070" version_string="0.2.0"><![CDATA[How to join]]></phrase>
+  <phrase title="mcn_craftlink_lease_not_held" version_id="20070" version_string="0.2.0"><![CDATA[Another game server is syncing punishments.]]></phrase>
   <phrase title="mcn_craftlink_link_account" version_id="20070" version_string="0.2.0"><![CDATA[Link account]]></phrase>
   <phrase title="mcn_craftlink_link_guest_question" version_id="20070" version_string="0.2.0"><![CDATA[Link Minecraft account <b>{name}</b> to a forum account.]]></phrase>
   <phrase title="mcn_craftlink_link_question" version_id="20070" version_string="0.2.0"><![CDATA[Link Minecraft account <b>{name}</b> to <b>{username}</b>?]]></phrase>

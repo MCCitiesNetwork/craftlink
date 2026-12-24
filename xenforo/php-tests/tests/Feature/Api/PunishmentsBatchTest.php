@@ -14,6 +14,8 @@ class PunishmentsBatchTest extends TestCase
 	{
 		parent::setUp();
 		$this->actingAsServer();
+		// These tests send as the server syncing punishments.
+		$this->api('POST', 'punishments/lease', ['source' => 'libertybans', 'instance_id' => self::INSTANCE, 'labels' => []]);
 	}
 
 	private function send(array $punishments, array $extra = [])

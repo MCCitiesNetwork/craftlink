@@ -70,5 +70,24 @@ test('The API over real HTTP, as the plugin calls it', async () => {
   same('complete batch', (await call('POST', 'jobs/complete-batch', A, { ids: got })).json, 'jobs-complete-batch.response.json');
   check("a batch completes only the caller's jobs", Number(sql('SELECT COUNT(*) FROM xf_mcn_craftlink_job')), ids(rb).length);
 
+  // Asked for at once with no row there yet, so both try to add it.
+  const lease = sample('punishments-lease.request.json');
+  const leases = await Promise.all([call('POST', 'punishments/lease', A, lease),
+    call('POST', 'punishments/lease', B, { ...lease, instance_id: '0f8e2a4c-6b1d-4e3f-8a7c-9d5b3e1f2a60' })]);
+  check('two servers asking for the lease at once get one grant', leases.map(r => r.json.granted).sort(), [false, true]);
+  same('refused lease', leases.find(r => !r.json.granted).json, 'punishments-lease.refused.response.json');
+  sql('DELETE FROM xf_mcn_craftlink_punishment_sync');
+  same('first lease', (await call('POST', 'punishments/lease', A, lease)).json, 'punishments-lease.first.response.json');
+  const punishments = sample('punishments-batch.request.json');
+  // The sample ends a full read; without that, a permanent ban sent first stays for the open list.
+  await call('POST', 'punishments/batch', A, { ...punishments, punishments: [{ ...punishments.punishments[1], id: 41, lifted: false }], removed: [], cursor: null, history_end: false });
+  same('punishments batch', (await call('POST', 'punishments/batch', A, punishments)).json, 'punishments-batch.response.json');
+  same('punishments batch without the lease', (await call('POST', 'punishments/batch', B, punishments)).json, 'punishments-batch.lease-not-held.response.json');
+  same('renewed lease', (await call('POST', 'punishments/lease', A, lease)).json, 'punishments-lease.response.json');
+  const open = (await call('GET', 'punishments/open&source=libertybans&after=0', A)).json;
+  same('open punishments', open, 'punishments-open.response.json');
+  check('the open list leaves out the lifted ban', open.punishments.map(p => p.id), [41, 42]);
+
+  sql('DELETE FROM xf_mcn_craftlink_punishment; DELETE FROM xf_mcn_craftlink_punishment_sync');
   sql('DELETE FROM xf_mcn_craftlink_job; DELETE FROM xf_mcn_craftlink_server');
 });

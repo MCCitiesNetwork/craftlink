@@ -13,7 +13,7 @@ class PunishmentRepository extends Repository
 	public const SOURCES = ['libertybans'];
 	public const TYPES = ['ban', 'mute', 'warn', 'kick', 'deportation'];
 	/** The latest time an int column holds. end_date is a bigint, for bans that last longer. */
-	protected const MAX_DATE = 4294967295;
+	public const MAX_DATE = 4294967295;
 
 	/**
 	 * Stores one punishment as the contract sends it. Returns null, or the code of why not.
@@ -65,6 +65,40 @@ class PunishmentRepository extends Repository
 		}, AbstractAdapter::ALLOW_DEADLOCK_RERUN);
 
 		return null;
+	}
+
+	/** @param int[] $sourceIds */
+	public function remove(string $source, array $sourceIds): void
+	{
+		if ($sourceIds)
+		{
+			$this->db()->delete(self::TABLE, 'source = ? AND source_id IN (' . $this->db()->quote($sourceIds) . ')', $source);
+		}
+	}
+
+	/**
+	 * A page of the punishments held as open: neither lifted nor past their end, and not kicks.
+	 *
+	 * @return array{punishments: array, more: bool}
+	 */
+	public function open(string $source, int $after, int $limit = 500): array
+	{
+		$rows = $this->db()->fetchAll($this->db()->limit(
+			'SELECT source_id, punishment_type, reason, end_date FROM ' . self::TABLE . "
+			WHERE source = ? AND source_id > ? AND is_lifted = 0 AND punishment_type <> 'kick' AND (end_date = 0 OR end_date > ?)
+			ORDER BY source_id",
+			$limit + 1
+		), [$source, $after, \XF::$time]);
+
+		return [
+			'punishments' => array_map(fn(array $row) => [
+				'id' => (int) $row['source_id'],
+				'type' => $row['punishment_type'],
+				'reason' => $row['reason'],
+				'ends_at' => (int) $row['end_date'] ?: null,
+			], array_slice($rows, 0, $limit)),
+			'more' => count($rows) > $limit,
+		];
 	}
 
 	/** The row after a report from the server syncing punishments: its values, without losing a name. */
