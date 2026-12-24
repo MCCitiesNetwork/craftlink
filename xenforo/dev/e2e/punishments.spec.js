@@ -45,6 +45,7 @@ test('The punishments portal and the player pages', async () => {
     const selected = () => mod.locator('.p-nav .p-navEl.is-selected [data-nav-id="mcnCraftlinkPunishments"]').count();
     check('Punishments is selected on the portal', await selected(), 1);
     check('the newest come first', (await listed(mod)).slice(0, 5), ['Notch: Ban', 'Notch: Mute', 'jeb_: Warning', 'jeb_: Kick', 'Unknown player: Deportation']);
+    check('every row has a head and an icon', await mod.$$eval('.mcnCraftlinkPunishment', all => all.every(r => r.querySelector('.mcnCraftlinkPunishment-player img') && r.querySelector('.mcnCraftlinkPunishment-icon svg').getBoundingClientRect().width > 0)), true);
     check('25 rows on page 1', await rows(mod).count(), 25);
     check('a reason is shown as typed', (await mod.textContent('.mcnCraftlinkPunishment-what')).includes('<b>x</b> [b]y[/b]'), true);
     check('a reason never becomes HTML', await mod.locator('.mcnCraftlinkPunishment b').count(), 0);
@@ -70,13 +71,30 @@ test('The punishments portal and the player pages', async () => {
     check("a search finds the player's current name too", await search('name=ren'), ['Notch: Ban', 'Notch: Mute']);
 
     await mod.goto(portal);
+    const open = async name => Promise.all([mod.waitForNavigation(), mod.locator('.block-tabHeader, .mcnCraftlinkFilters-states').getByRole('link', { name, exact: true }).last().click()]);
+    const chosen = () => mod.$$eval('.block-tabHeader .is-active, .mcnCraftlinkFilters-states .is-active', all => all.map(a => a.textContent.trim()));
+    check('there is a tab for each type', (await mod.locator('.block-tabHeader .tabs-tab').allTextContents()).map(t => t.trim()), ['All', 'Bans', 'Mutes', 'Warnings', 'Kicks', 'Deportations']);
+    check('All is chosen first', await chosen(), ['All', 'All']);
+    const tabsAt = async () => (await mod.locator('.block-tabHeader').boundingBox()).y;
+    const before = await tabsAt();
+    await open('Mutes');
+    check('the tabs stay in place', await tabsAt(), before);
+    check('a tab shows only its type', [await listed(mod), await chosen()], [['Notch: Mute'], ['Mutes', 'All']]);
+    await open('Lifted');
+    check('a state keeps the tab', [await listed(mod), await chosen()], [['Notch: Mute'], ['Mutes', 'Lifted']]);
+    await open('Bans');
+    check('a tab keeps the state', [await listed(mod), await chosen()], [[], ['Bans', 'Lifted']]);
+    await open('Kicks');
+    check('kicks have no states', [await listed(mod), await chosen()], [['jeb_: Kick'], ['Kicks']]);
+    await open('Bans');
+    await open('Active');
     await mod.fill('.mcnCraftlinkFilters input[name=name]', 'fill');
-    await mod.selectOption('.mcnCraftlinkFilters select[name=type]', 'ban');
     await Promise.all([mod.waitForNavigation(), mod.click('.mcnCraftlinkFilters button')]);
-    check('the form searches', [await rows(mod).count(), new Set(await listed(mod))], [25, new Set(['Filler: Ban'])]);
+    check('a search keeps the tab and state', [await rows(mod).count(), new Set(await listed(mod)), await chosen()], [25, new Set(['Filler: Ban']), ['Bans', 'Active']]);
     await Promise.all([mod.waitForNavigation(), mod.click('.pageNav-jump--next >> visible=true')]);
-    check('page 2 keeps the filters', await listed(mod), ['Filler: Ban', 'Filler: Ban']);
-    check('the form still shows them', [await mod.inputValue('.mcnCraftlinkFilters input[name=name]'), await mod.inputValue('.mcnCraftlinkFilters select[name=type]')], ['fill', 'ban']);
+    check('page 2 keeps them all', [await listed(mod), await chosen(), await mod.inputValue('.mcnCraftlinkFilters input[name=name]')], [['Filler: Ban', 'Filler: Ban'], ['Bans', 'Active'], 'fill']);
+    await open('Mutes');
+    check('a tab keeps the search', [await listed(mod), await mod.inputValue('.mcnCraftlinkFilters input[name=name]')], [[], 'fill']);
 
     check('a player page opens', (await mod.goto(playerUrl(NOTCH))).status(), 200);
     check('it lists only that player', await rows(mod).count(), 2);

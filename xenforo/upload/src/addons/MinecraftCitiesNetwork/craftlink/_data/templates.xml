@@ -296,36 +296,89 @@
 	line-height: 1.8;
 }
 
-// The punishments portal: the search and filters on one line above the list.
+// XenForo adds a breadcrumb to the portal as soon as a tab or page is chosen, which would move the tabs down.
+[data-template="mcn_craftlink_punishments"] .p-breadcrumbs
+{
+	display: none;
+}
+
+// The punishments portal, under the tabs: the states, and the search at the other end of the line.
 .mcnCraftlinkFilters
 {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
+	align-items: center;
+	gap: 8px 16px;
 	padding: @xf-paddingLarge;
 	border-bottom: 1px solid @xf-borderColorLight;
+}
+
+.mcnCraftlinkFilters-states
+{
+	display: flex;
+	gap: 4px;
+
+	> a
+	{
+		padding: 4px 10px;
+		border-radius: @xf-borderRadiusMedium;
+		color: @xf-textColorMuted;
+		text-decoration: none;
+
+		&:hover
+		{
+			color: @xf-textColor;
+		}
+
+		&.is-active
+		{
+			background: @xf-contentHighlightBg;
+			color: @xf-textColor;
+		}
+	}
+}
+
+.mcnCraftlinkFilters-search
+{
+	display: flex;
+	flex: 0 1 340px;
+	gap: 8px;
+	margin-left: auto;
 
 	.input
 	{
-		flex: 1 1 140px;
+		flex: 1;
 		width: auto;
 		min-width: 0;
 	}
 }
 
-// One punishment: the player, what and why with the details under it, and its state.
+@media (max-width: @xf-responsiveNarrow)
+{
+	.mcnCraftlinkFilters-search
+	{
+		flex-basis: 100%;
+	}
+}
+
+// One punishment: the player, an icon for its type, what and why with the details under it, and its state.
 .mcnCraftlinkPunishment
 {
 	display: grid;
-	grid-template-columns: 180px minmax(0, 1fr) auto;
-	grid-template-areas: "player what state" "player meta state";
+	grid-template-columns: 200px auto minmax(0, 1fr) auto;
+	grid-template-areas: "player icon what state" "player icon meta state";
 	align-items: center;
-	gap: 2px 16px;
+	gap: 2px 12px;
+
+	&:hover
+	{
+		background: @xf-contentHighlightBg;
+	}
 
 	&--onePlayer
 	{
-		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas: "what state" "meta state";
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas: "icon what state" "icon meta state";
 	}
 
 	// The row's clearfix would take up cells of the grid.
@@ -341,15 +394,43 @@
 	grid-area: player;
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
 	min-width: 0;
 	font-weight: @xf-fontWeightHeavy;
+
+	> .mcnCraftlinkPlayer-head
+	{
+		border-radius: @xf-borderRadiusMedium;
+	}
 
 	> a
 	{
 		min-width: 0;
 		.m-overflowEllipsis();
 	}
+}
+
+.mcnCraftlinkPunishment-icon
+{
+	grid-area: icon;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+
+	.mcnCraftlinkPunishmentColor(@h, @s, @l)
+	{
+		background: hsla(@h, @s, @l, .15);
+		color: hsl(@h, @s, @l);
+	}
+
+	&--ban { .mcnCraftlinkPunishmentColor(0, 72%, 52%); }
+	&--mute { .mcnCraftlinkPunishmentColor(26, 85%, 48%); }
+	&--warn { .mcnCraftlinkPunishmentColor(43, 92%, 42%); }
+	&--kick { .mcnCraftlinkPunishmentColor(207, 65%, 50%); }
+	&--deportation { .mcnCraftlinkPunishmentColor(275, 50%, 58%); }
 }
 
 .mcnCraftlinkPunishment-what
@@ -370,12 +451,26 @@
 	grid-area: state;
 }
 
+// A player page's title, with their head before it.
+.mcnCraftlinkPunishmentTitle
+{
+	display: flex;
+	align-items: center;
+	gap: 12px;
+
+	> .mcnCraftlinkPlayer-head
+	{
+		border-radius: @xf-borderRadiusMedium;
+	}
+}
+
 @media (max-width: @xf-responsiveMedium)
 {
 	.mcnCraftlinkPunishment:not(.mcnCraftlinkPunishment--onePlayer)
 	{
-		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas: "player state" "what what" "meta meta";
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas: "player player state" "icon what what" "icon meta meta";
+		row-gap: 4px;
 	}
 }]]></template>
   <template type="public" title="mcn_craftlink_account" version_id="20070" version_string="0.2.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
@@ -502,7 +597,7 @@
 		<div class="block-row block-row--separated mcnCraftlinkPunishment {{ $showPlayer ? '' : 'mcnCraftlinkPunishment--onePlayer' }}">
 			<xf:if is="$showPlayer">
 				<div class="mcnCraftlinkPunishment-player">
-					<img class="mcnCraftlinkPlayer-head" src="{{ $punishment.getHeadUrl(24) }}" width="24" height="24" alt="" loading="lazy" />
+					<img class="mcnCraftlinkPlayer-head" src="{{ $punishment.getHeadUrl(36) }}" width="36" height="36" alt="" loading="lazy" />
 					<xf:if is="$canOpenPlayer">
 						<a href="{{ link('punishments/player', $punishment) }}">{{ $punishment.getPlayerName() }}</a>
 					<xf:else />
@@ -510,6 +605,9 @@
 					</xf:if>
 				</div>
 			</xf:if>
+			<div class="mcnCraftlinkPunishment-icon mcnCraftlinkPunishment-icon--{$punishment.punishment_type}">
+				<xf:macro id="type_icon" arg-type="{$punishment.punishment_type}" />
+			</div>
 			<div class="mcnCraftlinkPunishment-what">
 				<strong>{{ phrase_dynamic('mcn_craftlink_punishment_' . $punishment.punishment_type) }}</strong>
 				<xf:if is="$punishment.reason">{$punishment.reason}</xf:if>
@@ -525,6 +623,16 @@
 			</div>
 		</div>
 	</xf:foreach>
+</xf:macro>
+
+<xf:comment>Each icon is written out, because XenForo only serves icons it finds by name in a template.</xf:comment>
+<xf:macro id="type_icon" arg-type="!">
+	<xf:if is="$type == 'ban'"><xf:fa icon="fas fa-gavel" />
+	<xf:elseif is="$type == 'mute'" /><xf:fa icon="fas fa-comment-slash" />
+	<xf:elseif is="$type == 'warn'" /><xf:fa icon="fas fa-exclamation-triangle" />
+	<xf:elseif is="$type == 'kick'" /><xf:fa icon="fas fa-sign-out-alt" />
+	<xf:elseif is="$type == 'deportation'" /><xf:fa icon="fas fa-plane-departure" />
+	</xf:if>
 </xf:macro>]]></template>
   <template type="public" title="mcn_craftlink_punishment_member" version_id="20070" version_string="0.2.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_punishments_of', {'name': $user.username}) }}</xf:title>
 
@@ -541,6 +649,8 @@
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="members/punishments" data="{$user}" wrapperclass="block-outer block-outer--after" />
 </div>]]></template>
   <template type="public" title="mcn_craftlink_punishment_player" version_id="20070" version_string="0.2.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_punishments_of', {'name': $name}) }}</xf:title>
+<xf:css src="mcn_craftlink.less" />
+<xf:h1><span class="mcnCraftlinkPunishmentTitle"><img class="mcnCraftlinkPlayer-head" src="{{ $latest.getHeadUrl(40) }}" width="40" height="40" alt="" />{{ phrase('mcn_craftlink_punishments_of', {'name': $name}) }}</span></xf:h1>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
 
@@ -566,23 +676,35 @@
 
 <div class="block">
 	<div class="block-container">
-		<xf:form action="{{ link('punishments') }}" method="get" class="mcnCraftlinkFilters">
-			<xf:textbox name="name" value="{$filters.name}" type="search" maxlength="17"
-				placeholder="{{ phrase('mcn_craftlink_minecraft_name') }}" aria-label="{{ phrase('mcn_craftlink_minecraft_name') }}" />
-			<xf:select name="type" value="{$filters.type}" aria-label="{{ phrase('mcn_craftlink_punishment_type') }}">
-				<xf:option value="">{{ phrase('mcn_craftlink_all_types') }}</xf:option>
+		<h2 class="block-tabHeader tabs hScroller" data-xf-init="h-scroller">
+			<span class="hScroller-scroll">
+				<a href="{{ link('punishments', null, {'state': $filters.state, 'name': $filters.name}) }}"
+					class="tabs-tab {{ $filters.type ? '' : 'is-active' }}">{{ phrase('all') }}</a>
 				<xf:foreach loop="$types" value="$type">
-					<xf:option value="{$type}">{{ phrase_dynamic('mcn_craftlink_punishment_' . $type) }}</xf:option>
+					<a href="{{ link('punishments', null, {'type': $type, 'state': $type == 'kick' ? null : $filters.state, 'name': $filters.name}) }}"
+						class="tabs-tab {{ $filters.type == $type ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_punishments_' . $type) }}</a>
 				</xf:foreach>
-			</xf:select>
-			<xf:select name="state" value="{$filters.state}" aria-label="{{ phrase('mcn_craftlink_punishment_state') }}">
-				<xf:option value="">{{ phrase('mcn_craftlink_all_states') }}</xf:option>
-				<xf:foreach loop="$states" value="$state">
-					<xf:option value="{$state}">{{ phrase_dynamic('mcn_craftlink_punishment_' . $state) }}</xf:option>
-				</xf:foreach>
-			</xf:select>
-			<xf:button type="submit" class="button--primary" icon="search">{{ phrase('search') }}</xf:button>
-		</xf:form>
+			</span>
+		</h2>
+		<div class="mcnCraftlinkFilters">
+			<xf:if is="$filters.type != 'kick'">
+				<div class="mcnCraftlinkFilters-states">
+					<a href="{{ link('punishments', null, {'type': $filters.type, 'name': $filters.name}) }}"
+						class="{{ $filters.state ? '' : 'is-active' }}">{{ phrase('all') }}</a>
+					<xf:foreach loop="$states" value="$state">
+						<a href="{{ link('punishments', null, {'type': $filters.type, 'state': $state, 'name': $filters.name}) }}"
+							class="{{ $filters.state == $state ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_punishment_' . $state) }}</a>
+					</xf:foreach>
+				</div>
+			</xf:if>
+			<xf:form action="{{ link('punishments') }}" method="get" class="mcnCraftlinkFilters-search">
+				<xf:if is="$filters.type"><xf:hiddenval name="type">{$filters.type}</xf:hiddenval></xf:if>
+				<xf:if is="$filters.state"><xf:hiddenval name="state">{$filters.state}</xf:hiddenval></xf:if>
+				<xf:textbox name="name" value="{$filters.name}" type="search" maxlength="17"
+					placeholder="{{ phrase('mcn_craftlink_minecraft_name') }}" aria-label="{{ phrase('mcn_craftlink_minecraft_name') }}" />
+				<xf:button type="submit" class="button--primary" icon="search">{{ phrase('search') }}</xf:button>
+			</xf:form>
+		</div>
 		<div class="block-body">
 			<xf:if is="$punishments is not empty">
 				<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"

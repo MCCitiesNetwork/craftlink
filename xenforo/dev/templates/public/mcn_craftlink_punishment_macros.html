@@ -5,7 +5,7 @@
 		<div class="block-row block-row--separated mcnCraftlinkPunishment {{ $showPlayer ? '' : 'mcnCraftlinkPunishment--onePlayer' }}">
 			<xf:if is="$showPlayer">
 				<div class="mcnCraftlinkPunishment-player">
-					<img class="mcnCraftlinkPlayer-head" src="{{ $punishment.getHeadUrl(24) }}" width="24" height="24" alt="" loading="lazy" />
+					<img class="mcnCraftlinkPlayer-head" src="{{ $punishment.getHeadUrl(36) }}" width="36" height="36" alt="" loading="lazy" />
 					<xf:if is="$canOpenPlayer">
 						<a href="{{ link('punishments/player', $punishment) }}">{{ $punishment.getPlayerName() }}</a>
 					<xf:else />
@@ -13,6 +13,9 @@
 					</xf:if>
 				</div>
 			</xf:if>
+			<div class="mcnCraftlinkPunishment-icon mcnCraftlinkPunishment-icon--{$punishment.punishment_type}">
+				<xf:macro id="type_icon" arg-type="{$punishment.punishment_type}" />
+			</div>
 			<div class="mcnCraftlinkPunishment-what">
 				<strong>{{ phrase_dynamic('mcn_craftlink_punishment_' . $punishment.punishment_type) }}</strong>
 				<xf:if is="$punishment.reason">{$punishment.reason}</xf:if>
@@ -28,4 +31,14 @@
 			</div>
 		</div>
 	</xf:foreach>
+</xf:macro>
+
+<xf:comment>Each icon is written out, because XenForo only serves icons it finds by name in a template.</xf:comment>
+<xf:macro id="type_icon" arg-type="!">
+	<xf:if is="$type == 'ban'"><xf:fa icon="fas fa-gavel" />
+	<xf:elseif is="$type == 'mute'" /><xf:fa icon="fas fa-comment-slash" />
+	<xf:elseif is="$type == 'warn'" /><xf:fa icon="fas fa-exclamation-triangle" />
+	<xf:elseif is="$type == 'kick'" /><xf:fa icon="fas fa-sign-out-alt" />
+	<xf:elseif is="$type == 'deportation'" /><xf:fa icon="fas fa-plane-departure" />
+	</xf:if>
 </xf:macro>

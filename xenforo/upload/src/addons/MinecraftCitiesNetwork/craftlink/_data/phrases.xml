@@ -7,8 +7,6 @@
   <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="20070" version_string="0.2.0"><![CDATA[CraftLink: remove expired link codes and old failed jobs]]></phrase>
   <phrase title="mcn_craftlink_add_mapping" version_id="20070" version_string="0.2.0"><![CDATA[Add mapping]]></phrase>
   <phrase title="mcn_craftlink_admin_link_explain" version_id="20070" version_string="0.2.0"><![CDATA[Fill both to link this member, or clear both to unlink.]]></phrase>
-  <phrase title="mcn_craftlink_all_states" version_id="20070" version_string="0.2.0"><![CDATA[All states]]></phrase>
-  <phrase title="mcn_craftlink_all_types" version_id="20070" version_string="0.2.0"><![CDATA[All types]]></phrase>
   <phrase title="mcn_craftlink_already_linked" version_id="20070" version_string="0.2.0"><![CDATA[This Minecraft account is already linked to {forum_username}.]]></phrase>
   <phrase title="mcn_craftlink_already_linked_other" version_id="20070" version_string="0.2.0"><![CDATA[That Minecraft account is already linked to another forum account.]]></phrase>
   <phrase title="mcn_craftlink_already_linked_you" version_id="20070" version_string="0.2.0"><![CDATA[Your forum account is already linked to a Minecraft account.]]></phrase>
@@ -82,15 +80,18 @@
   <phrase title="mcn_craftlink_punishment_lifted" version_id="20070" version_string="0.2.0"><![CDATA[Lifted]]></phrase>
   <phrase title="mcn_craftlink_punishment_lifted_by" version_id="20070" version_string="0.2.0"><![CDATA[Lifted by {name}]]></phrase>
   <phrase title="mcn_craftlink_punishment_mute" version_id="20070" version_string="0.2.0"><![CDATA[Mute]]></phrase>
-  <phrase title="mcn_craftlink_punishment_state" version_id="20070" version_string="0.2.0"><![CDATA[State]]></phrase>
-  <phrase title="mcn_craftlink_punishment_type" version_id="20070" version_string="0.2.0"><![CDATA[Type]]></phrase>
   <phrase title="mcn_craftlink_punishment_warn" version_id="20070" version_string="0.2.0"><![CDATA[Warning]]></phrase>
+  <phrase title="mcn_craftlink_punishments_ban" version_id="20070" version_string="0.2.0"><![CDATA[Bans]]></phrase>
+  <phrase title="mcn_craftlink_punishments_deportation" version_id="20070" version_string="0.2.0"><![CDATA[Deportations]]></phrase>
   <phrase title="mcn_craftlink_punishments_held" version_id="20070" version_string="0.2.0"><![CDATA[The last full read found fewer than half of the punishments here, so none were deleted. Check that the game servers use the right LibertyBans database.]]></phrase>
+  <phrase title="mcn_craftlink_punishments_kick" version_id="20070" version_string="0.2.0"><![CDATA[Kicks]]></phrase>
   <phrase title="mcn_craftlink_punishments_last_sync" version_id="20070" version_string="0.2.0"><![CDATA[Last sync]]></phrase>
+  <phrase title="mcn_craftlink_punishments_mute" version_id="20070" version_string="0.2.0"><![CDATA[Mutes]]></phrase>
   <phrase title="mcn_craftlink_punishments_no_sync" version_id="20070" version_string="0.2.0"><![CDATA[No game server has sent punishments yet.]]></phrase>
   <phrase title="mcn_craftlink_punishments_of" version_id="20070" version_string="0.2.0"><![CDATA[Punishments: {name}]]></phrase>
   <phrase title="mcn_craftlink_punishments_reading" version_id="20070" version_string="0.2.0"><![CDATA[Reading all punishments.]]></phrase>
   <phrase title="mcn_craftlink_punishments_synced_by" version_id="20070" version_string="0.2.0"><![CDATA[Synced by]]></phrase>
+  <phrase title="mcn_craftlink_punishments_warn" version_id="20070" version_string="0.2.0"><![CDATA[Warnings]]></phrase>
   <phrase title="mcn_craftlink_read_punishments_again" version_id="20070" version_string="0.2.0"><![CDATA[Read all punishments again]]></phrase>
   <phrase title="mcn_craftlink_recomputing_groups" version_id="20070" version_string="0.2.0"><![CDATA[Updating CraftLink forum groups]]></phrase>
   <phrase title="mcn_craftlink_register_will_link" version_id="20070" version_string="0.2.0"><![CDATA[Your Minecraft account <b>{name}</b> will be linked to this forum account.]]></phrase>

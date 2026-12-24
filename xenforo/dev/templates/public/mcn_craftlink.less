@@ -159,36 +159,89 @@
 	line-height: 1.8;
 }
 
-// The punishments portal: the search and filters on one line above the list.
+// XenForo adds a breadcrumb to the portal as soon as a tab or page is chosen, which would move the tabs down.
+[data-template="mcn_craftlink_punishments"] .p-breadcrumbs
+{
+	display: none;
+}
+
+// The punishments portal, under the tabs: the states, and the search at the other end of the line.
 .mcnCraftlinkFilters
 {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
+	align-items: center;
+	gap: 8px 16px;
 	padding: @xf-paddingLarge;
 	border-bottom: 1px solid @xf-borderColorLight;
+}
+
+.mcnCraftlinkFilters-states
+{
+	display: flex;
+	gap: 4px;
+
+	> a
+	{
+		padding: 4px 10px;
+		border-radius: @xf-borderRadiusMedium;
+		color: @xf-textColorMuted;
+		text-decoration: none;
+
+		&:hover
+		{
+			color: @xf-textColor;
+		}
+
+		&.is-active
+		{
+			background: @xf-contentHighlightBg;
+			color: @xf-textColor;
+		}
+	}
+}
+
+.mcnCraftlinkFilters-search
+{
+	display: flex;
+	flex: 0 1 340px;
+	gap: 8px;
+	margin-left: auto;
 
 	.input
 	{
-		flex: 1 1 140px;
+		flex: 1;
 		width: auto;
 		min-width: 0;
 	}
 }
 
-// One punishment: the player, what and why with the details under it, and its state.
+@media (max-width: @xf-responsiveNarrow)
+{
+	.mcnCraftlinkFilters-search
+	{
+		flex-basis: 100%;
+	}
+}
+
+// One punishment: the player, an icon for its type, what and why with the details under it, and its state.
 .mcnCraftlinkPunishment
 {
 	display: grid;
-	grid-template-columns: 180px minmax(0, 1fr) auto;
-	grid-template-areas: "player what state" "player meta state";
+	grid-template-columns: 200px auto minmax(0, 1fr) auto;
+	grid-template-areas: "player icon what state" "player icon meta state";
 	align-items: center;
-	gap: 2px 16px;
+	gap: 2px 12px;
+
+	&:hover
+	{
+		background: @xf-contentHighlightBg;
+	}
 
 	&--onePlayer
 	{
-		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas: "what state" "meta state";
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas: "icon what state" "icon meta state";
 	}
 
 	// The row's clearfix would take up cells of the grid.
@@ -204,15 +257,43 @@
 	grid-area: player;
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
 	min-width: 0;
 	font-weight: @xf-fontWeightHeavy;
+
+	> .mcnCraftlinkPlayer-head
+	{
+		border-radius: @xf-borderRadiusMedium;
+	}
 
 	> a
 	{
 		min-width: 0;
 		.m-overflowEllipsis();
 	}
+}
+
+.mcnCraftlinkPunishment-icon
+{
+	grid-area: icon;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+
+	.mcnCraftlinkPunishmentColor(@h, @s, @l)
+	{
+		background: hsla(@h, @s, @l, .15);
+		color: hsl(@h, @s, @l);
+	}
+
+	&--ban { .mcnCraftlinkPunishmentColor(0, 72%, 52%); }
+	&--mute { .mcnCraftlinkPunishmentColor(26, 85%, 48%); }
+	&--warn { .mcnCraftlinkPunishmentColor(43, 92%, 42%); }
+	&--kick { .mcnCraftlinkPunishmentColor(207, 65%, 50%); }
+	&--deportation { .mcnCraftlinkPunishmentColor(275, 50%, 58%); }
 }
 
 .mcnCraftlinkPunishment-what
@@ -233,11 +314,25 @@
 	grid-area: state;
 }
 
+// A player page's title, with their head before it.
+.mcnCraftlinkPunishmentTitle
+{
+	display: flex;
+	align-items: center;
+	gap: 12px;
+
+	> .mcnCraftlinkPlayer-head
+	{
+		border-radius: @xf-borderRadiusMedium;
+	}
+}
+
 @media (max-width: @xf-responsiveMedium)
 {
 	.mcnCraftlinkPunishment:not(.mcnCraftlinkPunishment--onePlayer)
 	{
-		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas: "player state" "what what" "meta meta";
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas: "player player state" "icon what what" "icon meta meta";
+		row-gap: 4px;
 	}
 }

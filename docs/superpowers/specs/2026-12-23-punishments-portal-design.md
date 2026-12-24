@@ -181,7 +181,7 @@ A punishment belongs to the Minecraft account, not the forum account. Unlinking 
 
 ### Pages
 
-- **`punishments/`**: newest first, 25 per page. Each row shows the player's head and name, type, reason, staff member, date, length and state. Above the list are a search box for the Minecraft name and filters for type and state.
+- **`punishments/`**: newest first, 25 per page. Each row shows the player's head and name, type, reason, staff member, date, length and state. Above the list is a tab for each type (All, Bans, Mutes, Warnings, Kicks, Deportations). Under the tabs are the states (All, Active, Expired, Lifted) as links, and a search box for the Minecraft name. Tab, state and search work together. Kicks have no states.
 - **`punishments/player/<uuid>/`**: the same rows for one player, with a link to their forum profile if they are linked.
 - **Profile tab**: the same rows on a linked member's profile. The tab is hidden when the member has no punishments.
 
