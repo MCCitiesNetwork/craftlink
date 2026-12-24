@@ -3,6 +3,7 @@ package com.minecraftcitiesnetwork.craftlink.punishment;
 import com.minecraftcitiesnetwork.craftlink.Outage;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
+import com.minecraftcitiesnetwork.craftlink.forum.OpenPunishmentPage;
 import com.minecraftcitiesnetwork.craftlink.forum.PunishmentBatch;
 import com.minecraftcitiesnetwork.craftlink.forum.PunishmentLease;
 import com.minecraftcitiesnetwork.craftlink.forum.PunishmentReply;
@@ -16,6 +17,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +34,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Sends punishments to the forum, a step each cycle. Every server sends what its own events report.
  * The one server holding the forum's lease also reads history from the forum's cursor, a page a cycle.
+ * Once that has caught up, it compares the active punishments with the ones the forum holds as open,
+ * every {@link #CHECK_EVERY}, to find what no event reported.
  *
  * <p>What waits to be sent is in the outbox, and leaves it only when the forum has answered for it,
  * so an outage of the forum or the source loses nothing. An outage is thrown; any other error from a
@@ -41,6 +45,11 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class PunishmentSync {
 
+    /** This many open punishments gone from history, and over half, are not removed: the database is probably the wrong one. */
+    static final int PROTECT_FROM = 20;
+    static final Duration CHECK_EVERY = Duration.ofMinutes(1);
+    /** How long the forum's open list is used before it is fetched again, since other servers may add to it. */
+    static final Duration REFETCH_EVERY = Duration.ofMinutes(10);
     /** Failures to store a punishment, or to find who lifted it, before the sync goes on without. */
     static final int TRIES = 3;
     /** How old the active list may be when history is read. */
@@ -70,6 +79,19 @@ public final class PunishmentSync {
     private Map<Long, PunishmentRecord> active = new LinkedHashMap<>();
     private @Nullable Instant activeReadAt;
     private boolean activeReadThisCycle;
+    // The rest is for the lease holder. The working copy: what the forum holds as open, by ID, and when it was
+    // fetched. Null when not known. It changes only when the forum has answered.
+    private @Nullable Map<Long, OpenPunishment> open;
+    private @Nullable Instant openFetchedAt;
+    private @Nullable Instant lastCheck;
+    // Gone from history, and not yet removed from the forum.
+    private final Set<Long> removals = new LinkedHashSet<>();
+    private boolean removalsHeld;
+    // What the check leaves alone: refused until a restart, and given up on until the open list is fetched again.
+    private final Set<Long> refused = new HashSet<>();
+    private final Set<Long> givenUp = new HashSet<>();
+    // Given up on and logged. Kept until the punishment is stored, so that each is logged once.
+    private final Set<Long> storeWarned = new HashSet<>();
     // The last run met an outage of the source.
     private boolean sourceDown;
     private boolean stopped;
@@ -117,8 +139,14 @@ public final class PunishmentSync {
             return sync(new Cycle(source, this.registry.labeller(), stopping));
         } catch (PunishmentSource.Unavailable outage) {
             this.sourceDown = true;
+            // Another server may take the lease over meanwhile.
+            forgetOpen();
             throw outage;
-        } catch (Outage | ForumException | CancellationException passedOn) {
+        } catch (ForumException failure) {
+            // The forum may have stored what was sent.
+            forgetOpen();
+            throw failure;
+        } catch (Outage | CancellationException passedOn) {
             throw passedOn;
         } catch (RuntimeException | LinkageError unexpected) {
             this.stopped = true;
@@ -133,6 +161,7 @@ public final class PunishmentSync {
     public void forget() {
         this.unsupportedLogged = false;
         this.storeFailures.clear();
+        forgetHolding();
         if (!this.stopped) {
             this.status = statusOf(PunishmentSyncStatus.State.WAITING);
         }
@@ -183,7 +212,22 @@ public final class PunishmentSync {
 
     /** Another server holds the lease. */
     private void leaseLost() {
+        forgetHolding();
         this.status = statusOf(PunishmentSyncStatus.State.OTHER_SERVER);
+    }
+
+    /** Forgets everything only the lease holder keeps. */
+    private void forgetHolding() {
+        forgetOpen();
+        this.lastCheck = null;
+        this.removalsHeld = false;
+    }
+
+    /** The working copy may no longer match the forum, so the next check fetches it again. */
+    private void forgetOpen() {
+        this.open = null;
+        this.openFetchedAt = null;
+        this.removals.clear();
     }
 
     private boolean syncAsHolder(@NotNull Cycle cycle, @NotNull PunishmentLease.Granted lease) {
@@ -212,8 +256,16 @@ public final class PunishmentSync {
         if (!send(cycle, ready(cycle, records), page.last(), historyEnd)) {
             return !this.outbox.isEmpty();
         }
-        this.status = new PunishmentSyncStatus(PunishmentSyncStatus.State.SYNCING, this.clock.instant(), false);
-        return !this.outbox.isEmpty() || !page.end();
+        boolean checkDue = this.lastCheck == null || !this.clock.instant().isBefore(this.lastCheck.plus(CHECK_EVERY));
+        // Not while something still waits, or a punishment that just failed would use up its tries at once.
+        if (page.end() && checkDue && this.outbox.isEmpty() && !cycle.stop()) {
+            check(cycle);
+            if (!cycle.stop() && !sendOutbox(cycle)) {
+                return !this.outbox.isEmpty();
+            }
+        }
+        this.status = new PunishmentSyncStatus(PunishmentSyncStatus.State.SYNCING, this.clock.instant(), this.removalsHeld);
+        return !this.outbox.isEmpty() || !this.removals.isEmpty() || !page.end();
     }
 
     // Events
@@ -324,9 +376,130 @@ public final class PunishmentSync {
         }
     }
 
+    // The minute check
+
+    /** Compares the active punishments with the ones the forum holds as open. Differences go to the outbox and the removals. */
+    private void check(@NotNull Cycle cycle) {
+        // After the history page, so that what was just sent from it is on the list.
+        readActive(cycle);
+        Map<Long, OpenPunishment> known = openOnForum(cycle);
+        if (known == null) {
+            return;
+        }
+        Instant now = this.clock.instant();
+        known.values().removeIf(punishment -> punishment.endsAt() != null && !punishment.endsAt().isAfter(now));
+        this.active.values().forEach(record -> queueIfDifferent(cycle, record, known.get(record.id())));
+        if (checkMissing(cycle, known)) {
+            this.lastCheck = now;
+        }
+    }
+
+    /** The working copy, fetched when there is none or it is old; null when CraftLink is stopping. */
+    private @Nullable Map<Long, OpenPunishment> openOnForum(@NotNull Cycle cycle) {
+        if (this.open != null && this.openFetchedAt != null
+                && this.clock.instant().isBefore(this.openFetchedAt.plus(REFETCH_EVERY))) {
+            return this.open;
+        }
+        Instant fetchedAt = this.clock.instant();
+        Map<Long, OpenPunishment> fetched = new LinkedHashMap<>();
+        OpenPunishmentPage page;
+        long after = 0;
+        do {
+            if (cycle.stop()) {
+                return null;
+            }
+            page = this.forum.openPunishments(cycle.source().id(), after);
+            for (OpenPunishment punishment : page.punishments()) {
+                fetched.put(punishment.id(), punishment);
+                after = punishment.id();
+            }
+        } while (page.more() && !page.punishments().isEmpty());
+        this.open = fetched;
+        this.openFetchedAt = fetchedAt;
+        this.givenUp.clear();
+        return fetched;
+    }
+
+    /**
+     * Looks up what is open on the forum but no longer active: lifted when it is still in history, else
+     * a removal, unless so many are gone that the source can't be trusted.
+     *
+     * @return false when CraftLink is stopping, so nothing was decided
+     */
+    private boolean checkMissing(@NotNull Cycle cycle, @NotNull Map<Long, OpenPunishment> known) {
+        List<Long> missing = known.keySet().stream().filter(id -> !this.active.containsKey(id)).toList();
+        Map<Long, PunishmentRecord> found = new HashMap<>();
+        for (int from = 0; from < missing.size(); from += ForumApi.BATCH_LIMIT) {
+            if (cycle.stop()) {
+                return false;
+            }
+            found.putAll(cycle.source().find(missing.subList(from, Math.min(from + ForumApi.BATCH_LIMIT, missing.size()))));
+            if (this.removalsHeld && found.isEmpty() && tooMany(missing.size(), known.size())) {
+                // Nothing has come back, so the rest aren't looked up every minute.
+                return true;
+            }
+        }
+        found.values().forEach(record -> queueIfDifferent(cycle,
+                lifted(record) ? record.asLifted(null, null, null) : record, known.get(record.id())));
+        List<Long> gone = missing.stream().filter(id -> !found.containsKey(id)).toList();
+        boolean hold = tooMany(gone.size(), known.size());
+        if (hold && !this.removalsHeld) {
+            this.logger.warning(gone.size() + " of the " + known.size() + " punishments open on the forum are missing "
+                    + "from the punishment plugin's database, so none were removed from the forum. Check that this "
+                    + "server uses the right database.");
+        }
+        this.removalsHeld = hold;
+        this.removals.clear();
+        if (!hold) {
+            this.removals.addAll(gone);
+        }
+        return true;
+    }
+
+    private static boolean tooMany(int gone, int total) {
+        return gone >= PROTECT_FROM && gone * 2 > total;
+    }
+
+    /** @param known the punishment as the forum holds it open, or null when it doesn't */
+    private void queueIfDifferent(@NotNull Cycle cycle, @NotNull PunishmentRecord record, @Nullable OpenPunishment known) {
+        if (this.refused.contains(record.id()) || this.givenUp.contains(record.id())) {
+            return;
+        }
+        // Labelled here, while the active list is fresh: past the first fifty it is sent in a later cycle.
+        PunishmentRecord labelled = labelled(cycle, record);
+        if (known == null ? labelled.open(this.clock.instant()) : labelled.lifted() || differs(labelled, known)) {
+            queue(labelled);
+        }
+    }
+
+    private static boolean differs(@NotNull PunishmentRecord record, @NotNull OpenPunishment known) {
+        // Once the forum has a deportation, a report that calls it a mute can't change its type or reason.
+        boolean keepsLabel = known.type() == PunishmentType.DEPORTATION && record.type() == PunishmentType.MUTE;
+        return !sameEnd(record.endsAt(), known.endsAt())
+                || !keepsLabel && (record.type() != known.type() || !record.reason().equals(known.reason()));
+    }
+
+    /** The forum keeps whole seconds. */
+    private static boolean sameEnd(@Nullable Instant one, @Nullable Instant other) {
+        return one == null || other == null ? one == other
+                : Duration.between(one, other).abs().compareTo(Duration.ofSeconds(1)) < 0;
+    }
+
+    /** Updates the working copy with a punishment the forum has stored. */
+    private void storedOnForum(@NotNull PunishmentRecord record) {
+        if (this.open == null) {
+            return;
+        }
+        if (record.open(this.clock.instant())) {
+            this.open.put(record.id(), new OpenPunishment(record.id(), record.type(), record.reason(), record.endsAt()));
+        } else {
+            this.open.remove(record.id());
+        }
+    }
+
     // Sending
 
-    /** Sends the first of the outbox. Returns false when the lease turned out to be lost. */
+    /** Sends the first of the outbox and of the removals. Returns false when the lease turned out to be lost. */
     private boolean sendOutbox(@NotNull Cycle cycle) {
         List<PunishmentRecord> first = this.outbox.values().stream().limit(ForumApi.BATCH_LIMIT).toList();
         return send(cycle, ready(cycle, first).stream().filter(record -> !waitsForName(record)).toList(), null, false);
@@ -339,16 +512,18 @@ public final class PunishmentSync {
     }
 
     /**
-     * Sends one batch, unless there is nothing in it, and acts on each result. Every batch goes through
+     * Sends one batch, with the first of the removals, unless there is nothing in it, and acts on each result. Every batch goes through
      * here. Returns false when the lease turned out to be lost: nothing was stored, and nothing more may
      * be sent as its holder.
      */
     private boolean send(@NotNull Cycle cycle, @NotNull List<PunishmentRecord> records, @Nullable HistoryCursor cursor,
                          boolean historyEnd) {
-        if (records.isEmpty() && cursor == null && !historyEnd) {
+        // Only the lease holder's check finds any, and they are forgotten with the lease.
+        List<Long> removed = this.removals.stream().limit(ForumApi.BATCH_LIMIT).toList();
+        if (records.isEmpty() && removed.isEmpty() && cursor == null && !historyEnd) {
             return true;
         }
-        PunishmentBatch batch = new PunishmentBatch(records, List.of(), cursor, historyEnd);
+        PunishmentBatch batch = new PunishmentBatch(records, removed, cursor, historyEnd);
         switch (this.forum.reportPunishments(cycle.source().id(), this.instance, batch)) {
             case PunishmentReply.LeaseNotHeld ignored -> {
                 leaseLost();
@@ -358,6 +533,10 @@ public final class PunishmentSync {
                 for (int i = 0; i < records.size(); i++) {
                     settle(records.get(i), reply.results().get(i));
                 }
+                removed.forEach(this.removals::remove);
+                if (this.open != null) {
+                    this.open.keySet().removeAll(removed);
+                }
                 return true;
             }
         }
@@ -366,7 +545,11 @@ public final class PunishmentSync {
     private void settle(@NotNull PunishmentRecord record, @NotNull PunishmentResult result) {
         long id = record.id();
         switch (result) {
-            case PunishmentResult.Stored ignored -> done(id);
+            case PunishmentResult.Stored ignored -> {
+                done(id);
+                this.storeWarned.remove(id);
+                storedOnForum(record);
+            }
             case PunishmentResult.StoreFailed ignored -> {
                 if (this.storeFailures.merge(id, 1, Integer::sum) < TRIES) {
                     // Also one read from history: the forum's cursor has passed it.
@@ -374,10 +557,14 @@ public final class PunishmentSync {
                     return;
                 }
                 done(id);
-                this.logger.warning("The forum couldn't store punishment " + id + ". See the forum's error log.");
+                this.givenUp.add(id);
+                if (this.storeWarned.add(id)) {
+                    this.logger.warning("The forum couldn't store punishment " + id + ". See the forum's error log.");
+                }
             }
             case PunishmentResult.Refused refused -> {
                 done(id);
+                this.refused.add(id);
                 this.logger.warning("The forum refused punishment " + id + ": " + refused.code() + ".");
             }
         }

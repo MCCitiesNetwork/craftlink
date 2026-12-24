@@ -23,6 +23,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class PunishmentSyncTest {
 
@@ -442,13 +444,14 @@ class PunishmentSyncTest {
 
     @Test
     void aPunishmentTheForumCannotStoreIsTriedThreeTimesWithOneWarning() {
-        this.source.addActive(bans(1, 1));
+        this.forum.lease = PunishmentLease.Refused::new;
+        this.registry.changed(FakePunishmentSource.ban(1));
         this.forum.punishmentResults = record -> new PunishmentResult.StoreFailed();
 
-        Assertions.assertTrue(cycle());
-        Assertions.assertTrue(cycle());
-        cycle();
-        this.forum.punishmentResults = record -> new PunishmentResult.Stored();
+        Assertions.assertTrue(this.sync.run(() -> false));
+        Assertions.assertTrue(this.sync.run(() -> false));
+        Assertions.assertFalse(this.sync.run(() -> false));
+        this.sync.run(() -> false);
 
         Assertions.assertEquals(List.of(1L, 1L, 1L), sentIds());
         Assertions.assertEquals(1, this.log.count(Level.WARNING));
@@ -653,6 +656,462 @@ class PunishmentSyncTest {
         this.sync.forget();
 
         Assertions.assertEquals(new PunishmentSyncStatus(PunishmentSyncStatus.State.WAITING, null, false), this.sync.status());
+    }
+
+    // The minute check
+
+    @Test
+    void eachDifferenceIsSentOnce() {
+        this.source.addActive(List.of(ban(1), withReason(ban(2), "New"), ban(3)));      // 3 isn't on the forum
+        this.source.addHistory(List.of(ban(4)));                                        // lifted: in history, not active
+        this.forum.open = List.of(open(1, "Griefing"), open(2, "Old"), open(4, "Griefing"), open(5, "Griefing")); // 5 was expunged
+        caughtUp();
+
+        Assertions.assertFalse(this.sync.run(() -> false));
+
+        PunishmentBatch sent = this.forum.punishmentBatches.getLast();
+        Assertions.assertEquals(Map.of(2L, false, 3L, false, 4L, true), sent.punishments().stream()
+                .collect(Collectors.toMap(PunishmentRecord::id, PunishmentRecord::lifted)));
+        Assertions.assertEquals(List.of(5L), sent.removed());
+
+        this.forum.punishmentBatches.clear();
+        this.clock.advance(Duration.ofMinutes(1));
+        this.sync.run(() -> false);
+        Assertions.assertEquals(List.of(), this.forum.punishmentBatches);
+        Assertions.assertEquals(1, this.forum.openCalls);
+    }
+
+    @Test
+    void anEmptyDatabaseRemovesNothing() {
+        this.forum.open = LongStream.rangeClosed(1, 20).mapToObj(id -> open(id, "Griefing")).toList();
+        caughtUp();
+
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(), this.forum.punishmentBatches);
+        Assertions.assertTrue(this.sync.status().removalsHeld());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"19, 19, 19", "20, 40, 20", "21, 40, 0"})
+    void removalsAreHeldFromTwentyWhenOverHalfAreGone(int gone, int total, int removed) {
+        this.source.addActive(bans(gone + 1, total));
+        this.forum.open = LongStream.rangeClosed(1, total).mapToObj(id -> open(id, "Griefing")).toList();
+        caughtUp();
+
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(LongStream.rangeClosed(1, removed).boxed().toList(), removedIds());
+        Assertions.assertEquals(removed == 0, this.sync.status().removalsHeld());
+    }
+
+    @Test
+    void anEndDateDifferingByLessThanASecondIsNotAChange() {
+        Instant end = NOW.plusSeconds(5000);
+        this.source.addActive(List.of(record(1, PunishmentType.BAN, "Spam", NOW.minusSeconds(500), end.plusMillis(999)),
+                record(2, PunishmentType.BAN, "Spam", NOW.minusSeconds(400), end.plusSeconds(1)),
+                record(3, PunishmentType.BAN, "Spam", NOW.minusSeconds(300), null)));
+        this.forum.open = LongStream.rangeClosed(1, 3)
+                .mapToObj(id -> new OpenPunishment(id, PunishmentType.BAN, "Spam", end)).toList();
+        caughtUp();
+
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(2L, 3L), sentIds());
+    }
+
+    @Test
+    void aDeportationKnownHereAsAMuteIsComparedByItsEndAlone() {
+        PunishmentRecord mute = record(1, PunishmentType.MUTE, "Deportation: Alt", NOW.minusSeconds(500), NOW.plusSeconds(5000));
+        this.source.addActive(List.of(mute));
+        this.forum.open = List.of(new OpenPunishment(1, PunishmentType.DEPORTATION, "Alt", NOW.plusSeconds(5000)));
+        caughtUp();
+        this.sync.run(() -> false);
+        Assertions.assertEquals(List.of(), this.forum.punishmentBatches);
+
+        this.source.history.set(0, record(1, PunishmentType.MUTE, "Deportation: Alt", NOW.minusSeconds(500), null));
+        nextCheck();
+        Assertions.assertEquals(List.of(1L), sentIds());
+
+        nextCheck();
+        Assertions.assertEquals(List.of(1L), sentIds(), "the forum keeps its label and reason, so there is nothing to send again");
+    }
+
+    @Test
+    void aMuteNowLabelledADeportationIsAChange() {
+        this.registry.labeller(this.labeller);
+        this.source.addActive(List.of(deportationMute(1, NOW.minusSeconds(500))));
+        this.forum.open = List.of(new OpenPunishment(1, PunishmentType.MUTE, FakeLabeller.PREFIX + "Alt", null));
+        caughtUp();
+
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(deportationMute(1, NOW.minusSeconds(500)).asDeportation("Alt", null)), sent());
+    }
+
+    @Test
+    void deportationsPastTheFirstFiftyKeepTheirLabel() {
+        this.registry.labeller(this.labeller);
+        this.labeller.deportedNow.add(PLAYER);
+        this.source.addActive(LongStream.rangeClosed(1, 60)
+                .mapToObj(id -> record(id, PunishmentType.MUTE, "Reworded", NOW.minusSeconds(500), null)).toList());
+        caughtUp();
+
+        this.sync.run(() -> false);
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(60, sentIds().size());
+        Assertions.assertTrue(sent().stream().allMatch(record -> record.type() == PunishmentType.DEPORTATION));
+    }
+
+    @Test
+    void aPunishmentThatRunsOutLeavesTheWorkingCopyWithoutARequest() {
+        Instant end = NOW.plusSeconds(70);
+        this.source.addHistory(List.of(record(1, PunishmentType.BAN, "Spam", NOW.minusSeconds(500), end)));
+        this.source.activeIds.add(1L);
+        this.forum.open = List.of(new OpenPunishment(1, PunishmentType.BAN, "Spam", end));
+        caughtUp();
+        this.sync.run(() -> false);
+
+        this.source.activeIds.clear();
+        this.clock.advance(Duration.ofSeconds(70));
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(), this.forum.punishmentBatches);
+        Assertions.assertEquals(List.of(), this.source.found, "nothing is missing, so nothing is looked up");
+    }
+
+    @Test
+    void anOpenPunishmentAboutToEndIsNotSentAsLifted() {
+        Instant end = NOW.plusSeconds(59);
+        this.source.addHistory(List.of(record(1, PunishmentType.BAN, "Spam", NOW.minusSeconds(500), end)));
+        this.forum.open = List.of(new OpenPunishment(1, PunishmentType.BAN, "Spam", end));
+        caughtUp();
+
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(List.of(1L)), this.source.found);
+        Assertions.assertEquals(List.of(), this.forum.punishmentBatches);
+    }
+
+    @Test
+    void aPunishmentShortenedToAnEndThatHasPassedIsSentWithThatEnd() {
+        PunishmentRecord shortened = record(1, PunishmentType.BAN, "Spam", NOW.minusSeconds(500), NOW.minusSeconds(10));
+        this.source.addHistory(List.of(shortened));
+        this.forum.open = List.of(new OpenPunishment(1, PunishmentType.BAN, "Spam", null));
+        caughtUp();
+
+        this.sync.run(() -> false);
+        nextCheck();
+
+        Assertions.assertEquals(List.of(shortened), sent());
+    }
+
+    @Test
+    void manyChangesGoFiftyACycle() {
+        this.source.addActive(bans(1, 120));
+        this.forum.open = LongStream.rangeClosed(1, 120).mapToObj(id -> open(id, "Old")).toList();
+        caughtUp();
+
+        Assertions.assertTrue(this.sync.run(() -> false));
+        Assertions.assertTrue(this.sync.run(() -> false));
+        Assertions.assertFalse(this.sync.run(() -> false));
+
+        Assertions.assertEquals(List.of(50, 50, 20), this.forum.punishmentBatches.stream().map(b -> b.punishments().size()).toList());
+        Assertions.assertEquals(120, Set.copyOf(sentIds()).size());
+    }
+
+    @Test
+    void manyRemovalsGoFiftyACycle() {
+        this.source.addActive(bans(61, 200));
+        this.forum.open = LongStream.rangeClosed(1, 200).mapToObj(id -> open(id, "Griefing")).toList();
+        caughtUp();
+
+        Assertions.assertTrue(this.sync.run(() -> false));
+        Assertions.assertFalse(this.sync.run(() -> false));
+
+        Assertions.assertEquals(LongStream.rangeClosed(1, 60).boxed().toList(), removedIds());
+    }
+
+    @Test
+    void theCheckWaitsUntilHistoryHasCaughtUp() {
+        this.source.addActive(bans(1, 120));
+        cycle();
+        this.clock.advance(Duration.ofMinutes(2));
+        cycle();
+        Assertions.assertEquals(0, this.forum.openCalls);
+
+        cycle();
+        Assertions.assertEquals(1, this.forum.openCalls);
+    }
+
+    @Test
+    void theNextCheckIsAMinuteLater() {
+        this.source.addActive(List.of(ban(1)));
+        this.forum.open = List.of(open(1, "Griefing"));
+        caughtUp();
+        this.sync.run(() -> false);
+        this.source.history.set(0, withReason(ban(1), "New"));
+
+        this.clock.advance(Duration.ofSeconds(59));
+        this.sync.run(() -> false);
+        Assertions.assertEquals(List.of(), this.forum.punishmentBatches);
+
+        this.clock.advance(Duration.ofSeconds(1));
+        this.sync.run(() -> false);
+        Assertions.assertEquals(List.of(1L), sentIds());
+    }
+
+    @Test
+    void aRefusedPunishmentIsNotSentAgainByTheNextCheck() {
+        this.source.addActive(List.of(ban(1)));
+        this.forum.punishmentResults = record -> new PunishmentResult.Refused("craftlink_invalid_punishment");
+        caughtUp();
+
+        this.sync.run(() -> false);
+        nextCheck();
+        this.clock.advance(Duration.ofMinutes(10));
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(1L), sentIds());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+    }
+
+    @Test
+    void onePunishmentThatNeverStoresIsTriedAgainOnlyWithANewOpenList() {
+        this.source.addActive(List.of(ban(1)));
+        this.forum.punishmentResults = record -> new PunishmentResult.StoreFailed();
+        caughtUp();
+
+        Assertions.assertTrue(this.sync.run(() -> false));
+        Assertions.assertTrue(this.sync.run(() -> false));
+        Assertions.assertFalse(this.sync.run(() -> false));
+        nextCheck();
+        Assertions.assertEquals(List.of(1L, 1L, 1L), sentIds());
+
+        this.clock.advance(Duration.ofMinutes(10));
+        this.sync.run(() -> false);
+        this.sync.run(() -> false);
+        this.sync.run(() -> false);
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(1L, 1L, 1L, 1L, 1L, 1L), sentIds());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+    }
+
+    @Test
+    void aBanMadeAfterTheLastListAndSentFromHistoryInTheCycleOfACheckIsNotLifted() {
+        caughtUp();
+        this.sync.run(() -> false);
+        this.source.addActive(List.of(FakePunishmentSource.banAt(1, NOW.plusSeconds(30))));
+        this.source.addHistory(List.of(FakePunishmentSource.banAt(2, NOW.minusSeconds(30))));
+        this.source.activeIds.add(2L);
+
+        nextCheck();
+
+        Assertions.assertEquals(Map.of(1L, false, 2L, false), sentLifted());
+        Assertions.assertEquals(1, this.forum.punishmentBatches.size(), "the check finds them on the forum already");
+    }
+
+    @Test
+    void aRowThatAppearsOnTheForumLaterAndIsNotInHistoryIsRemovedAfterTenMinutes() {
+        caughtUp();
+        this.sync.run(() -> false);
+        this.forum.open = List.of(open(99, "Griefing"));
+
+        for (int minute = 1; minute < 10; minute++) {
+            nextCheck();
+        }
+        Assertions.assertEquals(List.of(), removedIds());
+
+        nextCheck();
+        Assertions.assertEquals(List.of(99L), removedIds());
+    }
+
+    @Test
+    void aBatchThatThrowsMakesTheNextCheckFetchTheOpenListAgain() {
+        this.source.addActive(List.of(ban(1)));
+        this.forum.open = List.of(open(5, "Griefing"));
+        caughtUp();
+        this.forum.punishmentReply = FakeForumApi.failing(ForumException.Kind.UNREACHABLE);
+        Assertions.assertThrows(ForumException.class, () -> this.sync.run(() -> false));
+        this.forum.punishmentReply = null;
+        this.forum.punishmentBatches.clear();
+
+        nextCheck();
+
+        Assertions.assertEquals(2, this.forum.openCalls);
+        Assertions.assertEquals(List.of(1L), sentIds());
+        Assertions.assertEquals(List.of(5L), removedIds());
+    }
+
+    @Test
+    void anOutageOfTheSourceMakesTheNextCheckFetchTheOpenListAgain() {
+        caughtUp();
+        this.sync.run(() -> false);
+        this.source.failure = unavailable();
+        Assertions.assertThrows(PunishmentSource.Unavailable.class, () -> this.sync.run(() -> false));
+        this.source.failure = null;
+
+        nextCheck();
+
+        Assertions.assertEquals(2, this.forum.openCalls, "another server may have held the lease meanwhile");
+    }
+
+    @Test
+    void onceRemovalsAreHeldTheNextCheckLooksUpOnlyTheFirstFifty() {
+        this.forum.open = LongStream.rangeClosed(1, 120).mapToObj(id -> open(id, "Griefing")).toList();
+        caughtUp();
+        this.sync.run(() -> false);
+        Assertions.assertEquals(3, this.source.found.size());
+
+        nextCheck();
+        nextCheck();
+
+        Assertions.assertEquals(5, this.source.found.size());
+        Assertions.assertTrue(this.sync.status().removalsHeld());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+        Assertions.assertEquals(List.of(), this.forum.punishmentBatches);
+    }
+
+    @Test
+    void whenOnlySomePunishmentsComeBackRemovalsStayHeldWithoutAnotherWarning() {
+        this.forum.open = LongStream.rangeClosed(1, 120).mapToObj(id -> open(id, "Griefing")).toList();
+        caughtUp();
+        this.sync.run(() -> false);
+        this.source.addHistory(bans(1, 10));
+        caughtUp();
+
+        nextCheck();
+
+        Assertions.assertTrue(this.sync.status().removalsHeld());
+        Assertions.assertEquals(List.of(), removedIds());
+        Assertions.assertEquals(LongStream.rangeClosed(1, 10).boxed().toList(), sentIds());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+    }
+
+    @Test
+    void heldRemovalsClearWhenThePunishmentsAreBack() {
+        this.forum.open = LongStream.rangeClosed(1, 120).mapToObj(id -> open(id, "Griefing")).toList();
+        caughtUp();
+        this.sync.run(() -> false);
+        this.source.addActive(bans(2, 120));
+        caughtUp();
+
+        nextCheck();
+
+        Assertions.assertFalse(this.sync.status().removalsHeld());
+        Assertions.assertEquals(List.of(1L), removedIds());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+    }
+
+    @Test
+    void heldRemovalsClearWhenThePunishmentsAreInHistoryAgainButLifted() {
+        this.forum.open = LongStream.rangeClosed(1, 60).mapToObj(id -> open(id, "Griefing")).toList();
+        caughtUp();
+        this.sync.run(() -> false);
+        this.source.addHistory(bans(1, 60));
+        caughtUp();
+
+        nextCheck();
+        this.sync.run(() -> false);
+
+        Assertions.assertFalse(this.sync.status().removalsHeld());
+        Assertions.assertEquals(60, sentIds().size());
+        Assertions.assertTrue(sent().stream().allMatch(PunishmentRecord::lifted));
+    }
+
+    @Test
+    void theOpenListIsFetchedAgainAfterLosingTheLease() {
+        caughtUp();
+        this.sync.run(() -> false);
+        this.forum.lease = PunishmentLease.Refused::new;
+        this.sync.run(() -> false);
+        caughtUp();
+
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(2, this.forum.openCalls);
+    }
+
+    @Test
+    void anOpenListOfTwoPagesIsReadToItsEnd() {
+        this.source.addActive(bans(1, 3));
+        this.forum.open = List.of(open(1, "Griefing"), open(2, "Griefing"), open(3, "Griefing"));
+        this.forum.openPageSize = 2;
+        caughtUp();
+
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(0L, 2L), this.forum.openAfters);
+        Assertions.assertEquals(List.of(), this.forum.punishmentBatches);
+    }
+
+    @Test
+    void whatAnEventLiftedIsNotSentAgainByTheCheck() {
+        this.source.addActive(List.of(ban(1)));
+        this.forum.open = List.of(open(1, "Griefing"));
+        caughtUp();
+        this.sync.run(() -> false);
+        this.source.activeIds.clear();
+        this.registry.changed(ban(1).asLifted(NOW, null, "Console"));
+
+        nextCheck();
+
+        Assertions.assertEquals(List.of(ban(1).asLifted(NOW, null, "Console")), sent());
+    }
+
+    @Test
+    void stoppingDuringTheLookUpRemovesNothing() {
+        this.source.addActive(bans(61, 200));
+        this.forum.open = LongStream.rangeClosed(1, 200).mapToObj(id -> open(id, "Griefing")).toList();
+        caughtUp();
+
+        this.sync.run(() -> !this.source.found.isEmpty());
+
+        Assertions.assertEquals(1, this.source.found.size());
+        Assertions.assertEquals(List.of(), this.forum.punishmentBatches);
+    }
+
+    @Test
+    void newSettingsMakeTheNextCycleCheckAgain() {
+        caughtUp();
+        this.sync.run(() -> false);
+
+        this.sync.forget();
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(2, this.forum.openCalls);
+    }
+
+    /** Leases with a cursor at the end of history as it is now, and no full read. */
+    private void caughtUp() {
+        HistoryCursor end = this.source.history.isEmpty() ? new HistoryCursor(NOW.minusSeconds(1000), 0)
+                : new HistoryCursor(this.source.history.getLast().startedAt(), this.source.history.getLast().id());
+        this.forum.lease = () -> new PunishmentLease.Granted(end, false);
+    }
+
+    /** Runs a cycle a minute later, when the next check is due. */
+    private void nextCheck() {
+        this.clock.advance(Duration.ofMinutes(1));
+        this.sync.run(() -> false);
+    }
+
+    private @NotNull List<Long> removedIds() {
+        return this.forum.punishmentBatches.stream().flatMap(batch -> batch.removed().stream()).toList();
+    }
+
+    private static @NotNull PunishmentRecord ban(long id) {
+        return FakePunishmentSource.ban(id);
+    }
+
+    private static @NotNull PunishmentRecord withReason(@NotNull PunishmentRecord record, @NotNull String reason) {
+        return FakePunishmentSource.record(record.id(), record.type(), record.player(), reason, record.startedAt(), record.endsAt());
+    }
+
+    private static @NotNull OpenPunishment open(long id, @NotNull String reason) {
+        return new OpenPunishment(id, PunishmentType.BAN, reason, null);
     }
 
     /** Runs a cycle with the lease the forum would give. */
