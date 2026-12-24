@@ -11,7 +11,14 @@ base {
     archivesName = "craftlink-paper"
 }
 
+// The feature modules' jars, for the test server.
+val moduleJars: Configuration = configurations.create("moduleJars") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
 dependencies {
+    moduleJars(project(":modules:libertybans", configuration = "moduleJar"))
     api(projects.api)
     api(projects.core)
     compileOnlyApi(libs.paper.api)
@@ -47,7 +54,18 @@ tasks {
         }
     }
 
+    // Replaces the jars in the test server's modules folder, and keeps everything else there.
+    val installModules = register<Sync>("installModules") {
+        from(moduleJars)
+        into(layout.projectDirectory.dir("run/plugins/CraftLink/modules"))
+        preserve {
+            include("**")
+            exclude("*.jar")
+        }
+    }
+
     runServer {
+        dependsOn(installModules)
         minecraftVersion(libs.versions.minecraft.get())
     }
 }

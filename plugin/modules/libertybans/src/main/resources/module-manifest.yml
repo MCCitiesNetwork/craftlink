@@ -1,0 +1,5 @@
+module-name: libertybans
+entry-class: com.minecraftcitiesnetwork.craftlink.libertybans.LibertyBansModule
+author: MinecraftCitiesNetwork
+expected-plugin-class: com.minecraftcitiesnetwork.craftlink.paper.CraftLinkPlugin
+reloadable: false
