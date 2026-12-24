@@ -10,6 +10,7 @@ import com.minecraftcitiesnetwork.craftlink.forum.PunishmentReply;
 import com.minecraftcitiesnetwork.craftlink.forum.PunishmentResult;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +41,8 @@ class PunishmentSyncTest {
     private final MutableClock clock = new MutableClock(NOW);
     private final RecordingLog log = new RecordingLog();
     private final PunishmentSync sync = new PunishmentSync(this.forum, this.registry, INSTANCE, this.clock, this.log.logger);
+    /** What got past {@link #blockBatchesWith}. */
+    private final List<Long> arrived = new ArrayList<>();
     // Severe records a test expects. Any other means the sync stopped on a bug, so "nothing was sent" would prove nothing.
     private int severeExpected;
 
@@ -52,6 +55,8 @@ class PunishmentSyncTest {
     @AfterEach
     void nothingWentWrongUnexpectedly() {
         Assertions.assertEquals(this.severeExpected, this.log.count(Level.SEVERE), () -> String.valueOf(this.log.messages()));
+        // The forum refuses a batch from another instance than the one it gave the lease to.
+        Assertions.assertTrue(Set.of("libertybans " + INSTANCE).containsAll(this.forum.punishmentSenders), this.forum.punishmentSenders::toString);
     }
 
     // Reading history
@@ -288,7 +293,7 @@ class PunishmentSyncTest {
         this.source.names.put(STAFF, "Steve");
         cycle();
 
-        Assertions.assertEquals("Steve", sent().getLast().liftedByName());
+        Assertions.assertEquals("Steve", sent().getFirst().liftedByName(), "a later report without a name doesn't clear it");
     }
 
     @Test
@@ -487,8 +492,8 @@ class PunishmentSyncTest {
 
         this.forum.punishmentResults = record -> new PunishmentResult.Stored();
         cycle();
-        Assertions.assertEquals(new PunishmentBatch(List.of(), List.of(), null, true), this.forum.punishmentBatches.getLast());
-        Assertions.assertEquals(3, this.forum.punishmentBatches.size());
+        Assertions.assertEquals(List.of(false, false, true),
+                this.forum.punishmentBatches.stream().map(PunishmentBatch::historyEnd).toList());
     }
 
     // Failures
@@ -582,11 +587,14 @@ class PunishmentSyncTest {
 
     @Test
     void whileTheSourceIsDownNoLeaseIsAskedFor() {
+        cycle();
+        this.forum.leaseLabels.clear();
         this.source.failure = unavailable();
         Assertions.assertThrows(PunishmentSource.Unavailable.class, () -> this.sync.run(() -> false));
         Assertions.assertThrows(PunishmentSource.Unavailable.class, () -> this.sync.run(() -> false));
         Assertions.assertThrows(PunishmentSource.Unavailable.class, () -> this.sync.run(() -> false));
         Assertions.assertEquals(1, this.forum.leaseLabels.size());
+        Assertions.assertEquals(PunishmentSyncStatus.State.WAITING, this.sync.status().state(), "another server may be syncing");
 
         this.source.failure = null;
         this.sync.run(() -> false);
@@ -1083,6 +1091,196 @@ class PunishmentSyncTest {
         this.sync.run(() -> false);
 
         Assertions.assertEquals(2, this.forum.openCalls);
+    }
+
+    // Nothing found in history is passed over
+
+    @Test
+    void historyWaitsForAPunishmentThatStillWaitsForAName() {
+        this.source.addHistory(bans(1, 1));
+        this.registry.changed(FakePunishmentSource.ban(1).asLifted(NOW, STAFF, null));
+
+        Assertions.assertTrue(cycle());
+
+        Assertions.assertEquals(List.of(), this.forum.punishmentBatches, "a cursor past it would lose it in a restart");
+    }
+
+    @Test
+    void theCursorPassesAPunishmentThatWasGivenUpOn() {
+        this.source.addActive(bans(1, 60));
+        this.forum.punishmentResults = record -> record.id() == 5 ? new PunishmentResult.StoreFailed() : new PunishmentResult.Stored();
+
+        for (int i = 0; i < 6; i++) {
+            cycle();
+        }
+
+        Assertions.assertTrue(sentIds().contains(60L));
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+    }
+
+    @Test
+    void aFullReadDoesNotEndUntilAPunishmentGivenUpOnIsStored() {
+        this.source.addHistory(bans(1, 3));
+        this.forum.punishmentResults = record -> record.id() == 2 ? new PunishmentResult.StoreFailed() : new PunishmentResult.Stored();
+        for (int i = 0; i < 8; i++) {
+            cycle();
+        }
+        Assertions.assertFalse(readEnded(), "the forum would delete its older copy");
+
+        this.forum.punishmentResults = record -> new PunishmentResult.Stored();
+        this.clock.advance(Duration.ofMinutes(10));
+        cycle();
+        cycle();
+
+        Assertions.assertEquals(2, sentIds().getLast());
+        Assertions.assertTrue(sent().getLast().lifted());
+        Assertions.assertTrue(readEnded());
+    }
+
+    @Test
+    void aPunishmentGivenUpOnAndSinceExpungedNoLongerHoldsUpTheRead() {
+        this.source.addHistory(bans(1, 1));
+        this.forum.punishmentResults = record -> new PunishmentResult.StoreFailed();
+        for (int i = 0; i < 5; i++) {
+            cycle();
+        }
+        Assertions.assertFalse(readEnded());
+
+        this.source.history.clear();
+        this.clock.advance(Duration.ofMinutes(10));
+        cycle();
+        cycle();
+
+        Assertions.assertTrue(readEnded());
+    }
+
+    // A forum that fails only for punishments
+
+    @Test
+    void aForumErrorHoldsUpOnlyThePunishmentsAndIsTriedAgainAfterAMinute() {
+        this.registry.changed(FakePunishmentSource.ban(1));
+        this.forum.lease = FakeForumApi.failing(ForumException.Kind.SERVER_ERROR);
+
+        Assertions.assertFalse(this.sync.run(() -> false));
+        this.registry.changed(FakePunishmentSource.ban(2));
+        Assertions.assertFalse(this.sync.run(() -> false));
+        Assertions.assertEquals(1, this.forum.leaseLabels.size());
+        Assertions.assertEquals(PunishmentSyncStatus.State.FORUM_ERROR, this.sync.status().state());
+        this.clock.advance(Duration.ofMinutes(1));
+        this.sync.run(() -> false);
+        Assertions.assertEquals(2, this.forum.leaseLabels.size());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+
+        this.forum.lease = PunishmentLease.Refused::new;
+        this.clock.advance(Duration.ofMinutes(1));
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(1L, 2L), sentIds());
+    }
+
+    @Test
+    void newSettingsEndTheWaitAfterAForumError() {
+        this.forum.lease = FakeForumApi.failing(ForumException.Kind.BAD_RESPONSE);
+        this.sync.run(() -> false);
+
+        this.sync.forget();
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(2, this.forum.leaseLabels.size());
+    }
+
+    @Test
+    void aPunishmentThatAFirewallBlocksIsLeftOutAndTheRestArrive() {
+        this.source.addActive(bans(1, 5));
+        blockBatchesWith(3);
+
+        cycle();
+
+        Assertions.assertEquals(Set.of(1L, 2L, 4L, 5L), Set.copyOf(this.arrived));
+        Assertions.assertTrue(readEnded());
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+        Assertions.assertTrue(this.log.last().contains("3"), this.log.last());
+        nextCheck();
+        Assertions.assertEquals(4, this.arrived.size(), "it isn't tried again by the check");
+    }
+
+    @Test
+    void aSingleBlockedPunishmentIsGivenUpAfterThreeTries() {
+        this.forum.lease = PunishmentLease.Refused::new;
+        this.registry.changed(ban(3));
+        blockBatchesWith(3);
+
+        for (int i = 0; i < 5; i++) {
+            this.sync.run(() -> false);
+            this.clock.advance(Duration.ofMinutes(1));
+        }
+
+        Assertions.assertEquals(List.of(3L, 3L, 3L), sentIds());
+        this.registry.changed(ban(4));
+        this.sync.run(() -> false);
+        Assertions.assertEquals(List.of(4L), this.arrived);
+    }
+
+    @Test
+    void whenEveryBatchIsTurnedDownNothingIsGivenUpAtOnce() {
+        this.source.addActive(bans(1, 3));
+        this.forum.punishmentGate = batch -> {
+            throw new ForumException(ForumException.Kind.BAD_RESPONSE, "HTTP 403");
+        };
+        cycle();
+        this.forum.punishmentGate = batch -> { };
+        this.clock.advance(Duration.ofMinutes(1));
+        this.forum.punishmentBatches.clear();
+
+        cycle();
+
+        Assertions.assertEquals(List.of(1L, 2L, 3L), sentIds());
+    }
+
+    // Holds and releases
+
+    @Test
+    void aPunishmentLiftedWhileRemovalsAreHeldStillArrives() {
+        this.source.addActive(bans(61, 100));
+        this.forum.open = LongStream.rangeClosed(1, 100).mapToObj(id -> open(id, "Griefing")).toList();
+        caughtUp();
+        this.sync.run(() -> false);
+        Assertions.assertTrue(this.sync.status().removalsHeld());
+
+        this.source.activeIds.remove(100L);
+        nextCheck();
+
+        Assertions.assertEquals(Map.of(100L, true), sentLifted());
+        Assertions.assertTrue(this.sync.status().removalsHeld());
+        Assertions.assertEquals(List.of(), removedIds());
+    }
+
+    @Test
+    void aReleaseWithoutAMuteOfItsOwnLeavesADeportationThatRanOutAlone() {
+        this.registry.labeller(this.labeller);
+        this.source.names.put(STAFF, "Steve");
+        this.forum.lease = PunishmentLease.Refused::new;
+        this.source.addHistory(List.of(record(1, PunishmentType.MUTE, FakeLabeller.PREFIX + "Alt",
+                NOW.minusSeconds(900), NOW.minusSeconds(300))));
+        this.registry.released(PLAYER, STAFF, NOW);
+
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(), sentIds());
+    }
+
+    /** A firewall in front of the forum that turns down every batch with this punishment in it. */
+    private void blockBatchesWith(long id) {
+        this.forum.punishmentGate = batch -> {
+            if (batch.punishments().stream().anyMatch(record -> record.id() == id)) {
+                throw new ForumException(ForumException.Kind.BAD_RESPONSE, "HTTP 403");
+            }
+            batch.punishments().forEach(record -> this.arrived.add(record.id()));
+        };
+    }
+
+    private boolean readEnded() {
+        return this.forum.leaseFromBatches() instanceof PunishmentLease.Granted lease && !lease.fullRead();
     }
 
     /** Leases with a cursor at the end of history as it is now, and no full read. */

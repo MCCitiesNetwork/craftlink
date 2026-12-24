@@ -28,6 +28,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
@@ -68,6 +69,8 @@ public final class FakeForumApi implements ForumApi {
     public Supplier<PunishmentLease> lease = () -> new PunishmentLease.Granted(null, true);
     /** The answer to a batch, or null when {@link #punishmentResults} decides. It can throw, too. */
     public @Nullable Supplier<PunishmentReply> punishmentReply;
+    /** Runs for each batch before it is stored, so it can throw for some. */
+    public Consumer<PunishmentBatch> punishmentGate = batch -> { };
     /** Each punishment's result, when {@link #punishmentReply} is null. */
     public Function<PunishmentRecord, PunishmentResult> punishmentResults = record -> new PunishmentResult.Stored();
     /** Every batch received, also one the forum then refused. */
@@ -80,6 +83,8 @@ public final class FakeForumApi implements ForumApi {
     public final List<Long> openAfters = new ArrayList<>();
     /** The labels of each lease request. */
     public final List<Set<String>> leaseLabels = new ArrayList<>();
+    /** Each source and instance named in a lease request or a batch, once. */
+    public final Set<String> punishmentSenders = new TreeSet<>();
     /** Decides which stored punishments have ended. */
     public Clock clock = Clock.systemUTC();
     private final Map<Long, PunishmentRecord> stored = new LinkedHashMap<>();
@@ -164,6 +169,7 @@ public final class FakeForumApi implements ForumApi {
     @Override
     public @NotNull PunishmentLease leasePunishments(@NotNull String source, @NotNull UUID instance, @NotNull Set<String> labels) {
         this.leaseLabels.add(labels);
+        this.punishmentSenders.add(source + " " + instance);
         return this.lease.get();
     }
 
@@ -191,9 +197,11 @@ public final class FakeForumApi implements ForumApi {
                 && !batch.historyEnd(), "the forum refuses a batch with nothing in it");
         Assertions.assertTrue(batch.punishments().size() <= BATCH_LIMIT && batch.removed().size() <= BATCH_LIMIT);
         this.punishmentBatches.add(batch);
+        this.punishmentSenders.add(source + " " + instance);
         if (this.punishmentReply != null) {
             return this.punishmentReply.get();
         }
+        this.punishmentGate.accept(batch);
         List<PunishmentResult> results = new ArrayList<>();
         for (PunishmentRecord record : batch.punishments()) {
             PunishmentResult result = this.punishmentResults.apply(record);
@@ -207,11 +215,12 @@ public final class FakeForumApi implements ForumApi {
             this.stored.remove(id);
             this.removed.add(id);
         });
-        if (batch.cursor() != null) {
+        // Neither passes a punishment that failed to store.
+        boolean allStored = results.stream().noneMatch(PunishmentResult.StoreFailed.class::isInstance);
+        if (batch.cursor() != null && allStored) {
             this.cursor = batch.cursor();
         }
-        // A punishment that failed to store was found, so the forum doesn't end the read yet.
-        this.readEnded |= batch.historyEnd() && results.stream().noneMatch(PunishmentResult.StoreFailed.class::isInstance);
+        this.readEnded |= batch.historyEnd() && allStored;
         return new PunishmentReply.Results(results);
     }
 }

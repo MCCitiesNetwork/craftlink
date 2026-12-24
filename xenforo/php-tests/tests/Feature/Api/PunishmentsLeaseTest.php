@@ -195,6 +195,26 @@ class PunishmentsLeaseTest extends TestCase
 		}
 	}
 
+	public function test_the_cursor_does_not_pass_a_punishment_that_failed_to_store(): void
+	{
+		$this->lease();
+		$bad = self::punishment(1, ['reason' => str_repeat('x', 70000)]);
+		$this->apiBody($this->batch(['punishments' => [$bad, self::punishment(2)], 'cursor' => ['started_at' => 5, 'id' => 9]]));
+		$this->assertNull($this->lease()['cursor']);
+		$this->assertSame(1, (int) $this->dbValue('SELECT COUNT(*) FROM xf_mcn_craftlink_punishment'));
+	}
+
+	public function test_a_later_report_does_not_replace_who_lifted_a_punishment_or_when(): void
+	{
+		$this->lease();
+		$other = '99999999-9999-4999-8999-999999999999';
+		$first = ['lifted' => true, 'lifted_at' => 1798761700, 'lifted_by_uuid' => '22222222-2222-4222-8222-222222222222', 'lifted_by_name' => 'Alex'];
+		$this->apiBody($this->batch(['punishments' => [self::punishment(1, $first)]]));
+		$this->apiBody($this->batch(['punishments' => [self::punishment(1, ['lifted_at' => 1798769999, 'lifted_by_uuid' => $other, 'lifted_by_name' => 'Steve'] + $first)]]));
+		$this->assertSame(['1798761700', 'Alex'], array_map('strval', array_values(
+			\XF::db()->fetchRow('SELECT lifted_date, lifted_by_name FROM xf_mcn_craftlink_punishment'))));
+	}
+
 	public function test_a_full_read_with_a_punishment_that_failed_to_store_is_not_ended(): void
 	{
 		$this->lease();

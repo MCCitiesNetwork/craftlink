@@ -320,9 +320,15 @@ public final class HttpForumApi implements ForumApi {
             String detail = error.map(e -> e.code() + ": " + e.message()).orElse("HTTP " + this.status);
             ForumException.Kind kind;
             String message;
-            if (this.status == 401 || this.status == 403 || error.map(e -> KEY_ERRORS.contains(e.code())).orElse(false)) {
+            boolean refused = this.status == 401 || this.status == 403;
+            if (refused && error.isPresent() || error.map(e -> KEY_ERRORS.contains(e.code())).orElse(false)) {
                 kind = ForumException.Kind.KEY_REJECTED;
                 message = detail;
+            } else if (refused) {
+                // Not from the forum, which always gives a code: a firewall in front of it, which may only
+                // dislike what this one request says.
+                kind = ForumException.Kind.BAD_RESPONSE;
+                message = "Something in front of the forum, such as a firewall, refused the request: " + detail;
             } else if (this.status == 429) {
                 // Rate limited, by the forum or a proxy in front of it: wait, like an outage.
                 kind = ForumException.Kind.UNREACHABLE;

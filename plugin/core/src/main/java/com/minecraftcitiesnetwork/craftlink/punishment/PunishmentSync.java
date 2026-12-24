@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
@@ -38,8 +39,9 @@ import org.jetbrains.annotations.Nullable;
  * every {@link #CHECK_EVERY}, to find what no event reported.
  *
  * <p>What waits to be sent is in the outbox, and leaves it only when the forum has answered for it,
- * so an outage of the forum or the source loses nothing. An outage is thrown; any other error from a
- * module stops the sync until a restart, because it would only happen again.
+ * so an outage of the forum or the source loses nothing. An outage is thrown. An error the forum has
+ * only here waits a minute, so that it holds up nothing else in CraftLink. Any other error from a module
+ * stops the sync until a restart, because it would only happen again.
  *
  * <p>Everything here runs on the CraftLink thread, except {@link #status()}.
  */
@@ -50,6 +52,8 @@ public final class PunishmentSync {
     static final Duration CHECK_EVERY = Duration.ofMinutes(1);
     /** How long the forum's open list is used before it is fetched again, since other servers may add to it. */
     static final Duration REFETCH_EVERY = Duration.ofMinutes(10);
+    /** How long to wait after an error from a forum that can be reached. Less than its lease lasts. */
+    static final Duration RETRY_AFTER = Duration.ofMinutes(1);
     /** Failures to store a punishment, or to find who lifted it, before the sync goes on without. */
     static final int TRIES = 3;
     /** How old the active list may be when history is read. */
@@ -87,15 +91,19 @@ public final class PunishmentSync {
     // Gone from history, and not yet removed from the forum.
     private final Set<Long> removals = new LinkedHashSet<>();
     private boolean removalsHeld;
+    // While removals are held: looked up before, and gone.
+    private final Set<Long> knownGone = new HashSet<>();
     // What the check leaves alone: refused until a restart, and given up on until the open list is fetched again.
     private final Set<Long> refused = new HashSet<>();
     private final Set<Long> givenUp = new HashSet<>();
-    // Given up on and logged. Kept until the punishment is stored, so that each is logged once.
-    private final Set<Long> storeWarned = new HashSet<>();
+    // Given up on and logged, until the forum has answered for them. A full read doesn't end before that.
+    private final Set<Long> unstored = new LinkedHashSet<>();
     // The last run met an outage of the source.
     private boolean sourceDown;
     private boolean stopped;
     private boolean unsupportedLogged;
+    // After an error from a forum that can be reached: when to try again. Null once a cycle has gone well.
+    private @Nullable Instant retryAt;
     // Written on the CraftLink thread, read by /craftlink status.
     private volatile PunishmentSyncStatus status = statusOf(PunishmentSyncStatus.State.WAITING);
 
@@ -134,18 +142,29 @@ public final class PunishmentSync {
             }
             return false;
         }
+        if (this.retryAt != null && this.clock.instant().isBefore(this.retryAt)) {
+            // What events report meanwhile waits in the registry.
+            return false;
+        }
         this.activeReadThisCycle = false;
         try {
-            return sync(new Cycle(source, this.registry.labeller(), stopping));
+            boolean more = sync(new Cycle(source, this.registry.labeller(), stopping));
+            this.retryAt = null;
+            return more;
         } catch (PunishmentSource.Unavailable outage) {
             this.sourceDown = true;
             // Another server may take the lease over meanwhile.
             forgetOpen();
+            this.status = statusOf(PunishmentSyncStatus.State.WAITING);
             throw outage;
         } catch (ForumException failure) {
             // The forum may have stored what was sent.
             forgetOpen();
-            throw failure;
+            if (ForumException.isOutage(failure)) {
+                throw failure;
+            }
+            forumFailed(failure);
+            return false;
         } catch (Outage | CancellationException passedOn) {
             throw passedOn;
         } catch (RuntimeException | LinkageError unexpected) {
@@ -157,9 +176,19 @@ public final class PunishmentSync {
         }
     }
 
+    /** The forum can be reached but failed. Linking, groups and the server status may work, so they carry on. */
+    private void forumFailed(@NotNull ForumException failure) {
+        if (this.retryAt == null) {
+            this.logger.warning("Syncing punishments failed: " + failure.getMessage() + ". Trying again every minute.");
+        }
+        this.retryAt = this.clock.instant().plus(RETRY_AFTER);
+        this.status = statusOf(PunishmentSyncStatus.State.FORUM_ERROR);
+    }
+
     /** New settings are in force: forgets what the forum said. On the CraftLink thread, between cycles. */
     public void forget() {
         this.unsupportedLogged = false;
+        this.retryAt = null;
         this.storeFailures.clear();
         forgetHolding();
         if (!this.stopped) {
@@ -221,6 +250,7 @@ public final class PunishmentSync {
         forgetOpen();
         this.lastCheck = null;
         this.removalsHeld = false;
+        this.knownGone.clear();
     }
 
     /** The working copy may no longer match the forum, so the next check fetches it again. */
@@ -247,12 +277,14 @@ public final class PunishmentSync {
         if (cycle.stop()) {
             return false;
         }
-        // What waits in the outbox is newer than history, such as who lifted a punishment.
+        if (page.records().stream().anyMatch(record -> this.outbox.containsKey(record.id()))) {
+            // Were the cursor to pass a punishment that still waits, a restart would lose it. It waits a few tries at most.
+            return true;
+        }
         List<PunishmentRecord> records = page.records().stream()
-                .filter(record -> !this.outbox.containsKey(record.id()))
-                .map(record -> lifted(record) ? record.asLifted(null, null, null) : record).toList();
+                .filter(record -> !this.givenUp.contains(record.id())).map(this::fromHistory).toList();
         // The forum deletes what a full read didn't find, so everything found must have arrived first.
-        boolean historyEnd = lease.fullRead() && page.end() && this.outbox.isEmpty();
+        boolean historyEnd = lease.fullRead() && page.end() && this.outbox.isEmpty() && this.unstored.isEmpty();
         if (!send(cycle, ready(cycle, records), page.last(), historyEnd)) {
             return !this.outbox.isEmpty();
         }
@@ -299,8 +331,10 @@ public final class PunishmentSync {
                 newestDeportation(cycle, mutes.stream()).filter(record -> this.active.containsKey(record.id()))
                         .ifPresent(this::queue);
             }
-            case PunishmentRegistry.Released release -> newestDeportation(cycle,
-                    mutes.stream().filter(mute -> !mute.startedAt().isAfter(release.at()))).ifPresent(record -> {
+            // One that had run out by then was an earlier deportation: this one had no mute of its own.
+            case PunishmentRegistry.Released release -> newestDeportation(cycle, mutes.stream()
+                    .filter(mute -> !mute.startedAt().isAfter(release.at()))
+                    .filter(mute -> mute.endsAt() == null || mute.endsAt().isAfter(release.at()))).ifPresent(record -> {
                         reportedLifted(record.id());
                         queue(record.asLifted(release.at(), release.by(), null));
                     });
@@ -346,6 +380,10 @@ public final class PunishmentSync {
         }
         return this.activeReadAt != null && !record.startedAt().isAfter(this.activeReadAt.minus(CLOCK_MARGIN))
                 && (record.endsAt() == null || !record.endsAt().isBefore(this.clock.instant().plus(CLOCK_MARGIN)));
+    }
+
+    private @NotNull PunishmentRecord fromHistory(@NotNull PunishmentRecord record) {
+        return lifted(record) ? record.asLifted(null, null, null) : record;
     }
 
     /** The record as it should be shown. One labelled earlier stays as it is, since it is no longer a mute. */
@@ -417,7 +455,29 @@ public final class PunishmentSync {
         this.open = fetched;
         this.openFetchedAt = fetchedAt;
         this.givenUp.clear();
+        retryUnstored(cycle);
         return fetched;
+    }
+
+    /** Queues what was given up on again, or forgets it when it is no longer in history. */
+    private void retryUnstored(@NotNull Cycle cycle) {
+        if (this.unstored.isEmpty()) {
+            return;
+        }
+        Map<Long, PunishmentRecord> found = find(cycle, List.copyOf(this.unstored));
+        if (!cycle.stop()) {
+            this.unstored.retainAll(found.keySet());
+        }
+        found.values().forEach(record -> queue(labelled(cycle, fromHistory(record))));
+    }
+
+    /** Looks punishments up a batch at a time. When CraftLink is stopping, some may be left out. */
+    private static @NotNull Map<Long, PunishmentRecord> find(@NotNull Cycle cycle, @NotNull List<Long> ids) {
+        Map<Long, PunishmentRecord> found = new HashMap<>();
+        for (int from = 0; from < ids.size() && !cycle.stop(); from += ForumApi.BATCH_LIMIT) {
+            found.putAll(cycle.source().find(ids.subList(from, Math.min(from + ForumApi.BATCH_LIMIT, ids.size()))));
+        }
+        return found;
     }
 
     /**
@@ -428,19 +488,19 @@ public final class PunishmentSync {
      */
     private boolean checkMissing(@NotNull Cycle cycle, @NotNull Map<Long, OpenPunishment> known) {
         List<Long> missing = known.keySet().stream().filter(id -> !this.active.containsKey(id)).toList();
-        Map<Long, PunishmentRecord> found = new HashMap<>();
-        for (int from = 0; from < missing.size(); from += ForumApi.BATCH_LIMIT) {
-            if (cycle.stop()) {
-                return false;
-            }
-            found.putAll(cycle.source().find(missing.subList(from, Math.min(from + ForumApi.BATCH_LIMIT, missing.size()))));
-            if (this.removalsHeld && found.isEmpty() && tooMany(missing.size(), known.size())) {
-                // Nothing has come back, so the rest aren't looked up every minute.
-                return true;
-            }
+        Map<Long, PunishmentRecord> found = find(cycle, missing.stream().filter(id -> !this.knownGone.contains(id)).toList());
+        // Of those already known to be gone, a few show whether they have come back.
+        List<Long> goneBefore = missing.stream().filter(this.knownGone::contains).toList();
+        int few = Math.min(ForumApi.BATCH_LIMIT, goneBefore.size());
+        Map<Long, PunishmentRecord> back = find(cycle, goneBefore.subList(0, few));
+        if (!back.isEmpty()) {
+            found.putAll(back);
+            found.putAll(find(cycle, goneBefore.subList(few, goneBefore.size())));
         }
-        found.values().forEach(record -> queueIfDifferent(cycle,
-                lifted(record) ? record.asLifted(null, null, null) : record, known.get(record.id())));
+        if (cycle.stop()) {
+            return false;
+        }
+        found.values().forEach(record -> queueIfDifferent(cycle, fromHistory(record), known.get(record.id())));
         List<Long> gone = missing.stream().filter(id -> !found.containsKey(id)).toList();
         boolean hold = tooMany(gone.size(), known.size());
         if (hold && !this.removalsHeld) {
@@ -450,9 +510,8 @@ public final class PunishmentSync {
         }
         this.removalsHeld = hold;
         this.removals.clear();
-        if (!hold) {
-            this.removals.addAll(gone);
-        }
+        this.knownGone.clear();
+        (hold ? this.knownGone : this.removals).addAll(gone);
         return true;
     }
 
@@ -524,6 +583,71 @@ public final class PunishmentSync {
             return true;
         }
         PunishmentBatch batch = new PunishmentBatch(records, removed, cursor, historyEnd);
+        try {
+            return send(cycle, batch);
+        } catch (ForumException turnedDown) {
+            if (turnedDown.kind() != ForumException.Kind.BAD_RESPONSE || records.isEmpty()) {
+                throw turnedDown;
+            }
+            return sendOneByOne(cycle, batch, turnedDown);
+        }
+    }
+
+    /**
+     * Sends a batch that was turned down as a whole again, one punishment at a time: a firewall in front of the
+     * forum may dislike one reason. That one is left out, once something else has shown that the rest gets through.
+     */
+    private boolean sendOneByOne(@NotNull Cycle cycle, @NotNull PunishmentBatch batch, @NotNull ForumException turnedDown) {
+        List<PunishmentRecord> blocked = new ArrayList<>();
+        // One that was alone in its batch has been tried alone already.
+        boolean alone = batch.equals(new PunishmentBatch(List.of(batch.punishments().getFirst()), List.of(), null, false));
+        if (alone) {
+            blocked.addAll(batch.punishments());
+        }
+        for (PunishmentRecord record : alone ? List.<PunishmentRecord>of() : batch.punishments()) {
+            if (cycle.stop()) {
+                return false;
+            }
+            try {
+                if (!send(cycle, new PunishmentBatch(List.of(record), List.of(), null, false))) {
+                    return false;
+                }
+            } catch (ForumException failure) {
+                if (failure.kind() != ForumException.Kind.BAD_RESPONSE) {
+                    throw failure;
+                }
+                blocked.add(record);
+            }
+        }
+        boolean othersArrive = blocked.size() < batch.punishments().size();
+        // The cursor and the end must not pass a punishment that is to be tried again.
+        boolean allAnswered = batch.punishments().stream()
+                .allMatch(record -> blocked.contains(record) || !this.outbox.containsKey(record.id()));
+        HistoryCursor cursor = allAnswered ? batch.cursor() : null;
+        boolean historyEnd = allAnswered && batch.historyEnd();
+        if (!batch.removed().isEmpty() || cursor != null || historyEnd) {
+            if (!send(cycle, new PunishmentBatch(List.of(), batch.removed(), cursor, historyEnd))) {
+                return false;
+            }
+            othersArrive = true;
+        }
+        boolean keepTrying = false;
+        for (PunishmentRecord record : blocked) {
+            if (othersArrive || this.storeFailures.merge(record.id(), 1, Integer::sum) >= TRIES) {
+                refused(record.id(), turnedDown.getMessage());
+            } else {
+                keepTrying = true;
+            }
+        }
+        if (keepTrying) {
+            throw turnedDown;
+        }
+        return true;
+    }
+
+    private boolean send(@NotNull Cycle cycle, @NotNull PunishmentBatch batch) {
+        List<PunishmentRecord> records = batch.punishments();
+        List<Long> removed = batch.removed();
         switch (this.forum.reportPunishments(cycle.source().id(), this.instance, batch)) {
             case PunishmentReply.LeaseNotHeld ignored -> {
                 leaseLost();
@@ -547,27 +671,30 @@ public final class PunishmentSync {
         switch (result) {
             case PunishmentResult.Stored ignored -> {
                 done(id);
-                this.storeWarned.remove(id);
+                this.unstored.remove(id);
                 storedOnForum(record);
             }
             case PunishmentResult.StoreFailed ignored -> {
                 if (this.storeFailures.merge(id, 1, Integer::sum) < TRIES) {
-                    // Also one read from history: the forum's cursor has passed it.
                     queue(record);
                     return;
                 }
                 done(id);
                 this.givenUp.add(id);
-                if (this.storeWarned.add(id)) {
+                if (this.unstored.add(id)) {
                     this.logger.warning("The forum couldn't store punishment " + id + ". See the forum's error log.");
                 }
             }
-            case PunishmentResult.Refused refused -> {
-                done(id);
-                this.refused.add(id);
-                this.logger.warning("The forum refused punishment " + id + ": " + refused.code() + ".");
-            }
+            case PunishmentResult.Refused refused -> refused(id, refused.code());
         }
+    }
+
+    /** The forum will never take this one. */
+    private void refused(long id, @NotNull String why) {
+        done(id);
+        this.unstored.remove(id);
+        this.refused.add(id);
+        this.logger.warning("The forum refused punishment " + id + ": " + why + ".");
     }
 
     /** The punishment no longer waits, whether it arrived or was given up on. */

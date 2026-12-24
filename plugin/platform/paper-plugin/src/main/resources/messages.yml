@@ -33,8 +33,9 @@ status:
   punishments-syncing: '<gray>Punishments: this server is syncing them. Last sync: <white><time></white>.'
   punishments-other-server: '<gray>Punishments: another server is syncing them.'
   punishments-unsupported: '<yellow>Punishments aren''t sent: update the add-on on the forum, then run <white>/craftlink reload</white>.'
+  punishments-forum-error: '<yellow>Punishments wait: the forum had an error. Trying again every minute. See the console.'
   punishments-stopped: '<red>Punishments stopped after an error. See the console, then restart the server.'
-  punishments-waiting: '<gray>Punishments: not synced yet.'
+  punishments-waiting: '<gray>Punishments: not syncing right now.'
   punishments-removals-held: '<red>Most punishments are missing from LibertyBans, so none were removed from the forum. Check its database settings.'
 
 reload:

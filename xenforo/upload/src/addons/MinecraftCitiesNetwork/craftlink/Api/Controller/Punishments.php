@@ -63,12 +63,13 @@ class Punishments extends AbstractServerController
 			$results[] = ['id' => $this->isId($item['id'] ?? null) ? $item['id'] : 0, 'code' => $this->store($source, $item, $holds)];
 		}
 		$this->getPunishmentRepo()->remove($source, $removed);
-		if ($cursor)
+		// A punishment that failed to store must neither be passed by the cursor nor be deleted as missing.
+		$allStored = !in_array('craftlink_report_failed', array_column($results, 'code'), true);
+		if ($cursor && $allStored)
 		{
 			$sync->moveCursor($source, $keyId, $instanceId, $cursor['started_at'], $cursor['id']);
 		}
-		// The read did find a punishment that failed to store, so it must not be deleted as missing.
-		if ($historyEnd && !in_array('craftlink_report_failed', array_column($results, 'code'), true))
+		if ($historyEnd && $allStored)
 		{
 			$sync->finishFullRead($source, $keyId, $instanceId);
 		}

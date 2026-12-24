@@ -135,6 +135,9 @@ When a server first reports that it recognises deportations, the forum resets th
 | Situation | What happens |
 |---|---|
 | The forum can't be reached | The cycle backs off as it does today. The cursor doesn't move, so nothing is skipped. |
+| The forum can be reached, but fails a request about punishments | Only the punishment sync waits, and tries again every minute. Linking, groups and status carry on. |
+| A firewall in front of the forum turns a batch down | The punishments are sent one at a time. One that is still turned down is left out and logged. |
+| The forum can't store a punishment | The cursor stays until it is stored or given up on after three tries. What was given up on is tried again every 10 minutes, and a full read doesn't end before that. |
 | LibertyBans doesn't answer within 10 seconds | Handled as an `Outage`, like LuckPerms today: the sync is held up, shown in `/craftlink status`, and tried again. Linking, groups and status carry on. Until LibertyBans answers, this server doesn't ask for the lease, so another can take over. |
 | One punishment is refused | The forum's answer names it. The server logs it and carries on with the rest. |
 | A module throws an unexpected error | Logged once, and that source stops until a restart. The rest of the cycle runs. |

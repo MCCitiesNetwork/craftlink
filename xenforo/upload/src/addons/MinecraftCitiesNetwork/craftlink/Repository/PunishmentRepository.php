@@ -173,14 +173,23 @@ class PunishmentRepository extends Repository
 	{
 		$row = $report;
 		$row['minecraft_name'] = $report['minecraft_name'] !== '' ? $report['minecraft_name'] : $known['minecraft_name'];
-		$row['lifted_date'] = $report['lifted_date'] ?: $known['lifted_date'];
+		// It is lifted once: a later report can't change when or by whom.
+		$row['lifted_date'] = $known['is_lifted'] && $known['lifted_date'] ? $known['lifted_date'] : ($report['lifted_date'] ?: $known['lifted_date']);
 		if ($known['is_lifted'] && $report['end_date'] && $report['end_date'] <= \XF::$time + 60)
 		{
 			// Once the end has passed, the server can't tell a lifted punishment from one that ran out.
 			// It already stops trying in the last minute.
 			$row['is_lifted'] = 1;
 		}
-		$row = $this->mergePerson($known, $report, 'staff') + $this->mergePerson($known, $report, 'lifted_by') + $row;
+		$row = $this->mergePerson($known, $report, 'staff') + $row;
+		if (!$known['is_lifted'] || $this->lacksName($known, $report, 'lifted_by'))
+		{
+			$row = $this->mergePerson($known, $report, 'lifted_by') + $row;
+		}
+		else
+		{
+			$row = ['lifted_by_uuid' => $known['lifted_by_uuid'], 'lifted_by_name' => $known['lifted_by_name']] + $row;
+		}
 		if ($known['punishment_type'] === 'deportation' && $report['punishment_type'] === 'mute')
 		{
 			// Sent by a server that doesn't recognise deportations.

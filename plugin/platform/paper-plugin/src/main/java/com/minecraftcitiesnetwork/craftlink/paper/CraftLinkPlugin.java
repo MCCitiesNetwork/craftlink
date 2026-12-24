@@ -180,7 +180,10 @@ public final class CraftLinkPlugin extends JavaPlugin {
         return this.punishments;
     }
 
-    /** Starts the jars in the modules folder. A module that fails to start is logged and skipped. */
+    /**
+     * Starts the jars in the modules folder. A module that fails to start is logged and skipped. One whose classes
+     * don't load, such as a jar for another version, stops the others from starting too, and is logged.
+     */
     private void startModules() {
         try {
             Path folder = getDataFolder().toPath().resolve("modules");

@@ -103,6 +103,14 @@ class HttpForumApiTest {
     }
 
     @Test
+    void aRefusalWithoutAForumErrorCodeIsNotAboutTheKey() {
+        // A firewall in front of the forum, which didn't like what the request says.
+        this.server.respond(403, "<html>Blocked</html>");
+
+        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, failureKind(() -> this.api.handshake()));
+    }
+
+    @Test
     void aMissingScopeIsARejectedKey() {
         this.server.respond(403, ContractSamples.read("error.missing-scope.response.json"));
 

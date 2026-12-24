@@ -22,6 +22,7 @@ public final class MessageKeys {
     public static final String STATUS_PUNISHMENTS_SYNCING = "status.punishments-syncing";
     public static final String STATUS_PUNISHMENTS_OTHER_SERVER = "status.punishments-other-server";
     public static final String STATUS_PUNISHMENTS_UNSUPPORTED = "status.punishments-unsupported";
+    public static final String STATUS_PUNISHMENTS_FORUM_ERROR = "status.punishments-forum-error";
     public static final String STATUS_PUNISHMENTS_STOPPED = "status.punishments-stopped";
     public static final String STATUS_PUNISHMENTS_WAITING = "status.punishments-waiting";
     public static final String STATUS_PUNISHMENTS_REMOVALS_HELD = "status.punishments-removals-held";

@@ -19,6 +19,7 @@ val moduleJars: Configuration = configurations.create("moduleJars") {
 
 dependencies {
     moduleJars(project(":modules:libertybans", configuration = "moduleJar"))
+    moduleJars(project(":modules:deportation", configuration = "moduleJar"))
     api(projects.api)
     api(projects.core)
     compileOnlyApi(libs.paper.api)

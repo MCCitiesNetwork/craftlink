@@ -103,6 +103,7 @@ class StatusRepliesTest {
     @CsvSource({
             "OTHER_SERVER, status.punishments-other-server",
             "UNSUPPORTED, status.punishments-unsupported",
+            "FORUM_ERROR, status.punishments-forum-error",
             "STOPPED, status.punishments-stopped",
             "WAITING, status.punishments-waiting",
     })

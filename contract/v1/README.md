@@ -134,9 +134,9 @@ Sends up to 50 punishments and up to 50 removals.
 - `cursor` is the last punishment read from history, sendable or not. `history_end` is true when the read reached the end; after a full read, the forum then deletes what the read didn't find, unless that is 20 or more and over half.
 - Only the lease holder may send `cursor`, `history_end` or `removed`. From anyone else, the whole request gets 409 with code `craftlink_lease_not_held`, and nothing is stored. Sample: `punishments-batch.lease-not-held.response.json`
 - Any server may send punishments. For one the forum already has, a server without the lease can only fill in what isn't known, mark it lifted, or turn a mute into a deportation, because its report may be old.
-- Sending the same punishment twice changes nothing, and a report without a name or who lifted it never clears one.
+- Sending the same punishment twice changes nothing, and a report without a name or who lifted it never clears one. Once a punishment is lifted, a later report can't change when or by whom.
 - Request: `punishments-batch.request.json`
-- Response: `punishments-batch.response.json`. `results` has one item per punishment, in the order sent: the `id` as sent, and `code`. `code` is null when it was stored, `craftlink_invalid_punishment` (a bad type, date or ID), `craftlink_invalid_uuid`, or `craftlink_report_failed` when storing failed on the forum, which is written to its error log. Only the last is worth sending again. A request with one of those doesn't end a full read, whatever `history_end` says.
+- Response: `punishments-batch.response.json`. `results` has one item per punishment, in the order sent: the `id` as sent, and `code`. `code` is null when it was stored, `craftlink_invalid_punishment` (a bad type, date or ID), `craftlink_invalid_uuid`, or `craftlink_report_failed` when storing failed on the forum, which is written to its error log. Only the last is worth sending again. A request with one of those doesn't move the cursor or end a full read, whatever `cursor` and `history_end` say.
 - `punishments`, `removed`, `cursor` and `history_end` may each be left out or empty, but a request with none of them is malformed: 400 with code `craftlink_invalid_batch`.
 
 ### Any endpoint

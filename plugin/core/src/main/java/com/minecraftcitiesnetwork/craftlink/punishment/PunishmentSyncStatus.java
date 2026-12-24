@@ -23,6 +23,8 @@ public record PunishmentSyncStatus(@NotNull State state, @Nullable Instant lastS
         /** Another server holds the lease. */
         OTHER_SERVER,
         SYNCING,
+        /** The forum answers, but failed a request about punishments. It is tried again each minute. */
+        FORUM_ERROR,
         /** An unexpected error stopped the source until a restart. */
         STOPPED
     }

@@ -65,6 +65,7 @@ public final class StatusReplies {
                     MessageContainer.value("time", this.timeFormat.format(punishments.lastSync()))));
             case OTHER_SERVER -> lines.add(this.messages.messageFor(MessageKeys.STATUS_PUNISHMENTS_OTHER_SERVER));
             case UNSUPPORTED -> lines.add(this.messages.messageFor(MessageKeys.STATUS_PUNISHMENTS_UNSUPPORTED));
+            case FORUM_ERROR -> lines.add(this.messages.messageFor(MessageKeys.STATUS_PUNISHMENTS_FORUM_ERROR));
             case STOPPED -> lines.add(this.messages.messageFor(MessageKeys.STATUS_PUNISHMENTS_STOPPED));
             case WAITING -> lines.add(this.messages.messageFor(MessageKeys.STATUS_PUNISHMENTS_WAITING));
         }
