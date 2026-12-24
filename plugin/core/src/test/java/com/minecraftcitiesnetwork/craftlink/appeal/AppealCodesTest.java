@@ -234,10 +234,14 @@ class AppealCodesTest {
 
     @Test
     void anInterruptedLoginGetsNothingAndKeepsItsInterrupt() {
+        // Held open: a lookup that has already finished is answered, interrupted or not.
+        CountDownLatch never = new CountDownLatch(1);
         Thread.currentThread().interrupt();
 
-        Assertions.assertEquals(Optional.empty(), ask(PLAYER, true));
+        Optional<AppealCode> answer = this.codes.forBanned(PLAYER, "Notch", () -> waitFor(never), LIMIT);
+
         Assertions.assertTrue(Thread.interrupted(), "kept, and cleared here for the next test");
+        Assertions.assertEquals(Optional.empty(), answer);
     }
 
     /** Places come back just after the answer, on another thread. */
