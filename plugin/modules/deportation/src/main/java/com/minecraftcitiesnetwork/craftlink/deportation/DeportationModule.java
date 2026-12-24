@@ -7,7 +7,7 @@ import java.util.logging.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** Shows the mutes that Deportation gives as deportations. */
+/** Shows the mutes that Deportation gives as deportations, and lets staff lift and change them. */
 public final class DeportationModule extends SimplePluginModule<CraftLinkPlugin> {
 
     // Null while not connected to Deportation.
