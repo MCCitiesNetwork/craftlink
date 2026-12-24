@@ -19,6 +19,12 @@ public final class MessageKeys {
     public static final String STATUS_BACKING_OFF = "status.backing-off";
     public static final String STATUS_HELD_UP = "status.held-up";
     public static final String STATUS_SHARED_KEY = "status.shared-key";
+    public static final String STATUS_PUNISHMENTS_SYNCING = "status.punishments-syncing";
+    public static final String STATUS_PUNISHMENTS_OTHER_SERVER = "status.punishments-other-server";
+    public static final String STATUS_PUNISHMENTS_UNSUPPORTED = "status.punishments-unsupported";
+    public static final String STATUS_PUNISHMENTS_STOPPED = "status.punishments-stopped";
+    public static final String STATUS_PUNISHMENTS_WAITING = "status.punishments-waiting";
+    public static final String STATUS_PUNISHMENTS_REMOVALS_HELD = "status.punishments-removals-held";
 
     public static final String RELOAD_SUCCESS = "reload.success";
     public static final String RELOAD_FAILED = "reload.failed";

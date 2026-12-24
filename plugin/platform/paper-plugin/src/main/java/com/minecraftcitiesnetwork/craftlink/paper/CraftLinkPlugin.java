@@ -21,12 +21,18 @@ import com.minecraftcitiesnetwork.craftlink.poll.Backoff;
 import com.minecraftcitiesnetwork.craftlink.poll.Handoff;
 import com.minecraftcitiesnetwork.craftlink.poll.PollLoop;
 import com.minecraftcitiesnetwork.craftlink.poll.Poller;
+import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRegistry;
+import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentSync;
 import com.minecraftcitiesnetwork.craftlink.status.StatusReporter;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
+import com.minecraftcitiesnetwork.pluginInfrastructure.modules.ModuleLifecycleManager;
+import com.minecraftcitiesnetwork.pluginInfrastructure.modules.ModuleLoader;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.http.HttpClient;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneId;
@@ -68,10 +74,13 @@ public final class CraftLinkPlugin extends JavaPlugin {
 
     private final AtomicReference<CraftLinkSettings> settings = new AtomicReference<>();
     private final MessageContainer messages = new MessageContainer();
+    // Made here, so that it exists before any module starts.
+    private final PunishmentRegistry punishments = new PunishmentRegistry();
     // Stopped in onDisable.
     private @Nullable Background background;
     private @Nullable Poller poller;
     private @Nullable Handoff toMainThread;
+    private @Nullable ModuleLifecycleManager<CraftLinkPlugin> modules;
 
     @Override
     public void onEnable() {
@@ -104,13 +113,15 @@ public final class CraftLinkPlugin extends JavaPlugin {
                 // Resync jobs share one group report per batch.
                 Map.of("resync", groups::resync), getLogger());
         // New each time the plugin enables, and kept through a reload, so the forum can tell servers sharing a key apart.
-        StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock), clock,
-                UUID.randomUUID(), getLogger());
+        UUID instance = UUID.randomUUID();
+        StatusReporter status = new StatusReporter(forum, () -> statusSnapshot(toMainThread, clock), clock, instance, getLogger());
+        PunishmentSync punishmentSync = new PunishmentSync(forum, this.punishments, instance, clock, getLogger());
         Poller poller = new Poller(forum, dispatcher, List.of(
                 stopping -> {
                     groups.flush(stopping);
                     return false;
                 },
+                punishmentSync::run,
                 stopping -> {
                     status.report();
                     return false;
@@ -130,11 +141,13 @@ public final class CraftLinkPlugin extends JavaPlugin {
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(LinkCommand.create(links, linkReplies, this.messages, mainThread),
                     LinkCommand.DESCRIPTION);
-            event.registrar().register(CraftLinkCommand.create(poller, status::sharedKey, statusReplies,
-                    () -> this.settings.get().forumUrl(), () -> reload(loop, status, background.reloads(), mainThread),
+            event.registrar().register(CraftLinkCommand.create(poller, status::sharedKey, punishmentSync::status, statusReplies,
+                    () -> this.settings.get().forumUrl(), () -> reload(loop, status, punishmentSync, background.reloads(), mainThread),
                     this.messages, mainThread), CraftLinkCommand.DESCRIPTION);
         });
 
+        // Last before the first cycle, so that it already knows what this server can report.
+        startModules();
         // The first cycle runs the handshake.
         loop.start();
     }
@@ -154,6 +167,33 @@ public final class CraftLinkPlugin extends JavaPlugin {
         Background threads = this.background;
         if (threads != null) {
             threads.stop(getLogger());
+        }
+        ModuleLifecycleManager<CraftLinkPlugin> started = this.modules;
+        if (started != null) {
+            // After the threads, not first: the CraftLink thread calls the modules, and a stopped module must not be called.
+            started.stop();
+        }
+    }
+
+    /** Where feature modules add the punishments they supply. */
+    public @NotNull PunishmentRegistry punishments() {
+        return this.punishments;
+    }
+
+    /** Starts the jars in the modules folder. A module that fails to start is logged and skipped. */
+    private void startModules() {
+        try {
+            Path folder = getDataFolder().toPath().resolve("modules");
+            Files.createDirectories(folder);
+            this.modules = new ModuleLifecycleManager<>(this, new ModuleLoader(folder));
+            this.modules.start();
+        } catch (IOException | LinkageError ex) {
+            // One bad jar must not stop CraftLink.
+            getLogger().log(Level.SEVERE, "Could not load the feature modules.", ex);
+        }
+        // Checked once all have started, because they start in no fixed order.
+        if (this.punishments.labellerWithoutSource()) {
+            getLogger().warning("The Deportation module needs the LibertyBans module, so deportations aren't sent to the forum.");
         }
     }
 
@@ -270,7 +310,8 @@ public final class CraftLinkPlugin extends JavaPlugin {
      * undo the new one.
      */
     private @NotNull CompletableFuture<Boolean> reload(@NotNull PollLoop loop, @NotNull StatusReporter status,
-                                                       @NotNull Executor files, @NotNull Executor mainThread) {
+                                                       @NotNull PunishmentSync punishmentSync, @NotNull Executor files,
+                                                       @NotNull Executor mainThread) {
         return Stopping.supplyAsync(files, () -> {
             try {
                 return new Reloaded(loadSettings(), loadMessages());
@@ -290,6 +331,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                     this.settings.set(loaded.settings());
                     // The key may have changed, so what the forum said about the old one no longer holds.
                     status.forget();
+                    punishmentSync.forget();
                 }).thenApply(done -> true));
     }
 

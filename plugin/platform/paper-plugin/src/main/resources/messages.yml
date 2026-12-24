@@ -29,6 +29,13 @@ status:
   # <reason>
   held-up: '<yellow>Sync is held up: <white><reason></white>. What waits is tried again each sync.'
   shared-key: '<red>Another server reports to the forum with this API key. Give each server its own key.'
+  # <time>
+  punishments-syncing: '<gray>Punishments: this server is syncing them. Last sync: <white><time></white>.'
+  punishments-other-server: '<gray>Punishments: another server is syncing them.'
+  punishments-unsupported: '<yellow>Punishments aren''t sent: update the add-on on the forum, then run <white>/craftlink reload</white>.'
+  punishments-stopped: '<red>Punishments stopped after an error. See the console, then restart the server.'
+  punishments-waiting: '<gray>Punishments: not synced yet.'
+  punishments-removals-held: '<red>Most punishments are missing from LibertyBans, so none were removed from the forum. Check its database settings.'
 
 reload:
   success: '<prefix> <green>CraftLink reloaded.'

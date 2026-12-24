@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.craftlink.paper.command;
 
 import com.minecraftcitiesnetwork.craftlink.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.craftlink.poll.Poller;
+import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentSyncStatus;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.tree.LiteralCommandNode;
@@ -28,6 +29,7 @@ public final class CraftLinkCommand {
 
     /**
      * @param sharedKey whether the forum last said another server reports with this API key
+     * @param punishments where the punishment sync stands
      * @param reload reloads the files and applies them on the CraftLink thread; completes with false,
      *               keeping the old settings, when they don't load, and fails when CraftLink is
      *               stopping. The handshake runs in the next cycle, brought forward; /craftlink
@@ -35,6 +37,7 @@ public final class CraftLinkCommand {
      */
     public static @NotNull LiteralCommandNode<CommandSourceStack> create(@NotNull Poller poller,
                                                                         @NotNull BooleanSupplier sharedKey,
+                                                                        @NotNull Supplier<PunishmentSyncStatus> punishments,
                                                                         @NotNull StatusReplies status,
                                                                         @NotNull Supplier<String> forumUrl,
                                                                         @NotNull Supplier<CompletableFuture<Boolean>> reload,
@@ -47,7 +50,8 @@ public final class CraftLinkCommand {
                         .requires(source -> source.getSender().hasPermission(STATUS_PERMISSION))
                         .executes(context -> {
                             CommandSender sender = context.getSource().getSender();
-                            for (Component line : status.lines(poller.status(), sharedKey.getAsBoolean(), forumUrl.get())) {
+                            for (Component line : status.lines(poller.status(), sharedKey.getAsBoolean(),
+                                    punishments.get(), forumUrl.get())) {
                                 sender.sendMessage(line);
                             }
                             return Command.SINGLE_SUCCESS;
