@@ -1,0 +1,14 @@
+<xf:macro id="voter" arg-voter="!" arg-size="!" arg-own="{{ false }}">
+	<li class="mcnCraftlinkVoter {{ $own ? 'is-own' : '' }}">
+		<span class="mcnCraftlinkVoter-rank mcnCraftlinkVoter-rank--{$voter.rank}">{$voter.rank|number}</span>
+		<img class="mcnCraftlinkPlayer-head" src="{$voter.head}" width="{$size}" height="{$size}" alt="" loading="lazy" />
+		<span class="mcnCraftlinkVoter-name">
+			<xf:if is="$voter.user">
+				<a href="{{ link('members', $voter.user) }}" data-xf-init="member-tooltip" data-user-id="{$voter.user.user_id}">{$voter.name}</a>
+			<xf:else />
+				{$voter.name}
+			</xf:if>
+		</span>
+		<span class="mcnCraftlinkVoter-votes">{$voter.votes|number}</span>
+	</li>
+</xf:macro>

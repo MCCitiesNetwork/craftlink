@@ -8,7 +8,7 @@ One repo, two halves that ship together under one version number. The design is 
   - `api`: `PlayerLinkedEvent`, `PlayerUnlinkedEvent` (compiles against Paper)
   - `core`: the forum client, contract records, job dispatcher, poller, poll loop, backoff, main-thread handoff, group and status reporters, link service, punishment sync (no Paper, no `api`)
   - `platform/paper-plugin`: the plugin itself: commands, config, messages, job handlers, wiring. It loads feature modules from `plugins/CraftLink/modules/` and stops them after its own threads.
-  - `modules/libertybans` and `modules/deportation`: feature modules, a jar each. They register with `PunishmentRegistry` in `core`. Only a module's binding class may name the other plugin's types.
+  - `modules/libertybans`, `modules/deportation` and `modules/nuvotifier`: feature modules, a jar each. The first two register with `PunishmentRegistry` in `core`. Only a module's binding class may name the other plugin's types.
 - `xenforo/`: the XenForo add-on `MinecraftCitiesNetwork/craftlink`. Its PHP is in `xenforo/upload/src/addons/MinecraftCitiesNetwork/craftlink/`, linked into the test forum.
 - `contract/`: the API. Both halves test against `contract/v1/*.json`.
 - `docs/bot-api.md`: the forum's API for the network's Discord bot, which lives in another repo.
@@ -31,10 +31,12 @@ One repo, two halves that ship together under one version number. The design is 
 
 `$DF` is the `xenforo-dev` folder. Start the forum with `$DF/start.sh` first.
 
+The tests can use a copy of the forum instead, so several can run at once: set `DF` to the copy, `FORUM_URL` to its address for the browser tests, and `XF_ROOT` to its `www` folder for PHPUnit.
+
 The add-on has two kinds of test:
 
-- **PHPUnit** (`xenforo/php-tests`): the API endpoints, the job queue, group sync, the recompute job, storing punishments and their sync, staff actions, appeals and their form, and user deletion. They boot the forum in-process through `hampel/xenforo-test-framework`, run each test in a transaction that is rolled back, and clear CraftLink's tables first. Assert API error codes, not phrase text: the plugin branches on the codes. Never save an `XF:UserGroup` in a test; it rebuilds permissions and commits the transaction, so insert the row instead.
-- **Playwright tests** (`xenforo/dev/e2e/*.spec.js`, run by `@playwright/test`, one at a time), for what needs a real request or a browser: `install`, `api_http` (the JSON wire format against `contract/v1`, keys on a private or closed forum, two servers claiming at once), `bot_api`, `link_page`, `register`, `account`, `resync`, `acp`, `acp_groups`, `acp_punishments`, `punishments`, `actions`, `appeals`, `appeal_form`, `appeal_code`, `advanced_forms`, `display`, `widget` and `import`. Each resets its own data, so a retry starts clean. `check(name, actual, expected)` is a soft assertion: a test reports every broken check, not only the first. Minecraft head images are answered locally, so the tests don't reach mc-heads.net. `uninstall_check.sh` runs after an uninstall.
+- **PHPUnit** (`xenforo/php-tests`): the API endpoints, the job queue, group sync, the recompute job, storing punishments and their sync, staff actions, appeals and their form, votes, and user deletion. They boot the forum in-process through `hampel/xenforo-test-framework`, run each test in a transaction that is rolled back, and clear CraftLink's tables first. Assert API error codes, not phrase text: the plugin branches on the codes. Never save an `XF:UserGroup` in a test; it rebuilds permissions and commits the transaction, so insert the row instead.
+- **Playwright tests** (`xenforo/dev/e2e/*.spec.js`, run by `@playwright/test`, one at a time), for what needs a real request or a browser: `install`, `api_http` (the JSON wire format against `contract/v1`, keys on a private or closed forum, two servers claiming at once), `bot_api`, `link_page`, `register`, `account`, `resync`, `acp`, `acp_groups`, `acp_punishments`, `punishments`, `actions`, `appeals`, `appeal_form`, `appeal_code`, `votes`, `advanced_forms`, `display`, `widget` and `import`. Each resets its own data, so a retry starts clean. `check(name, actual, expected)` is a soft assertion: a test reports every broken check, not only the first. Minecraft head images are answered locally, so the tests don't reach mc-heads.net. `uninstall_check.sh` runs after an uninstall.
 
 ## Rules
 
@@ -46,7 +48,7 @@ The add-on has two kinds of test:
 - **CI** (`.github/workflows/ci.yml`) runs the plugin build, the static checks, and the add-on tests on a fresh forum. The XenForo package comes from the private `MCCitiesNetwork/xenforo-release` repo through the `XF_PACKAGE_DEPLOY_KEY` secret. Pull requests from forks never get secrets, so run the add-on tests locally before merging one.
 - **Releases** include `hashes.json`, as XenForo's own release builder writes it, so the forum's file health check covers the add-on.
 - **Versions.** `plugin/gradle.properties` holds the version. `build.py` writes it into the add-on's `addon.json` (without `-SNAPSHOT`, with XenForo's version_id), so there is one place to bump.
-- **Released since 0.1.0.** Forums run it, so a change to the add-on's tables needs an upgrade step in `Setup.php` (`upgrade<version_id>Step1`), never an edit to `installStep1` alone. Releases are tagged with the bare version (`0.1.0`), published as GitHub releases with four files (the zip, `craftlink-paper`, `craftlink-libertybans` and `craftlink-deportation`), and followed by a commit opening the next `-SNAPSHOT`.
+- **Released since 0.1.0.** Forums run it, so a change to the add-on's tables needs an upgrade step in `Setup.php` (`upgrade<version_id>Step1`), never an edit to `installStep1` alone. Releases are tagged with the bare version (`0.1.0`), published as GitHub releases with five files (the zip, `craftlink-paper`, `craftlink-libertybans`, `craftlink-deportation` and `craftlink-nuvotifier`), and followed by a commit opening the next `-SNAPSHOT`.
 - **XenForo template pitfalls found here:**
   - `ajax="false"` on `<xf:form>` still makes an AJAX form. Leave the attribute out for a plain form.
   - `<xf:inforow>` ignores `label`. Use `<xf:formrow>` for a labelled row.

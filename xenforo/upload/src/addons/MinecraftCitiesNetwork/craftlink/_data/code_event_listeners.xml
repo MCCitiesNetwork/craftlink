@@ -2,4 +2,5 @@
 <code_event_listeners>
   <listener event_id="user_content_change_init" execute_order="10" callback_class="MinecraftCitiesNetwork\craftlink\Listener" callback_method="userContentChangeInit" active="1" description="Keeps appeals and staff actions right when a member is merged, renamed or deleted"/>
   <listener event_id="user_content_change_steps" execute_order="10" callback_class="MinecraftCitiesNetwork\craftlink\Listener" callback_method="userContentChangeSteps" active="1" description="Keeps one vote each on an appeal when two members are merged"/>
+  <listener event_id="criteria_user" execute_order="10" callback_class="MinecraftCitiesNetwork\craftlink\Listener" callback_method="criteriaUser" active="1" description="Votes as criteria for promotions, trophies and notices"/>
 </code_event_listeners>

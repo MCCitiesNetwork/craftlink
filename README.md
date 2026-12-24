@@ -2,7 +2,7 @@
 
 CraftLink links Minecraft accounts to XenForo forum accounts. A player types `/link` in game, opens the link it gives them, and confirms on the forum. The game servers and the forum then keep in touch through a small API: the forum queues work, and each game server picks it up.
 
-CraftLink covers account linking, group sync, signing up from the game, members' Minecraft names and heads, a server status widget, a punishments portal for LibertyBans and Deportation, and punishment appeals.
+CraftLink covers account linking, group sync, signing up from the game, members' Minecraft names and heads, a server status widget, a punishments portal for LibertyBans and Deportation, punishment appeals, and votes from vote sites.
 
 **Requires:** XenForo 2.3, and Paper 26.3 with Java 25 and [LuckPerms](https://luckperms.net) 5.5.
 
@@ -133,6 +133,60 @@ Some players can't appeal this way: those banned from the forum itself, those ba
 
 - End a deportation with `/undeport`. After a LibertyBans `/unmute`, the forum shows it as lifted although the player is still deported, and it can't be lifted or appealed there any more.
 - To send every punishment again, for example after deleting old ones from LibertyBans, use **ACP > Tools > Data maintenance > CraftLink punishments > Read all punishments again**.
+
+## Votes
+
+With [NuVotifier](https://github.com/NuVotifier/NuVotifier), CraftLink counts players' votes from vote sites and shows the top voters on the forum. Rewards in game stay with your voting plugin.
+
+### Set it up
+
+1. Put `craftlink-nuvotifier-<version>.jar` in `plugins/CraftLink/modules/` on each game server that receives votes, then restart it. Tested with NuVotifier 2.7.3.
+2. Set `debug: false` in NuVotifier's `config.yml`. Otherwise NuVotifier writes voters' IP addresses to the server log. CraftLink never sends or stores them.
+3. In **ACP > Setup > Options > CraftLink**, put the address of your page with the vote links in **Vote page**. **Vote** buttons then go there.
+4. Vote once on each site. **ACP > Tools > Data maintenance > CraftLink votes** shows the name each site sends. **Delete all votes** there clears your tests.
+
+A vote sent to several servers counts once. Votes wait on the game server while the forum can't be reached. A vote for a name that LuckPerms has never seen on your servers isn't counted.
+
+### Where votes show
+
+- **Top voters**, in the navigation once there are votes: this month, last month and all time. It includes players without a forum account.
+- **The CraftLink top voters widget:** add it in **ACP > Appearance > Widgets**.
+- **Profiles** of linked members who have voted.
+
+The **View votes** permission covers all three. Everyone who can view the forum has it at first.
+
+**Reward voters on the forum** with a user group promotion or a trophy: choose **User has voted at least X times in the last 30 days**, or **in total**.
+
+### Check marks on your vote page
+
+On a XenForo page or in any template, `$xf.visitor.hasVotedOnCraftLink('Site name')` tells whether the visitor has voted on that site today. Use the name from **CraftLink votes**; capitals don't matter. "Today" starts at midnight in the member's time zone. Only linked members get check marks.
+
+```html
+<a href="https://vote-site.example/your-server" target="_blank" rel="noopener"
+	class="voteSite {{ $xf.visitor.hasVotedOnCraftLink('vote-site.example') ? 'is-done' : '' }}">Vote Site</a>
+
+<script>
+	// Updates the check marks when the member comes back from a vote site. A vote takes a few seconds to arrive.
+	(function ()
+	{
+		function update()
+		{
+			fetch(location.href).then(function (reply) { return reply.text(); }).then(function (html)
+			{
+				var fresh = new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.voteSite');
+				document.querySelectorAll('.voteSite').forEach(function (site, i)
+				{
+					site.classList.toggle('is-done', !!fresh[i] && fresh[i].classList.contains('is-done'));
+				});
+			}).catch(function () {});
+		}
+		document.addEventListener('visibilitychange', function ()
+		{
+			if (!document.hidden) { update(); setTimeout(update, 15000); }
+		});
+	})();
+</script>
+```
 
 ## Config
 

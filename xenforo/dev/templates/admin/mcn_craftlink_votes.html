@@ -1,0 +1,33 @@
+<xf:title>{{ phrase('admin_navigation.mcnCraftlinkVotes') }}</xf:title>
+
+<xf:if is="$hasVotes">
+	<xf:pageaction>
+		<xf:button href="{{ link('craftlink-votes/reset') }}" icon="delete" overlay="true">{{ phrase('mcn_craftlink_votes_delete') }}</xf:button>
+	</xf:pageaction>
+</xf:if>
+
+<xf:if is="$sites is not empty">
+	<div class="block">
+		<div class="block-container">
+			<h3 class="block-header">{{ phrase('mcn_craftlink_vote_sites') }}</h3>
+			<div class="block-body">
+				<xf:datalist>
+					<xf:datarow rowtype="header">
+						<xf:cell>{{ phrase('name') }}</xf:cell>
+						<xf:cell>{{ phrase('mcn_craftlink_votes_60_days') }}</xf:cell>
+						<xf:cell>{{ phrase('mcn_craftlink_last_vote') }}</xf:cell>
+					</xf:datarow>
+					<xf:foreach loop="$sites" value="$site">
+						<xf:datarow>
+							<xf:cell>{$site.site}</xf:cell>
+							<xf:cell>{$site.votes|number}</xf:cell>
+							<xf:cell><xf:date time="{$site.last_vote}" /></xf:cell>
+						</xf:datarow>
+					</xf:foreach>
+				</xf:datalist>
+			</div>
+		</div>
+	</div>
+<xf:else />
+	<div class="blockMessage">{{ phrase('mcn_craftlink_votes_none_received') }}</div>
+</xf:if>

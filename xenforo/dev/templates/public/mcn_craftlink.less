@@ -561,3 +561,75 @@
 		}
 	}
 }
+
+// Top voters, on its page and in its widget.
+.mcnCraftlinkVoters
+{
+	.m-listPlain();
+}
+
+.mcnCraftlinkVoter
+{
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px @xf-paddingLarge;
+
+	+ .mcnCraftlinkVoter
+	{
+		border-top: 1px solid @xf-borderColorLight;
+	}
+
+	&.is-own
+	{
+		background: @xf-contentHighlightBg;
+	}
+
+	.mcnCraftlinkVoters--small &
+	{
+		gap: 8px;
+		padding: 5px @xf-paddingLarge;
+		border: 0;
+	}
+}
+
+.mcnCraftlinkVoter-rank
+{
+	flex: none;
+	min-width: 28px;
+	color: @xf-textColorMuted;
+	font-weight: @xf-fontWeightHeavy;
+	text-align: center;
+
+	.mcnCraftlinkVoters--small &
+	{
+		min-width: 18px;
+	}
+
+	&--1,
+	&--2,
+	&--3
+	{
+		color: @xf-textColorEmphasized;
+	}
+}
+
+.mcnCraftlinkVoter-name
+{
+	flex: 1;
+	min-width: 0;
+	.m-overflowEllipsis();
+}
+
+.mcnCraftlinkVoter-votes
+{
+	flex: none;
+	font-weight: @xf-fontWeightHeavy;
+}
+
+.mcnCraftlinkOwnRank
+{
+	padding: @xf-paddingMedium @xf-paddingLarge;
+	border-bottom: 1px solid @xf-borderColorLight;
+	color: @xf-textColorMuted;
+}

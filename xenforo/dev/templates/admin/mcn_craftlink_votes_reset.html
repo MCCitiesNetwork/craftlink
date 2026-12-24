@@ -1,0 +1,10 @@
+<xf:title>{{ phrase('mcn_craftlink_votes_delete') }}</xf:title>
+
+<xf:form action="{{ link('craftlink-votes/reset') }}" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:inforow>{{ phrase('mcn_craftlink_votes_delete_confirm') }}</xf:inforow>
+		</div>
+		<xf:submitrow icon="delete" submit="{{ phrase('mcn_craftlink_votes_delete') }}" />
+	</div>
+</xf:form>

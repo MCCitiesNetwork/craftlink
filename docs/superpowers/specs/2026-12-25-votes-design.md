@@ -79,7 +79,7 @@ For each vote:
 |---|---|
 | `xf_mcn_craftlink_vote` | Each vote: `id`, UUID, site and time. Deleted after 60 days. |
 | `xf_mcn_craftlink_vote_total` | One row per player and month: UUID, month and count. Kept, so all-time totals stay right. |
-| `xf_mcn_craftlink_voter` | One row per player: UUID, the last name seen, the total, and the votes in the last 30 days. Updated with each vote, and the 30-day count once a day. |
+| `xf_mcn_craftlink_voter` | One row per player: UUID, the last name seen, the total, and the votes in the last 30 days. Updated with each vote, and the 30-day count once an hour. |
 
 The criteria and the profile read the `voter` row, loaded once with the member's link. XenForo can check notice criteria on every page, so they must never count votes themselves.
 
@@ -114,7 +114,7 @@ At `/votes/`, with a **Top voters** link in the navigation.
 
 ### Groups and trophies
 
-XenForo's user criteria gain two choices in the CraftLink section: **has voted at least X times in the last 30 days** and **has voted at least X times in total**. They work in group promotions, trophies and notices. For example, a promotion can give a "Voter" group to everyone with 10 votes in 30 days. XenForo checks each hour, but only members who were active on the forum in the last two. So a new voter gets the group while they are around, and someone who stops voting keeps it until they next visit.
+XenForo's user criteria gain two choices, after the ones about messages: **has voted at least X times in the last 30 days** and **has voted at least X times in total**. They work in group promotions, trophies and notices. For example, a promotion can give a "Voter" group to everyone with 10 votes in 30 days. XenForo checks each hour, but only members who were active on the forum in the last two. So a new voter gets the group while they are around, and someone who stops voting keeps it until they next visit.
 
 ### Options and permissions
 

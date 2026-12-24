@@ -98,4 +98,35 @@ $0]]></replace>
 
 						$0]]></replace>
   </modification>
+  <modification type="public" template="member_macros" modification_key="mcn_craftlink_profile_votes" description="Adds a linked member's votes to their profile" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<!--[XF:stat_pairs:below_trophies]-->]]></find>
+    <replace><![CDATA[$0
+	<xf:if is="$context == 'profile' && $user.CraftLink.Voter.vote_count && $xf.visitor.canViewCraftLinkVotes()">
+		<dl class="pairs pairs--rows pairs--rows--centered">
+			<dt>{{ phrase('mcn_craftlink_votes_this_month') }}</dt>
+			<dd>{{ number($user.getCraftLinkVotesThisMonth()) }}</dd>
+		</dl>
+		<dl class="pairs pairs--rows pairs--rows--centered">
+			<dt>{{ phrase('mcn_craftlink_votes_total') }}</dt>
+			<dd>{$user.CraftLink.Voter.vote_count|number}</dd>
+		</dl>
+	</xf:if>]]></replace>
+  </modification>
+  <modification type="admin" template="helper_criteria" modification_key="mcn_craftlink_vote_criteria" description="Adds votes to the user criteria for promotions, trophies and notices" execution_order="10" enabled="1" action="str_replace">
+    <find><![CDATA[<!--[XF:user:content_after_messages]-->]]></find>
+    <replace><![CDATA[$0
+
+				<xf:option name="user_criteria[mcn_craftlink_votes_recent][rule]" value="mcn_craftlink_votes_recent" selected="{$criteria.mcn_craftlink_votes_recent}"
+					label="{{ phrase('mcn_craftlink_votes_recent_criteria') }}">
+					<xf:numberbox name="user_criteria[mcn_craftlink_votes_recent][data][votes]" value="{$criteria.mcn_craftlink_votes_recent.votes}"
+						size="5" min="1" step="1" />
+				</xf:option>
+
+				<xf:option name="user_criteria[mcn_craftlink_votes_total][rule]" value="mcn_craftlink_votes_total" selected="{$criteria.mcn_craftlink_votes_total}"
+					label="{{ phrase('mcn_craftlink_votes_total_criteria') }}">
+					<xf:numberbox name="user_criteria[mcn_craftlink_votes_total][data][votes]" value="{$criteria.mcn_craftlink_votes_total.votes}"
+						size="5" min="1" step="1" />
+				</xf:option>
+]]></replace>
+  </modification>
 </template_modifications>

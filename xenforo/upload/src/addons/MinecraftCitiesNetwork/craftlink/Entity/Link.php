@@ -14,6 +14,7 @@ use XF\Mvc\Entity\Structure;
  * @property int $link_date
  *
  * @property-read \XF\Entity\User|null $User
+ * @property-read Voter|null $Voter null when the player has never voted
  */
 class Link extends Entity
 {
@@ -57,6 +58,12 @@ class Link extends Entity
 				'entity' => 'XF:User',
 				'type' => self::TO_ONE,
 				'conditions' => 'user_id',
+				'primary' => true,
+			],
+			'Voter' => [
+				'entity' => 'MinecraftCitiesNetwork\craftlink:Voter',
+				'type' => self::TO_ONE,
+				'conditions' => 'minecraft_uuid',
 				'primary' => true,
 			],
 		];

@@ -111,6 +111,7 @@ class Setup extends AbstractSetup
 		$this->createActionTables();
 		$this->createAppealTables();
 		$this->alterForActions();
+		$this->createVoteTables();
 	}
 
 	public function installStep2()
@@ -118,6 +119,7 @@ class Setup extends AbstractSetup
 		// Members who can view the forum may link, which by default is every registered member.
 		$this->applyGlobalPermission('mcnCraftlink', 'link', 'general', 'view');
 		$this->applyPunishmentPermissions();
+		$this->applyVotePermissions();
 	}
 
 	public function upgrade20070Step1()
@@ -136,6 +138,16 @@ class Setup extends AbstractSetup
 		$this->createActionTables();
 		$this->createAppealTables();
 		$this->alterForActions();
+	}
+
+	public function upgrade40070Step1()
+	{
+		$this->createVoteTables();
+	}
+
+	public function upgrade40070Step2()
+	{
+		$this->applyVotePermissions();
 	}
 
 	public function uninstallStep1()
@@ -162,6 +174,9 @@ class Setup extends AbstractSetup
 		$sm->dropTable('xf_mcn_craftlink_reported');
 		$sm->dropTable('xf_mcn_craftlink_server');
 		$sm->dropTable('xf_mcn_craftlink_server_instance');
+		$sm->dropTable('xf_mcn_craftlink_vote');
+		$sm->dropTable('xf_mcn_craftlink_vote_total');
+		$sm->dropTable('xf_mcn_craftlink_voter');
 	}
 
 	public function uninstallStep2()
@@ -372,11 +387,56 @@ class Setup extends AbstractSetup
 		});
 	}
 
+	protected function createVoteTables(): void
+	{
+		$sm = $this->schemaManager();
+
+		// Each vote from a vote site, for 60 days: enough to count it once, for check marks and for the last 30 days
+		$sm->createTable('xf_mcn_craftlink_vote', function (Create $table)
+		{
+			// Made by the game server, so a repeated report counts once
+			$table->addColumn('vote_id', 'varchar', 36);
+			$table->addColumn('minecraft_uuid', 'varchar', 36);
+			$table->addColumn('site', 'varchar', 100);
+			$table->addColumn('vote_date', 'int');
+			$table->addPrimaryKey('vote_id');
+			$table->addKey(['minecraft_uuid', 'vote_date']);
+			$table->addKey('vote_date');
+		});
+
+		// A player's votes in one month, such as 202612
+		$sm->createTable('xf_mcn_craftlink_vote_total', function (Create $table)
+		{
+			$table->addColumn('minecraft_uuid', 'varchar', 36);
+			$table->addColumn('vote_month', 'int');
+			$table->addColumn('vote_count', 'int');
+			$table->addPrimaryKey(['minecraft_uuid', 'vote_month']);
+			$table->addKey(['vote_month', 'vote_count']);
+		});
+
+		$sm->createTable('xf_mcn_craftlink_voter', function (Create $table)
+		{
+			$table->addColumn('minecraft_uuid', 'varchar', 36);
+			// The name the last vote came with
+			$table->addColumn('minecraft_name', 'varchar', 17);
+			$table->addColumn('vote_count', 'int')->setDefault(0);
+			// In the last 30 days, counted again each hour
+			$table->addColumn('recent_count', 'int')->setDefault(0);
+			$table->addPrimaryKey('minecraft_uuid');
+			$table->addKey('vote_count');
+		});
+	}
+
 	protected function applyPunishmentPermissions(): void
 	{
 		// The portal is for those who can view warnings. The Deported notice is for everyone.
 		$this->applyGlobalPermission('mcnCraftlink', 'viewPunishments', 'general', 'viewWarning');
 		$this->applyGlobalPermission('mcnCraftlink', 'viewPunishmentStaff', 'general', 'viewWarning');
 		$this->applyGlobalPermission('mcnCraftlink', 'viewDeportedNotice', 'general', 'view');
+	}
+
+	protected function applyVotePermissions(): void
+	{
+		$this->applyGlobalPermission('mcnCraftlink', 'viewVotes', 'general', 'view');
 	}
 }

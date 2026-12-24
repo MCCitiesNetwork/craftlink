@@ -22,8 +22,8 @@ class CraftLink extends AbstractServerController
 			'server_name' => \XF::apiKey()->title,
 			// What this forum offers beyond version 1's first calls. "batch": players/groups-batch and jobs/complete-batch.
 			// "punishments": the punishments/ calls. "actions": jobs/{id}/result, and types and actions in other calls.
-			// "appeals": appeal-codes, listed even while appeals are off.
-			'features' => ['batch', 'punishments', 'actions', 'appeals'],
+			// "appeals": appeal-codes, listed even while appeals are off. "votes": votes/batch.
+			'features' => ['batch', 'punishments', 'actions', 'appeals', 'votes'],
 		]);
 	}
 

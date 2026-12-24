@@ -109,24 +109,24 @@ class Dev
 		}
 	}
 
-	/** Puts a CraftLink server status widget in the forum list sidebar, if missing. */
-	public static function makeStatusWidget(): void
+	/** Puts one of CraftLink's widgets in the forum list sidebar, if missing: makeWidget('status'). */
+	public static function makeWidget(string $name): void
 	{
-		if (\XF::em()->findOne('XF:Widget', ['widget_key' => 'mcn_craftlink_test_status']))
+		if (\XF::em()->findOne('XF:Widget', ['widget_key' => "mcn_craftlink_test_$name"]))
 		{
 			return;
 		}
 		$widget = \XF::em()->create('XF:Widget');
-		$widget->widget_key = 'mcn_craftlink_test_status';
-		$widget->definition_id = 'mcn_craftlink_status';
+		$widget->widget_key = "mcn_craftlink_test_$name";
+		$widget->definition_id = "mcn_craftlink_$name";
 		$widget->positions = ['forum_list_sidebar' => 5];
 		$widget->options = [];
 		$widget->save();
 	}
 
-	public static function deleteStatusWidget(): void
+	public static function deleteWidget(string $name): void
 	{
-		$widget = \XF::em()->findOne('XF:Widget', ['widget_key' => 'mcn_craftlink_test_status']);
+		$widget = \XF::em()->findOne('XF:Widget', ['widget_key' => "mcn_craftlink_test_$name"]);
 		if ($widget)
 		{
 			$widget->delete();

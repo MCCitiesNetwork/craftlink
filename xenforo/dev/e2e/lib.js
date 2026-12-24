@@ -5,6 +5,8 @@ const { execFileSync } = require('child_process');
 const { expect } = require('@playwright/test');
 const D = process.env.DF || path.resolve(__dirname, '../../../../..');
 const E = __dirname;
+// The forum's address, for a copy of the forum on another port.
+const FORUM = process.env.FORUM_URL || 'http://127.0.0.1:8099';
 // The character set is named because older clients pick one without emoji.
 const sql = q => execFileSync('mariadb', ['--no-defaults', '--default-character-set=utf8mb4', '-uroot', `--socket=${D}/db.sock`, 'xf', '-N', '-e', q]).toString().trim();
 const php = (script, ...args) => execFileSync('php', [`${E}/${script}`, ...args.map(String)], { cwd: `${D}/www`, env: { ...process.env, DF: D } }).toString().trim();
@@ -14,7 +16,7 @@ const check = (n, a, e) => expect.soft(a, n).toEqual(e);
 const apiCall = async (method, route, key, body, extraHeaders = {}) => {
   const headers = { ...(key ? { 'XF-Api-Key': key } : {}), ...extraHeaders };
   if (body) headers['Content-Type'] = 'application/json';
-  const r = await fetch(`http://127.0.0.1:8099/index.php?api/craftlink/${route}`,
+  const r = await fetch(`${FORUM}/index.php?api/craftlink/${route}`,
     { method, headers, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
   let json = null;
@@ -24,8 +26,8 @@ const apiCall = async (method, route, key, body, extraHeaders = {}) => {
 const keyOf = title => sql(`SELECT api_key FROM xf_api_key WHERE title='${title}'`);
 const idOf = title => sql(`SELECT api_key_id FROM xf_api_key WHERE title='${title}'`);
 const launch = require('./browser');
-const pub = 'http://127.0.0.1:8099/index.php?';
-const acp = 'http://127.0.0.1:8099/admin.php?';
+const pub = `${FORUM}/index.php?`;
+const acp = `${FORUM}/admin.php?`;
 const userId = name => sql(`SELECT user_id FROM xf_user WHERE username='${name}'`);
 // A missing phrase returns a marker no page contains, so a check can't pass on an empty string.
 const phrase = title => sql(`SELECT phrase_text FROM xf_phrase WHERE language_id=0 AND title='${title}'`) || `[missing phrase ${title}]`;

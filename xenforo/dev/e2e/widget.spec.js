@@ -12,7 +12,7 @@ test('The server status widget', async () => {
     (${bId}, 9, 50, UNIX_TIMESTAMP() - 120),
     (999999, 7, 10, UNIX_TIMESTAMP()),
     (${quietId}, 1, 10, UNIX_TIMESTAMP() - 2 * 86400)`);
-  dev('makeStatusWidget');
+  dev('makeWidget', 'status');
   const browser = await launch();
   try {
     const page = await openPage(browser);
@@ -33,7 +33,7 @@ test('The server status widget', async () => {
     check('no new server errors', errorLogCount(), errorsBefore);
   } finally {
     await browser.close();
-    dev('deleteStatusWidget');
+    dev('deleteWidget', 'status');
     sql('DELETE FROM xf_mcn_craftlink_server');
   }
 });

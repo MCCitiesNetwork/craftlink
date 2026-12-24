@@ -3,10 +3,22 @@
 namespace MinecraftCitiesNetwork\craftlink;
 
 use MinecraftCitiesNetwork\craftlink\Repository\AppealRepository;
+use XF\Entity\User;
 use XF\Service\User\ContentChangeService;
 
 class Listener
 {
+	/** Matches CraftLink's own user criteria. Someone without a link has no votes to count, so never matches. */
+	public static function criteriaUser(string $rule, array $data, User $user, bool &$returnValue): void
+	{
+		$column = ['mcn_craftlink_votes_recent' => 'recent_count', 'mcn_craftlink_votes_total' => 'vote_count'][$rule] ?? null;
+		if ($column !== null)
+		{
+			$voter = $user->CraftLink ? $user->CraftLink->Voter : null;
+			$returnValue = $voter && $voter->get($column) >= max(1, (int) ($data['votes'] ?? 0));
+		}
+	}
+
 	/** When a member is merged, renamed or deleted, their appeals, votes and actions go with them, or stay under the old name. */
 	public static function userContentChangeInit(ContentChangeService $service, array &$updates): void
 	{

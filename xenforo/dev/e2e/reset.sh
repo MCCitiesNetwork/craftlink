@@ -8,6 +8,7 @@ DELETE FROM xf_mcn_craftlink_reported; DELETE FROM xf_mcn_craftlink_mapping; DEL
 DELETE FROM xf_mcn_craftlink_punishment; DELETE FROM xf_mcn_craftlink_punishment_sync;
 DELETE FROM xf_mcn_craftlink_action; DELETE FROM xf_mcn_craftlink_appeal; DELETE FROM xf_mcn_craftlink_appeal_message; DELETE FROM xf_mcn_craftlink_appeal_vote;
 DELETE FROM xf_mcn_craftlink_appeal_code; DELETE FROM xf_mcn_craftlink_code_attempt;
+DELETE FROM xf_mcn_craftlink_vote; DELETE FROM xf_mcn_craftlink_vote_total; DELETE FROM xf_mcn_craftlink_voter;
 DELETE FROM xf_error_log WHERE message LIKE 'CraftLink%';
 DELETE FROM xf_flood_check WHERE user_id IN (SELECT user_id FROM xf_user WHERE username IN ('cl_player','cl_other','admin'))"
 cd $D/www; DF=$D php $E/seed.php; DF=$D php $E/rebuild.php

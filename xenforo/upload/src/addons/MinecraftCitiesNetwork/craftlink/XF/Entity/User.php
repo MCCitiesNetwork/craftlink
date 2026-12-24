@@ -11,6 +11,9 @@ use XF\Mvc\Entity\Structure;
  */
 class User extends XFCP_User
 {
+	/** The vote sites this member has voted on today, once asked for */
+	private ?array $craftLinkSitesToday = null;
+
 	public static function getStructure(Structure $structure)
 	{
 		$structure = parent::getStructure($structure);
@@ -41,6 +44,46 @@ class User extends XFCP_User
 	public function canHandleCraftLinkAppeals(): bool
 	{
 		return $this->user_id && $this->hasPermission('mcnCraftlink', 'handleAppeals');
+	}
+
+	/** Whether this user may see the top voters and members' votes. */
+	public function canViewCraftLinkVotes(): bool
+	{
+		return $this->hasPermission('mcnCraftlink', 'viewVotes');
+	}
+
+	/** Whether to show this user the link to the top voters. */
+	public function hasCraftLinkVotesPage(): bool
+	{
+		return $this->canViewCraftLinkVotes() && $this->getCraftLinkVoteRepo()->hasVotes();
+	}
+
+	/**
+	 * Whether this member has voted on the site since midnight in their time zone. For the forum's own
+	 * vote page: see the README.
+	 *
+	 * @param string $site the name the vote site sends, in any capitals
+	 */
+	public function hasVotedOnCraftLink(string $site): bool
+	{
+		if (!$this->CraftLink)
+		{
+			return false;
+		}
+		$votes = $this->getCraftLinkVoteRepo();
+		$this->craftLinkSitesToday ??= $votes->sitesVotedToday($this->CraftLink->minecraft_uuid, $this->timezone ?: 'UTC');
+		return in_array($votes->foldSite($site), $this->craftLinkSitesToday, true);
+	}
+
+	/** This member's votes this month, for their profile. */
+	public function getCraftLinkVotesThisMonth(): int
+	{
+		return $this->CraftLink ? $this->getCraftLinkVoteRepo()->votesIn('month', $this->CraftLink->minecraft_uuid) : 0;
+	}
+
+	protected function getCraftLinkVoteRepo(): \MinecraftCitiesNetwork\craftlink\Repository\VoteRepository
+	{
+		return $this->repository('MinecraftCitiesNetwork\craftlink:VoteRepository');
 	}
 
 	/** Whether this user may unlink their Minecraft account themselves. */

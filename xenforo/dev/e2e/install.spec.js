@@ -4,7 +4,7 @@ const { test } = require('@playwright/test');
 
 test('Checks what installing the add-on creates', () => {
   const tables = sql("SELECT table_name FROM information_schema.tables WHERE table_schema='xf' AND table_name LIKE 'xf\\_mcn\\_craftlink\\_%' ORDER BY table_name").split('\n');
-  check('fifteen tables exist', tables, ['xf_mcn_craftlink_action', 'xf_mcn_craftlink_appeal', 'xf_mcn_craftlink_appeal_code', 'xf_mcn_craftlink_appeal_message', 'xf_mcn_craftlink_appeal_vote', 'xf_mcn_craftlink_code_attempt', 'xf_mcn_craftlink_job', 'xf_mcn_craftlink_link', 'xf_mcn_craftlink_link_code', 'xf_mcn_craftlink_mapping', 'xf_mcn_craftlink_punishment', 'xf_mcn_craftlink_punishment_sync', 'xf_mcn_craftlink_reported', 'xf_mcn_craftlink_server', 'xf_mcn_craftlink_server_instance']);
+  check('eighteen tables exist', tables, ['xf_mcn_craftlink_action', 'xf_mcn_craftlink_appeal', 'xf_mcn_craftlink_appeal_code', 'xf_mcn_craftlink_appeal_message', 'xf_mcn_craftlink_appeal_vote', 'xf_mcn_craftlink_code_attempt', 'xf_mcn_craftlink_job', 'xf_mcn_craftlink_link', 'xf_mcn_craftlink_link_code', 'xf_mcn_craftlink_mapping', 'xf_mcn_craftlink_punishment', 'xf_mcn_craftlink_punishment_sync', 'xf_mcn_craftlink_reported', 'xf_mcn_craftlink_server', 'xf_mcn_craftlink_server_instance', 'xf_mcn_craftlink_vote', 'xf_mcn_craftlink_voter', 'xf_mcn_craftlink_vote_total']);
   const columns = t => sql(`SELECT column_name FROM information_schema.columns WHERE table_schema='xf' AND table_name='${t}' ORDER BY ordinal_position`).split('\n');
   check('reported groups and tracks, and the groups applied from them, are stored per user', columns('xf_mcn_craftlink_reported'), ['user_id', 'minecraft_groups', 'minecraft_tracks', 'applied_group_ids']);
   check('a mapping is a source and a forum group', columns('xf_mcn_craftlink_mapping'), ['source_type', 'source_name', 'user_group_id']);
@@ -12,7 +12,7 @@ test('Checks what installing the add-on creates', () => {
   check('one Minecraft account per forum account and the reverse', uniques('xf_mcn_craftlink_link'), ['minecraft_uuid', 'PRIMARY']);
   check('one live code per Minecraft account', uniques('xf_mcn_craftlink_link_code'), ['minecraft_uuid', 'PRIMARY']);
   check('one row per punishment of a source', uniques('xf_mcn_craftlink_punishment'), ['PRIMARY', 'source_source_id']);
-  for (const [id, from] of [['viewPunishments', 'viewWarning'], ['viewPunishmentStaff', 'viewWarning'], ['viewDeportedNotice', 'view']]) {
+  for (const [id, from] of [['viewPunishments', 'viewWarning'], ['viewPunishmentStaff', 'viewWarning'], ['viewDeportedNotice', 'view'], ['viewVotes', 'view']]) {
     // Only that nobody was left out: the other tests give these permissions to users of their own.
     check(`everyone with ${from} got ${id}`,
       sql(`SELECT COUNT(*) FROM xf_permission_entry w LEFT JOIN xf_permission_entry p ON p.user_group_id=w.user_group_id AND p.user_id=w.user_id AND p.permission_group_id='mcnCraftlink' AND p.permission_id='${id}' AND p.permission_value='allow' WHERE w.permission_group_id='general' AND w.permission_id='${from}' AND w.permission_value='allow' AND p.permission_id IS NULL`), '0');

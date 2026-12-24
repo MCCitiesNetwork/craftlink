@@ -1,0 +1,22 @@
+<xf:css src="mcn_craftlink.less" />
+<div class="block"{{ widget_data($widget) }}>
+	<div class="block-container">
+		<h3 class="block-minorHeader"><a href="{{ link('votes') }}">{$title}</a></h3>
+		<div class="block-body">
+			<xf:if is="$voters is not empty">
+				<ol class="mcnCraftlinkVoters mcnCraftlinkVoters--small">
+					<xf:foreach loop="$voters" value="$voter">
+						<xf:macro id="mcn_craftlink_vote_macros::voter" arg-voter="{$voter}" arg-size="24" />
+					</xf:foreach>
+				</ol>
+			<xf:else />
+				<div class="block-row">{{ phrase('mcn_craftlink_no_votes') }}</div>
+			</xf:if>
+		</div>
+		<xf:if is="$xf.options.mcnCraftlinkVotePage">
+			<div class="block-footer">
+				<xf:button href="{$xf.options.mcnCraftlinkVotePage}" class="button--fullWidth">{{ phrase('mcn_craftlink_vote') }}</xf:button>
+			</div>
+		</xf:if>
+	</div>
+</div>

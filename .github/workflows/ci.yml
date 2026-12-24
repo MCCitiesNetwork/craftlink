@@ -26,7 +26,7 @@ jobs:
         working-directory: plugin
         run: |
           for jar in platform/paper-plugin/build/libs/craftlink-paper modules/libertybans/build/libs/craftlink-libertybans \
-              modules/deportation/build/libs/craftlink-deportation; do
+              modules/deportation/build/libs/craftlink-deportation modules/nuvotifier/build/libs/craftlink-nuvotifier; do
             ls "$jar"-*.jar | grep -v -- -unshaded
           done
       - name: Keep the test reports
