@@ -16,6 +16,7 @@ test('Reading all punishments again from the ACP', async () => {
 
     check('the page opens', (await page.goto(url)).status(), 200);
     check('it is in the navigation', await page.locator('.p-nav a[href*="craftlink-punishments"]').count(), 1);
+    check('its menu entry is selected', await page.locator('.is-active[data-navigation-id="mcnCraftlinkPunishments"]').count(), 1);
     check('before the first sync it says so', await shows(page, 'mcn_craftlink_punishments_no_sync'), true);
     check('and has no button', await page.locator(form).count(), 0);
 

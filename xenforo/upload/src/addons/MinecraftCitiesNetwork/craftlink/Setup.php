@@ -169,8 +169,8 @@ class Setup extends AbstractSetup
 			$table->addColumn('report_date', 'int')->setDefault(0);
 			$table->addUniqueKey(['source', 'source_id']);
 			$table->addKey(['minecraft_uuid', 'start_date']);
-			$table->addKey('start_date');
-			$table->addKey(['punishment_type', 'start_date']);
+			$table->addKey(['start_date', 'source_id']);
+			$table->addKey(['punishment_type', 'start_date', 'source_id']);
 			$table->addKey(['punishment_type', 'is_lifted', 'end_date']);
 			$table->addKey('minecraft_name');
 		});

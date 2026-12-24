@@ -172,7 +172,7 @@ Two new tables, added to `installStep1` and to a new upgrade step for 0.2.0, and
 
 | Table | Columns | Keys |
 |---|---|---|
-| `xf_mcn_craftlink_punishment` | `punishment_id`, `source`, `source_id` (bigint), `punishment_type`, `minecraft_uuid`, `minecraft_name`, `reason`, `staff_uuid`, `staff_name`, `start_date`, `end_date` (0 = permanent), `is_lifted`, `lifted_date` (0 = not known), `lifted_by_uuid`, `lifted_by_name`, `report_date` | Primary `punishment_id`; unique (`source`, `source_id`); (`minecraft_uuid`, `start_date`); (`start_date`); (`punishment_type`, `start_date`); (`minecraft_name`) |
+| `xf_mcn_craftlink_punishment` | `punishment_id`, `source`, `source_id` (bigint), `punishment_type`, `minecraft_uuid`, `minecraft_name`, `reason`, `staff_uuid`, `staff_name`, `start_date`, `end_date` (0 = permanent), `is_lifted`, `lifted_date` (0 = not known), `lifted_by_uuid`, `lifted_by_name`, `report_date` | Primary `punishment_id`; unique (`source`, `source_id`); (`minecraft_uuid`, `start_date`); (`start_date`, `source_id`); (`punishment_type`, `start_date`, `source_id`); (`minecraft_name`) |
 | `xf_mcn_craftlink_punishment_sync` | `source`, `api_key_id`, `instance_id`, `lease_until`, `cursor_start`, `cursor_id`, `labels`, `read_started` (0 = no full read running), `removal_held` | Primary `source` |
 
 A punishment belongs to the Minecraft account, not the forum account. Unlinking or deleting a member keeps it.

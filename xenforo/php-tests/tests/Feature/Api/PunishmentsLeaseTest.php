@@ -92,6 +92,40 @@ class PunishmentsLeaseTest extends TestCase
 		$this->assertSame([1798765200, 'jeb_'], [(int) $row['lifted_date'], $row['lifted_by_name']]);
 	}
 
+	/** Has the holder store a punishment, then another server report it; returns the row after that. */
+	private function reportedByAnother(array $first, array ...$then): array
+	{
+		$this->lease();
+		$this->apiBody($this->batch(['punishments' => [self::punishment(1, $first)]]));
+		$this->actingAsServer(900002);
+		foreach ($then as $values)
+		{
+			$this->apiBody($this->batch(['punishments' => [self::punishment(1, $values)]], self::OTHER));
+		}
+		return \XF::db()->fetchRow('SELECT * FROM xf_mcn_craftlink_punishment');
+	}
+
+	public function test_another_server_can_lift_a_punishment(): void
+	{
+		$row = $this->reportedByAnother([], ['lifted' => true, 'lifted_at' => 1798765200, 'lifted_by_uuid' => self::JEB, 'lifted_by_name' => 'jeb_']);
+		$this->assertSame([1, 1798765200, self::JEB, 'jeb_'], [(int) $row['is_lifted'], (int) $row['lifted_date'], $row['lifted_by_uuid'], $row['lifted_by_name']]);
+	}
+
+	public function test_another_server_can_turn_a_mute_into_a_deportation(): void
+	{
+		$row = $this->reportedByAnother(['type' => 'mute', 'reason' => 'Deportation: Alt account (Expiry: None)'],
+			['type' => 'deportation', 'reason' => 'Alt account', 'ends_at' => 1801353600]);
+		$this->assertSame(['deportation', 'Alt account', 1801353600], [$row['punishment_type'], $row['reason'], (int) $row['end_date']]);
+	}
+
+	public function test_another_server_fills_in_missing_names_but_never_changes_one(): void
+	{
+		$row = $this->reportedByAnother(['name' => null, 'staff_uuid' => self::JEB, 'staff_name' => null],
+			['name' => 'Notch', 'staff_uuid' => self::JEB, 'staff_name' => 'jeb_'],
+			['name' => 'Old', 'staff_uuid' => self::JEB, 'staff_name' => 'Older']);
+		$this->assertSame(['Notch', 'jeb_'], [$row['minecraft_name'], $row['staff_name']]);
+	}
+
 	public function test_a_full_read_deletes_what_it_did_not_find(): void
 	{
 		$this->lease();
@@ -148,6 +182,17 @@ class PunishmentsLeaseTest extends TestCase
 		$this->assertSame([[1, 5], false], [array_column($body['punishments'], 'id'), $body['more']]);
 		$body = $this->apiBody($this->api('GET', 'punishments/open', ['source' => 'libertybans', 'after' => 1]));
 		$this->assertSame([5], array_column($body['punishments'], 'id'));
+	}
+
+	public function test_a_long_open_list_comes_in_pages(): void
+	{
+		$this->apiBody($this->batch(['punishments' => [self::punishment(1), self::punishment(2), self::punishment(3)]]));
+		$repo = \XF::repository('MinecraftCitiesNetwork\craftlink:PunishmentRepository');
+		foreach ([[0, 2, [1, 2], true], [2, 2, [3], false], [0, 3, [1, 2, 3], false]] as [$after, $limit, $ids, $more])
+		{
+			$page = $repo->open('libertybans', $after, $limit);
+			$this->assertSame([$ids, $more], [array_column($page['punishments'], 'id'), $page['more']]);
+		}
 	}
 
 	public function test_a_full_read_with_a_punishment_that_failed_to_store_is_not_ended(): void

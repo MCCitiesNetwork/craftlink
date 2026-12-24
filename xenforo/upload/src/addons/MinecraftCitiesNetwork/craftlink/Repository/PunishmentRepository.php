@@ -174,6 +174,12 @@ class PunishmentRepository extends Repository
 		$row = $report;
 		$row['minecraft_name'] = $report['minecraft_name'] !== '' ? $report['minecraft_name'] : $known['minecraft_name'];
 		$row['lifted_date'] = $report['lifted_date'] ?: $known['lifted_date'];
+		if ($known['is_lifted'] && $report['end_date'] && $report['end_date'] <= \XF::$time + 60)
+		{
+			// Once the end has passed, the server can't tell a lifted punishment from one that ran out.
+			// It already stops trying in the last minute.
+			$row['is_lifted'] = 1;
+		}
 		$row = $this->mergePerson($known, $report, 'staff') + $this->mergePerson($known, $report, 'lifted_by') + $row;
 		if ($known['punishment_type'] === 'deportation' && $report['punishment_type'] === 'mute')
 		{

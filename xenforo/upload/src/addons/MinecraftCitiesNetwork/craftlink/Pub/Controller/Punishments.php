@@ -60,10 +60,16 @@ class Punishments extends AbstractController
 		$latest = $finder->fetchOne();
 		/** @var LinkRepository $links */
 		$links = $this->repository('MinecraftCitiesNetwork\craftlink:LinkRepository');
+		$link = $links->findByUuid($uuid);
+		// The newest punishment may have come without a name that an older one has.
+		$named = $latest->minecraft_name === '' && !$link
+			? (clone $finder)->where('minecraft_name', '<>', '')->fetchOne()
+			: null;
 
 		return $this->view('MinecraftCitiesNetwork\craftlink:Punishments\Player', 'mcn_craftlink_punishment_player', [
 			'latest' => $latest,
-			'link' => $links->findByUuid($uuid),
+			'name' => ($named ?: $latest)->getPlayerName(),
+			'link' => $link,
 			'punishments' => $finder->limitByPage($page, self::PER_PAGE)->fetch(),
 			'page' => $page,
 			'perPage' => self::PER_PAGE,

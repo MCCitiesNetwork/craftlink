@@ -9,7 +9,7 @@
   <route route_type="public" route_prefix="punishments" controller="MinecraftCitiesNetwork\craftlink:Punishments" context="mcnCraftlinkPunishments"/>
   <route route_type="public" route_prefix="punishments" sub_name="player" format="player/:str&lt;minecraft_uuid&gt;/" controller="MinecraftCitiesNetwork\craftlink:Punishments" context="mcnCraftlinkPunishments" action_prefix="player"/>
   <route route_type="public" route_prefix="account" sub_name="minecraft" format="minecraft/" controller="MinecraftCitiesNetwork\craftlink:Account" context="account"/>
-  <route route_type="admin" route_prefix="craftlink-import" controller="MinecraftCitiesNetwork\craftlink:Import"/>
-  <route route_type="admin" route_prefix="craftlink-groups" controller="MinecraftCitiesNetwork\craftlink:Groups"/>
-  <route route_type="admin" route_prefix="craftlink-punishments" controller="MinecraftCitiesNetwork\craftlink:Punishments"/>
+  <route route_type="admin" route_prefix="craftlink-import" controller="MinecraftCitiesNetwork\craftlink:Import" context="mcnCraftlinkImport"/>
+  <route route_type="admin" route_prefix="craftlink-groups" controller="MinecraftCitiesNetwork\craftlink:Groups" context="mcnCraftlinkGroups"/>
+  <route route_type="admin" route_prefix="craftlink-punishments" controller="MinecraftCitiesNetwork\craftlink:Punishments" context="mcnCraftlinkPunishments"/>
 </routes>

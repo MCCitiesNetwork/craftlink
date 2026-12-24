@@ -69,6 +69,16 @@ class PunishmentsBatchTest extends TestCase
 		$this->assertSame(0, (int) $this->row(1)['is_lifted']);
 	}
 
+	public function test_a_lifted_punishment_stays_lifted_after_its_end_has_passed(): void
+	{
+		$lifted = ['lifted' => true, 'lifted_at' => 1798765200, 'lifted_by_uuid' => self::JEB, 'lifted_by_name' => 'jeb_'];
+		$this->codes([self::punishment(1, $lifted + ['ends_at' => \XF::$time - 100])]);
+		// LibertyBans can't tell a lifted punishment from one that ran out once its end has passed.
+		$this->codes([self::punishment(1, ['ends_at' => \XF::$time - 100])]);
+		$row = $this->row(1);
+		$this->assertSame([1, 'jeb_'], [(int) $row['is_lifted'], $row['lifted_by_name']]);
+	}
+
 	public function test_a_deportation_is_never_turned_back_into_a_mute(): void
 	{
 		$this->codes([self::punishment(1, ['type' => 'deportation', 'reason' => 'Alt account', 'ends_at' => 1801353600])]);

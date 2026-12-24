@@ -86,6 +86,9 @@ test('The punishments portal and the player pages', async () => {
     check('a player page is not indexed', await mod.locator('meta[name=robots][content=noindex]').count(), 1);
     await mod.goto(playerUrl(JEB));
     check('an unlinked player has no profile link', await mod.locator('.p-body-inner a[href*="members/"]').count(), 0);
+    addPunishment(40, { minecraft_uuid: NAMELESS, minecraft_name: 'Steve', start_date: now - 86400 * 400 });
+    await mod.goto(playerUrl(NAMELESS));
+    check('the title uses a name from an older punishment', (await mod.textContent('.p-title-value')).trim(), 'Punishments: Steve');
     check('a player without punishments is a 404', (await mod.goto(playerUrl('33333333-3333-4333-8333-333333333333'))).status(), 404);
 
     for (const url of [portal, playerUrl(NOTCH)]) {

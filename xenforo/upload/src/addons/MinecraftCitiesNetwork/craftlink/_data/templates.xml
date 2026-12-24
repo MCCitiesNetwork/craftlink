@@ -540,7 +540,7 @@
 	</div>
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="members/punishments" data="{$user}" wrapperclass="block-outer block-outer--after" />
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_punishment_player" version_id="20070" version_string="0.2.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_punishments_of', {'name': $latest.getPlayerName()}) }}</xf:title>
+  <template type="public" title="mcn_craftlink_punishment_player" version_id="20070" version_string="0.2.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_punishments_of', {'name': $name}) }}</xf:title>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
 
