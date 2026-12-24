@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <permission_interface_groups>
   <interface_group interface_group_id="mcnCraftlink" display_order="65570" is_moderator="0"/>
+  <interface_group interface_group_id="mcnCraftlinkModerator" display_order="65571" is_moderator="1"/>
 </permission_interface_groups>

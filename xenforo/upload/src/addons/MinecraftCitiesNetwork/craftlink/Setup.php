@@ -105,12 +105,25 @@ class Setup extends AbstractSetup
 			$table->addPrimaryKey(['source_type', 'source_name', 'user_group_id']);
 			$table->addKey('user_group_id');
 		});
+
+		$this->createPunishmentTables();
 	}
 
 	public function installStep2()
 	{
 		// Members who can view the forum may link, which by default is every registered member.
 		$this->applyGlobalPermission('mcnCraftlink', 'link', 'general', 'view');
+		$this->applyPunishmentPermissions();
+	}
+
+	public function upgrade20070Step1()
+	{
+		$this->createPunishmentTables();
+	}
+
+	public function upgrade20070Step2()
+	{
+		$this->applyPunishmentPermissions();
 	}
 
 	public function uninstallStep1()
@@ -120,8 +133,73 @@ class Setup extends AbstractSetup
 		$sm->dropTable('xf_mcn_craftlink_link_code');
 		$sm->dropTable('xf_mcn_craftlink_link');
 		$sm->dropTable('xf_mcn_craftlink_mapping');
+		$sm->dropTable('xf_mcn_craftlink_punishment');
+		$sm->dropTable('xf_mcn_craftlink_punishment_sync');
 		$sm->dropTable('xf_mcn_craftlink_reported');
 		$sm->dropTable('xf_mcn_craftlink_server');
 		$sm->dropTable('xf_mcn_craftlink_server_instance');
+	}
+
+	protected function createPunishmentTables(): void
+	{
+		$sm = $this->schemaManager();
+
+		// Punishments the game servers sent. They belong to the Minecraft account, linked or not.
+		$sm->createTable('xf_mcn_craftlink_punishment', function (Create $table)
+		{
+			$table->addColumn('punishment_id', 'int')->autoIncrement();
+			$table->addColumn('source', 'varchar', 20);
+			// The punishment's own ID in the source
+			$table->addColumn('source_id', 'bigint');
+			$table->addColumn('punishment_type', 'varchar', 11);
+			$table->addColumn('minecraft_uuid', 'varchar', 36)->setDefault('');
+			$table->addColumn('minecraft_name', 'varchar', 17)->setDefault('');
+			$table->addColumn('reason', 'text');
+			$table->addColumn('staff_uuid', 'varchar', 36)->setDefault('');
+			$table->addColumn('staff_name', 'varchar', 17)->setDefault('');
+			$table->addColumn('start_date', 'int')->setDefault(0);
+			// 0: permanent. A bigint, because a 100-year ban ends after an int does, in 2106.
+			$table->addColumn('end_date', 'bigint')->setDefault(0);
+			$table->addColumn('is_lifted', 'tinyint', 3)->setDefault(0);
+			// 0: not known
+			$table->addColumn('lifted_date', 'int')->setDefault(0);
+			$table->addColumn('lifted_by_uuid', 'varchar', 36)->setDefault('');
+			$table->addColumn('lifted_by_name', 'varchar', 17)->setDefault('');
+			// When a game server last sent it, so a full read can tell what is gone
+			$table->addColumn('report_date', 'int')->setDefault(0);
+			$table->addUniqueKey(['source', 'source_id']);
+			$table->addKey(['minecraft_uuid', 'start_date']);
+			$table->addKey('start_date');
+			$table->addKey(['punishment_type', 'start_date']);
+			$table->addKey(['punishment_type', 'is_lifted', 'end_date']);
+			$table->addKey('minecraft_name');
+		});
+
+		// Which game server is reading each source's history, and how far it has got.
+		$sm->createTable('xf_mcn_craftlink_punishment_sync', function (Create $table)
+		{
+			$table->addColumn('source', 'varchar', 20);
+			$table->addColumn('api_key_id', 'int')->setDefault(0);
+			$table->addColumn('instance_id', 'varchar', 36)->setDefault('');
+			$table->addColumn('lease_until', 'int')->setDefault(0);
+			$table->addColumn('cursor_start', 'int')->setDefault(0);
+			// 0: history is read from the beginning
+			$table->addColumn('cursor_id', 'bigint')->setDefault(0);
+			// What the servers have said they recognise, as a JSON list
+			$table->addColumn('labels', 'blob');
+			// When the running full read started, 0 when none is running
+			$table->addColumn('read_started', 'int')->setDefault(0);
+			// 1: the last full read missed so many punishments that none were deleted
+			$table->addColumn('removal_held', 'tinyint', 3)->setDefault(0);
+			$table->addPrimaryKey('source');
+		});
+	}
+
+	protected function applyPunishmentPermissions(): void
+	{
+		// The portal is for those who can view warnings. The Deported notice is for everyone.
+		$this->applyGlobalPermission('mcnCraftlink', 'viewPunishments', 'general', 'viewWarning');
+		$this->applyGlobalPermission('mcnCraftlink', 'viewPunishmentStaff', 'general', 'viewWarning');
+		$this->applyGlobalPermission('mcnCraftlink', 'viewDeportedNotice', 'general', 'view');
 	}
 }
