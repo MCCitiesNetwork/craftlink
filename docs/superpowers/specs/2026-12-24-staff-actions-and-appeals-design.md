@@ -209,7 +209,7 @@ The LibertyBans module acts after LibertyBans has refused the login, and only wh
 
 - An active ban that applies on this server was given to **this** player. For a ban on an address, or on someone else who shares it, the screen is left as it is. Otherwise a sibling could appeal, or read, a ban that isn't theirs.
 - The server runs in online mode, so the player really is who they say. Bedrock players through Floodgate count.
-- The forum offers appeals, and answered.
+- Appeals are on, and the forum answered. While they are off, a server asks again only every 5 minutes.
 
 The lookup and the forum together get **3 seconds**. After that, or on any error, the player sees the normal ban screen. At most four of these run at once on a server, answers are kept for 30 seconds, and nothing is asked while the forum is known to be unreachable. This keeps repeated joining from loading the server. It matters most for Bedrock players, whose logins share a thread with other players' connections.
 
@@ -248,7 +248,7 @@ The first three also need **View punishments**, except on an appeal's own page.
 
 ## API (contract v1, additions only)
 
-`GET handshake` lists `actions`, and `appeals` while the option is on.
+`GET handshake` lists `actions` and `appeals`. The second is listed even while appeals are off, so that turning them on needs no `/craftlink reload`.
 
 | Call | Change |
 |---|---|
