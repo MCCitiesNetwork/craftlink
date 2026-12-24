@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
@@ -1197,11 +1198,58 @@ class PunishmentSyncTest {
         cycle();
 
         Assertions.assertEquals(Set.of(1L, 2L, 4L, 5L), Set.copyOf(this.arrived));
-        Assertions.assertTrue(readEnded());
+        Assertions.assertFalse(readEnded(), "the forum would delete its older copy of 3");
         Assertions.assertEquals(1, this.log.count(Level.WARNING));
         Assertions.assertTrue(this.log.last().contains("3"), this.log.last());
         nextCheck();
         Assertions.assertEquals(4, this.arrived.size(), "it isn't tried again by the check");
+    }
+
+    @Test
+    void aBlockedPunishmentArrivesOnceTheFirewallAllowsItAndTheReadEnds() {
+        this.source.addActive(bans(1, 5));
+        blockBatchesWith(3);
+        cycle();
+        this.forum.punishmentGate = batch -> { };
+
+        this.clock.advance(Duration.ofMinutes(10));
+        cycle();
+        cycle();
+
+        Assertions.assertEquals(3L, sentIds().getLast());
+        Assertions.assertTrue(readEnded());
+    }
+
+    @Test
+    void aBlockedPunishmentInAFullPageIsFoundInAFewRequests() {
+        this.source.addActive(bans(1, 50));
+        blockBatchesWith(33);
+
+        cycle();
+
+        Assertions.assertEquals(49, Set.copyOf(this.arrived).size());
+        Assertions.assertTrue(this.forum.punishmentBatches.size() <= 16, () -> this.forum.punishmentBatches.size() + " requests");
+    }
+
+    @Test
+    void whatWasFoundBlockedIsRememberedWhenTheForumThenGoesDown() {
+        this.source.addActive(bans(1, 4));
+        blockBatchesWith(2);
+        Consumer<PunishmentBatch> firewall = this.forum.punishmentGate;
+        this.forum.punishmentGate = batch -> {
+            if (batch.punishments().stream().allMatch(record -> record.id() > 2)) {
+                throw new ForumException(ForumException.Kind.UNREACHABLE, "HTTP 429");
+            }
+            firewall.accept(batch);
+        };
+        Assertions.assertThrows(ForumException.class, this::cycle);
+        this.forum.punishmentGate = firewall;
+        this.forum.punishmentBatches.clear();
+
+        cycle();
+
+        Assertions.assertEquals(List.of(1L, 3L, 4L), this.forum.punishmentBatches.getFirst().punishments().stream()
+                .map(PunishmentRecord::id).toList());
     }
 
     @Test
@@ -1262,6 +1310,20 @@ class PunishmentSyncTest {
         this.forum.lease = PunishmentLease.Refused::new;
         this.source.addHistory(List.of(record(1, PunishmentType.MUTE, FakeLabeller.PREFIX + "Alt",
                 NOW.minusSeconds(900), NOW.minusSeconds(300))));
+        this.registry.released(PLAYER, STAFF, NOW);
+
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(), sentIds());
+    }
+
+    @Test
+    void aReleaseWhoseMuteIsNotRecognisedLeavesAnOlderDeportationAlone() {
+        this.registry.labeller(this.labeller);
+        this.source.names.put(STAFF, "Steve");
+        this.forum.lease = PunishmentLease.Refused::new;
+        this.source.addHistory(List.of(deportationMute(1, NOW.minusSeconds(900)),
+                record(2, PunishmentType.MUTE, "Reworded by staff", NOW.minusSeconds(100), null)));
         this.registry.released(PLAYER, STAFF, NOW);
 
         this.sync.run(() -> false);

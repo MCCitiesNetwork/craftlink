@@ -204,6 +204,14 @@ class PunishmentsLeaseTest extends TestCase
 		$this->assertSame(1, (int) $this->dbValue('SELECT COUNT(*) FROM xf_mcn_craftlink_punishment'));
 	}
 
+	public function test_the_holder_does_not_reopen_a_punishment_an_event_lifted(): void
+	{
+		$this->apiBody($this->batch(['punishments' => [self::punishment(1, ['lifted' => true, 'lifted_at' => \XF::$time - 5, 'lifted_by_name' => 'Alex'])]]));
+		$this->lease();
+		$this->apiBody($this->batch(['punishments' => [self::punishment(1)]]));
+		$this->assertSame(1, (int) $this->dbValue('SELECT is_lifted FROM xf_mcn_craftlink_punishment'));
+	}
+
 	public function test_a_later_report_does_not_replace_who_lifted_a_punishment_or_when(): void
 	{
 		$this->lease();

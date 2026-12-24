@@ -175,8 +175,9 @@ class PunishmentRepository extends Repository
 		$row['minecraft_name'] = $report['minecraft_name'] !== '' ? $report['minecraft_name'] : $known['minecraft_name'];
 		// It is lifted once: a later report can't change when or by whom.
 		$row['lifted_date'] = $known['is_lifted'] && $known['lifted_date'] ? $known['lifted_date'] : ($report['lifted_date'] ?: $known['lifted_date']);
-		if ($known['is_lifted'] && $report['end_date'] && $report['end_date'] <= \XF::$time + 60)
+		if ($known['is_lifted'] && ($known['lifted_date'] || $report['end_date'] && $report['end_date'] <= \XF::$time + 60))
 		{
+			// Only the event of the lift itself brings a date, and the list the server read may be older.
 			// Once the end has passed, the server can't tell a lifted punishment from one that ran out.
 			// It already stops trying in the last minute.
 			$row['is_lifted'] = 1;

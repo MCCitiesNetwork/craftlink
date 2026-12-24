@@ -5,11 +5,16 @@ import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentType;
 import com.minecraftcitiesnetwork.deportation.api.Deportation;
 import com.minecraftcitiesnetwork.deportation.api.DeportationApi;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** Recognises the mutes that are deportations. Called on the CraftLink thread; Deportation answers from memory on any thread. */
 final class DeportationLabeller implements PunishmentLabeller {
+
+    private static final Duration END_MARGIN = Duration.ofSeconds(2);
 
     private final DeportationApi deportations;
 
@@ -32,10 +37,19 @@ final class DeportationLabeller implements PunishmentLabeller {
         // wording, a mute that is also on an address is one that staff gave, which Deportation leaves alone.
         if (active && (typed.isPresent() || record.playerOnly())) {
             Optional<Deportation> current = this.deportations.deportation(record.player());
-            if (current.isPresent()) {
+            if (current.isPresent() && (typed.isPresent() || sameEnd(record.endsAt(), current.get().releaseAt()))) {
                 return record.asDeportation(current.get().reason(), current.get().releaseAt());
             }
         }
         return typed.map(reason -> record.asDeportation(reason, record.endsAt())).orElse(record);
+    }
+
+    /**
+     * Tells a deportation's mute that staff reworded from one that staff gave. Other servers learn of a release a few
+     * seconds late, so a mute given right after it finds the player still deported here.
+     */
+    private static boolean sameEnd(@Nullable Instant muteEnd, @Nullable Instant release) {
+        return muteEnd == null || release == null ? muteEnd == release
+                : Duration.between(muteEnd, release).abs().compareTo(END_MARGIN) <= 0;
     }
 }

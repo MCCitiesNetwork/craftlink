@@ -21,14 +21,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -328,22 +326,22 @@ public final class PunishmentSync {
                 if (!this.activeReadThisCycle) {
                     readActive(cycle);
                 }
-                newestDeportation(cycle, mutes.stream()).filter(record -> this.active.containsKey(record.id()))
+                mutes.stream().map(mute -> labelled(cycle, mute))
+                        .filter(record -> record.type() == PunishmentType.DEPORTATION).findFirst()
+                        .filter(record -> this.active.containsKey(record.id()))
                         .ifPresent(this::queue);
             }
-            // One that had run out by then was an earlier deportation: this one had no mute of its own.
-            case PunishmentRegistry.Released release -> newestDeportation(cycle, mutes.stream()
+            // Only the newest that could still run. When that isn't a deportation, or none is left, this deportation's
+            // mute can't be told, and an older one must not get the release.
+            case PunishmentRegistry.Released release -> mutes.stream()
                     .filter(mute -> !mute.startedAt().isAfter(release.at()))
-                    .filter(mute -> mute.endsAt() == null || mute.endsAt().isAfter(release.at()))).ifPresent(record -> {
+                    .filter(mute -> mute.endsAt() == null || mute.endsAt().isAfter(release.at()))
+                    .findFirst().map(mute -> labelled(cycle, mute))
+                    .filter(record -> record.type() == PunishmentType.DEPORTATION).ifPresent(record -> {
                         reportedLifted(record.id());
                         queue(record.asLifted(release.at(), release.by(), null));
                     });
         }
-    }
-
-    private @NotNull Optional<PunishmentRecord> newestDeportation(@NotNull Cycle cycle, @NotNull Stream<PunishmentRecord> mutes) {
-        return mutes.map(mute -> labelled(cycle, mute))
-                .filter(record -> record.type() == PunishmentType.DEPORTATION).findFirst();
     }
 
     private void reportedLifted(long id) {
@@ -589,42 +587,57 @@ public final class PunishmentSync {
             if (turnedDown.kind() != ForumException.Kind.BAD_RESPONSE || records.isEmpty()) {
                 throw turnedDown;
             }
-            return sendOneByOne(cycle, batch, turnedDown);
+            return sendInParts(cycle, batch, turnedDown);
         }
     }
 
     /**
-     * Sends a batch that was turned down as a whole again, one punishment at a time: a firewall in front of the
-     * forum may dislike one reason. That one is left out, once something else has shown that the rest gets through.
+     * Sends a batch that was turned down as a whole again, in ever smaller parts: a firewall in front of the forum
+     * may dislike one reason. That one is given up on, once something else has shown that the rest gets through.
      */
-    private boolean sendOneByOne(@NotNull Cycle cycle, @NotNull PunishmentBatch batch, @NotNull ForumException turnedDown) {
+    private boolean sendInParts(@NotNull Cycle cycle, @NotNull PunishmentBatch batch, @NotNull ForumException turnedDown) {
+        Deque<List<PunishmentRecord>> parts = new ArrayDeque<>();
         List<PunishmentRecord> blocked = new ArrayList<>();
-        // One that was alone in its batch has been tried alone already.
-        boolean alone = batch.equals(new PunishmentBatch(List.of(batch.punishments().getFirst()), List.of(), null, false));
-        if (alone) {
+        boolean othersArrive = false;
+        if (batch.punishments().size() > 1) {
+            addHalves(parts, batch.punishments());
+        } else if (batch.removed().isEmpty() && batch.cursor() == null && !batch.historyEnd()) {
+            // It has been tried alone already.
             blocked.addAll(batch.punishments());
+        } else {
+            parts.add(batch.punishments());
         }
-        for (PunishmentRecord record : alone ? List.<PunishmentRecord>of() : batch.punishments()) {
+        while (!parts.isEmpty()) {
             if (cycle.stop()) {
                 return false;
             }
+            List<PunishmentRecord> part = parts.remove();
             try {
-                if (!send(cycle, new PunishmentBatch(List.of(record), List.of(), null, false))) {
+                if (!send(cycle, new PunishmentBatch(part, List.of(), null, false))) {
                     return false;
                 }
+                othersArrive = true;
             } catch (ForumException failure) {
                 if (failure.kind() != ForumException.Kind.BAD_RESPONSE) {
                     throw failure;
                 }
-                blocked.add(record);
+                if (part.size() > 1) {
+                    addHalves(parts, part);
+                } else {
+                    blocked.addAll(part);
+                }
+            }
+            if (othersArrive) {
+                // At once, so that an outage before the last part doesn't make the next cycle look for them again.
+                blocked.forEach(record -> giveUpBlocked(record.id(), turnedDown));
+                blocked.clear();
             }
         }
-        boolean othersArrive = blocked.size() < batch.punishments().size();
-        // The cursor and the end must not pass a punishment that is to be tried again.
+        // The cursor must not pass a punishment that is to be tried again, nor a full read end without one.
         boolean allAnswered = batch.punishments().stream()
                 .allMatch(record -> blocked.contains(record) || !this.outbox.containsKey(record.id()));
         HistoryCursor cursor = allAnswered ? batch.cursor() : null;
-        boolean historyEnd = allAnswered && batch.historyEnd();
+        boolean historyEnd = allAnswered && batch.historyEnd() && blocked.isEmpty() && this.unstored.isEmpty();
         if (!batch.removed().isEmpty() || cursor != null || historyEnd) {
             if (!send(cycle, new PunishmentBatch(List.of(), batch.removed(), cursor, historyEnd))) {
                 return false;
@@ -633,8 +646,9 @@ public final class PunishmentSync {
         }
         boolean keepTrying = false;
         for (PunishmentRecord record : blocked) {
-            if (othersArrive || this.storeFailures.merge(record.id(), 1, Integer::sum) >= TRIES) {
-                refused(record.id(), turnedDown.getMessage());
+            long id = record.id();
+            if (othersArrive || this.unstored.contains(id) || this.storeFailures.merge(id, 1, Integer::sum) >= TRIES) {
+                giveUpBlocked(id, turnedDown);
             } else {
                 keepTrying = true;
             }
@@ -643,6 +657,18 @@ public final class PunishmentSync {
             throw turnedDown;
         }
         return true;
+    }
+
+    /** Adds both halves to the front, the first half first. */
+    private static void addHalves(@NotNull Deque<List<PunishmentRecord>> parts, @NotNull List<PunishmentRecord> records) {
+        int half = records.size() / 2;
+        parts.addFirst(records.subList(half, records.size()));
+        parts.addFirst(records.subList(0, half));
+    }
+
+    private void giveUpBlocked(long id, @NotNull ForumException why) {
+        giveUp(id, "Punishment " + id + " can't be sent: " + why.getMessage() + ". It is tried again every "
+                + REFETCH_EVERY.toMinutes() + " minutes.");
     }
 
     private boolean send(@NotNull Cycle cycle, @NotNull PunishmentBatch batch) {
@@ -679,13 +705,18 @@ public final class PunishmentSync {
                     queue(record);
                     return;
                 }
-                done(id);
-                this.givenUp.add(id);
-                if (this.unstored.add(id)) {
-                    this.logger.warning("The forum couldn't store punishment " + id + ". See the forum's error log.");
-                }
+                giveUp(id, "The forum couldn't store punishment " + id + ". See the forum's error log.");
             }
             case PunishmentResult.Refused refused -> refused(id, refused.code());
+        }
+    }
+
+    /** Leaves a punishment until the open list is fetched again. The warning is logged the first time. */
+    private void giveUp(long id, @NotNull String warning) {
+        done(id);
+        this.givenUp.add(id);
+        if (this.unstored.add(id)) {
+            this.logger.warning(warning);
         }
     }
 

@@ -69,16 +69,26 @@ class DeportationLabellerTest {
     }
 
     @Test
-    void anActiveMuteWithOtherWordingIsADeportationWhileThePlayerIsDeported() {
-        this.deportations.deport(NOTCH, "Alt account", RELEASE);
+    void anActiveMuteWithOtherWordingThatEndsWithTheDeportationIsOne() {
+        this.deportations.deport(NOTCH, "Alt account", MUTE_END.plusSeconds(1));
         PunishmentRecord mute = mute("Spam");
 
-        Assertions.assertEquals(mute.asDeportation("Alt account", RELEASE), this.labeller.label(mute, true));
+        Assertions.assertEquals(mute.asDeportation("Alt account", MUTE_END.plusSeconds(1)), this.labeller.label(mute, true));
+    }
+
+    @Test
+    void anActiveMuteWithOtherWordingAndAnotherEndStaysAMute() {
+        // Such as one given just after a release that this server hasn't heard of yet.
+        PunishmentRecord mute = mute("Spam");
+        this.deportations.deport(NOTCH, "Alt account", RELEASE);
+        Assertions.assertEquals(mute, this.labeller.label(mute, true));
+        this.deportations.deport(NOTCH, "Alt account", null);
+        Assertions.assertEquals(mute, this.labeller.label(mute, true));
     }
 
     @Test
     void aMuteWithOtherWordingThatIsNotActiveStaysAMute() {
-        this.deportations.deport(NOTCH, "Alt account", RELEASE);
+        this.deportations.deport(NOTCH, "Alt account", MUTE_END);
         PunishmentRecord mute = mute("Spam");
 
         Assertions.assertEquals(mute, this.labeller.label(mute, false));
@@ -93,7 +103,7 @@ class DeportationLabellerTest {
 
     @Test
     void anActiveMuteOnThePlayerAndTheirAddressStaysAMute() {
-        this.deportations.deport(NOTCH, "Alt account", RELEASE);
+        this.deportations.deport(NOTCH, "Alt account", MUTE_END);
         PunishmentRecord mute = record(PunishmentType.MUTE, "Spam", false);
 
         Assertions.assertEquals(mute, this.labeller.label(mute, true));
