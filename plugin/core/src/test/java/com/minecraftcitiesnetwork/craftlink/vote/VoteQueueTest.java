@@ -9,9 +9,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.stream.Stream;
@@ -37,7 +39,7 @@ class VoteQueueTest {
 
     private final MutableClock clock = new MutableClock(NOW);
     private final RecordingLog log = new RecordingLog();
-    private final ExecutorService writer = Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService writer = VoteQueue.writer();
 
     @AfterEach
     void stopWriter() {
@@ -103,7 +105,7 @@ class VoteQueueTest {
 
     @Test
     void theFileIsWrittenWithoutAClose() throws Exception {
-        VoteQueue queue = new VoteQueue(file(), this.writer, this.clock, this.log.logger);
+        VoteQueue queue = new VoteQueue(file(), this.writer, Duration.ofMillis(20), this.clock, this.log.logger);
         queue.add("Notch", "MineRank");
 
         // Behind the write in the same line.
@@ -124,7 +126,7 @@ class VoteQueueTest {
                 Thread.currentThread().interrupt();
             }
         });
-        VoteQueue queue = new VoteQueue(file(), this.writer, this.clock, this.log.logger);
+        VoteQueue queue = new VoteQueue(file(), this.writer, Duration.ofMillis(20), this.clock, this.log.logger);
 
         queue.add("Jeb_", "MineRank");
         Assertions.assertEquals(List.of("Jeb_"), names(queue));
@@ -181,7 +183,7 @@ class VoteQueueTest {
 
     @Test
     void aFileThatCantBeReadIsNeverOverwritten() throws IOException {
-        // A folder can't be read as a file. With something in it, it can't be moved over either.
+        // A folder can't be read as a file.
         Files.createDirectories(file().resolve("inside"));
 
         VoteQueue queue = open();
@@ -191,6 +193,40 @@ class VoteQueueTest {
         Assertions.assertEquals(List.of("Notch"), names(queue), "votes still count until the server stops");
         Assertions.assertTrue(Files.isDirectory(file().resolve("inside")));
         Assertions.assertEquals(1, this.log.records.size());
+    }
+
+    @Test
+    void aFileThatCanBeReadLaterIsReadThenAndSavingStarts() throws Exception {
+        Files.createDirectory(file());
+        VoteQueue queue = new VoteQueue(file(), this.writer, Duration.ofMillis(20), this.clock, this.log.logger);
+        queue.add("Jeb_", "MineRank");
+        Thread.sleep(100);
+        Assertions.assertTrue(Files.isDirectory(file()));
+
+        // On the writer's thread, so that it never looks while there is no file.
+        this.writer.submit(() -> {
+            Files.delete(file());
+            return Files.writeString(file(), "{\"votes\": [" + ONE_VOTE + "]}");
+        }).get(10, TimeUnit.SECONDS);
+
+        eventually(() -> names(queue).equals(List.of("Notch", "Jeb_")));
+        eventually(() -> Files.readString(file()).contains("Jeb_"));
+        Assertions.assertTrue(Files.readString(file()).contains("Notch"));
+        Assertions.assertEquals(1, this.log.records.size());
+    }
+
+    @Test
+    void closingReadsAnUnreadFileOnceMore() throws Exception {
+        Files.createDirectory(file());
+        VoteQueue queue = new VoteQueue(file(), this.writer, Duration.ofMinutes(1), this.clock, this.log.logger);
+        queue.add("Jeb_", "MineRank");
+        this.writer.submit(() -> { }).get(10, TimeUnit.SECONDS);
+        Assertions.assertEquals(1, this.log.records.size(), "it couldn't be read yet");
+        Files.delete(file());
+
+        queue.close();
+
+        Assertions.assertTrue(Files.readString(file()).contains("Jeb_"));
     }
 
     @Test
@@ -205,21 +241,33 @@ class VoteQueueTest {
     }
 
     @Test
-    void aFailedWriteIsLoggedOnceAndTriedAgain() throws Exception {
+    void aFailedWriteIsLoggedOnceAndTriedAgainUntilItWorks() throws Exception {
         Path blocked = this.folder.resolve("blocked");
+        VoteQueue queue = new VoteQueue(blocked.resolve("votes.json"), this.writer, Duration.ofMillis(20), this.clock, this.log.logger);
+        this.writer.submit(() -> { }).get(10, TimeUnit.SECONDS);
         Files.writeString(blocked, "a file where the folder should be");
-        VoteQueue queue = new VoteQueue(blocked.resolve("votes.json"), this.writer, this.clock, this.log.logger);
         queue.add("Notch", "MineRank");
-        this.writer.submit(() -> { }).get(10, TimeUnit.SECONDS);
-        queue.tidy();
-        this.writer.submit(() -> { }).get(10, TimeUnit.SECONDS);
-        Assertions.assertEquals(1, this.log.count(Level.SEVERE));
+        eventually(() -> this.log.count(Level.SEVERE) == 1);
+        Thread.sleep(100);
 
         Files.delete(blocked);
-        queue.tidy();
-        this.writer.submit(() -> { }).get(10, TimeUnit.SECONDS);
 
+        eventually(() -> Files.exists(blocked.resolve("votes.json")));
         Assertions.assertTrue(Files.readString(blocked.resolve("votes.json")).contains("Notch"));
+        Assertions.assertEquals(1, this.log.count(Level.SEVERE));
+    }
+
+    @Test
+    void closingDoesNotWaitForTheNextTry() throws IOException {
+        Files.createDirectory(file());
+        VoteQueue queue = open();
+        queue.add("Notch", "MineRank");
+
+        long started = System.nanoTime();
+        queue.close();
+
+        Assertions.assertTrue(Duration.ofNanos(System.nanoTime() - started).toSeconds() < 5);
+        Assertions.assertFalse(this.log.messages().stream().anyMatch(message -> message.contains("too long")));
     }
 
     @Test
@@ -267,6 +315,20 @@ class VoteQueueTest {
         VoteQueue restarted = open();
         restarted.close();
         Assertions.assertEquals(800, restarted.size());
+    }
+
+    /** Fails through the class's time limit when it never becomes so. A file may be missing for a moment. */
+    private static void eventually(@NotNull Callable<Boolean> condition) throws Exception {
+        while (true) {
+            try {
+                if (condition.call()) {
+                    return;
+                }
+            } catch (IOException notYet) {
+                // Asked again below.
+            }
+            Thread.sleep(5);
+        }
     }
 
     private @NotNull VoteQueue open() {

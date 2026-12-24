@@ -1,17 +1,17 @@
 package com.minecraftcitiesnetwork.craftlink;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
 
-/** A logger whose records a test can count. */
+/** A logger whose records a test can count, also while another thread logs. */
 public final class RecordingLog extends Handler {
 
-    public final List<LogRecord> records = new ArrayList<>();
+    public final List<LogRecord> records = new CopyOnWriteArrayList<>();
     public final Logger logger;
 
     public RecordingLog() {

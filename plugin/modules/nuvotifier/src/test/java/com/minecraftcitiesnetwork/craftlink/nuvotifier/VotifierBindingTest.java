@@ -4,6 +4,7 @@ import com.minecraftcitiesnetwork.craftlink.vote.VoteQueue;
 import com.vexsoftware.votifier.model.Vote;
 import com.vexsoftware.votifier.model.VotifierEvent;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -11,6 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bukkit.event.EventPriority;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.RegisteredListener;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -56,6 +60,27 @@ class VotifierBindingTest {
         Assertions.assertTrue(saved.contains("Notch") && saved.contains("PlanetMinecraft.com"), saved);
         Assertions.assertFalse(saved.contains(ADDRESS), saved);
         Assertions.assertEquals(List.of(), logged);
+    }
+
+    /** Paper only logs it when a listener's event can't be loaded, and registers nothing. */
+    @Test
+    void aListenerThatPaperDidNotRegisterIsNoticed() {
+        Assertions.assertThrows(LinkageError.class, () -> VotifierBinding.requireRegistered(this.listener));
+
+        RegisteredListener registered = new RegisteredListener(this.listener, (listener, event) -> { }, EventPriority.NORMAL,
+                plugin(), false);
+        VotifierEvent.getHandlerList().register(registered);
+        try {
+            Assertions.assertDoesNotThrow(() -> VotifierBinding.requireRegistered(this.listener));
+        } finally {
+            VotifierEvent.getHandlerList().unregister(registered);
+        }
+    }
+
+    /** Only there to be asked whether it is enabled. */
+    private static @NotNull Plugin plugin() {
+        return (Plugin) Proxy.newProxyInstance(Plugin.class.getClassLoader(), new Class<?>[] {Plugin.class},
+                (proxy, method, arguments) -> method.getReturnType() == boolean.class ? true : null);
     }
 
     private static @NotNull Vote vote(@NotNull String site, @NotNull String name) {

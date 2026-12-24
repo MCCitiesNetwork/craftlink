@@ -21,4 +21,5 @@ dependencies {
     // NuVotifier is a plugin on the server, so it is never bundled.
     compileOnly(libs.nuvotifier)
     testImplementation(libs.nuvotifier)
+    testImplementation(libs.plugin.infrastructure)
 }

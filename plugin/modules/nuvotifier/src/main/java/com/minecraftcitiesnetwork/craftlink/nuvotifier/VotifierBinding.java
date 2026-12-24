@@ -5,6 +5,7 @@ import com.vexsoftware.votifier.model.VotifierEvent;
 import java.util.function.BiConsumer;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.plugin.RegisteredListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,6 +18,20 @@ final class VotifierBinding {
     /** @param received takes the name the voter typed and the vote site's name; called on the main thread */
     static @NotNull Listener listener(@NotNull BiConsumer<@Nullable String, @Nullable String> received) {
         return new VoteListener(received);
+    }
+
+    /**
+     * Paper catches the error when a listener's event can't be loaded, logs it, and registers nothing.
+     *
+     * @throws LinkageError when that happened to this listener
+     */
+    static void requireRegistered(@NotNull Listener listener) {
+        for (RegisteredListener registered : VotifierEvent.getHandlerList().getRegisteredListeners()) {
+            if (registered.getListener() == listener) {
+                return;
+            }
+        }
+        throw new NoClassDefFoundError("The server could not register a listener for Votifier's votes. See its error above.");
     }
 
     static final class VoteListener implements Listener {

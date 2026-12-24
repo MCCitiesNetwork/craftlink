@@ -158,8 +158,9 @@ class VoteReporterTest {
     void aFailedLookupDoesNotKeepBackVotesWhosePlayerIsKnown() {
         this.queue.add("Notch", "MineRank");
         this.forum.voteGate = batch -> FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE).run();
-        Assertions.assertThrows(ForumException.class, this::run);
+        Assertions.assertFalse(run());
         this.forum.voteGate = batch -> { };
+        this.clock.advance(Duration.ofMinutes(1));
         this.queue.add("Jeb_", "MineRank");
         this.players.down = true;
 
@@ -215,10 +216,11 @@ class VoteReporterTest {
             batch.forEach(vote -> this.forum.votes.put(vote.id(), vote));
             throw new ForumException(ForumException.Kind.UNREACHABLE, "lost");
         };
-        Assertions.assertThrows(ForumException.class, this::run);
+        Assertions.assertFalse(run());
         Assertions.assertEquals(1, this.queue.size());
 
         this.forum.voteGate = batch -> { };
+        this.clock.advance(Duration.ofMinutes(1));
         run();
 
         Assertions.assertEquals(2, this.forum.voteBatches.size());
@@ -232,7 +234,7 @@ class VoteReporterTest {
         addPlayers(120);
         run();
         this.forum.voteGate = batch -> FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE).run();
-        Assertions.assertThrows(ForumException.class, this::run);
+        run();
         this.forum.voteGate = batch -> { };
         for (int i = 0; i < 3; i++) {
             run();
@@ -306,20 +308,16 @@ class VoteReporterTest {
         Assertions.assertEquals(1, this.queue.size());
     }
 
-    /** Such as a firewall that dislikes one site's name, or a bug on the forum that one vote triggers. */
+    /** Such as a firewall that dislikes one site's name: it may answer an error, or drop the connection. */
     @ParameterizedTest
-    @EnumSource(value = ForumException.Kind.class, names = {"BAD_RESPONSE", "SERVER_ERROR"})
+    @EnumSource(value = ForumException.Kind.class, names = "KEY_REJECTED", mode = EnumSource.Mode.EXCLUDE)
     void oneVoteThatSpoilsItsWholeBatchHoldsUpNobodyForLong(ForumException.Kind kind) {
         addPlayers(60);
         this.queue.add("Cursed", "DROP TABLE");
         addPlayers(60);
-        this.forum.voteGate = batch -> {
-            if (batch.stream().anyMatch(vote -> vote.site().equals("DROP TABLE"))) {
-                throw new ForumException(kind, "Blocked");
-            }
-        };
+        refuseSites(kind, "DROP TABLE");
 
-        runFor(Duration.ofMinutes(5));
+        runFor(Duration.ofMinutes(3));
 
         Assertions.assertEquals(120, this.forum.votes.size());
         Assertions.assertEquals(List.of("Cursed"), this.queue.waiting().stream().map(PendingVote::typedName).toList());
@@ -327,25 +325,164 @@ class VoteReporterTest {
         int before = this.forum.voteBatches.size();
         this.queue.add("Notch", "MineRank");
         runFor(Duration.ofHours(1));
-        Assertions.assertEquals("NOTCH", this.forum.voteBatches.get(before).getFirst().name());
+        Assertions.assertTrue(this.forum.votes.values().stream().anyMatch(vote -> vote.name().equals("NOTCH")));
         Assertions.assertTrue(this.forum.voteBatches.stream().skip(before).allMatch(batch -> batch.size() == 1),
-                "a vote that spoiled a batch is only ever sent alone again");
+                "the site's votes are never sent with others again");
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
     }
 
     @Test
-    void aForumThatFailsEveryBatchIsAskedOnceAMinuteAndLoggedOnce() {
-        addPlayers(60);
-        this.forum.voteGate = batch -> FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR).run();
+    void manyBadVotesOfOneSiteHoldUpTheGoodOnesOnlyUntilTheFirstIsFound() {
+        addVotes(300, "Bad");
+        addVotes(100, "Good");
+        refuseSites(ForumException.Kind.UNREACHABLE, "Bad");
 
-        runFor(Duration.ofHours(1));
+        // 50, 25, 12, 6, 3 and 1 fail, then two full batches go.
+        runCycles(8);
 
-        Assertions.assertTrue(this.forum.voteBatches.size() <= 66, "sent " + this.forum.voteBatches.size());
-        Assertions.assertEquals(1, this.log.count(Level.WARNING));
-        Assertions.assertEquals(60, this.queue.size());
+        Assertions.assertEquals(100, this.forum.votes.size());
+        Assertions.assertEquals(8, this.forum.voteBatches.size());
+        Assertions.assertEquals(300, this.queue.size());
+    }
+
+    @Test
+    void aSecondBadSiteIsFoundTheSameWay() {
+        addVotes(100, "Bad");
+        addVotes(100, "Worse");
+        addVotes(100, "Good");
+        refuseSites(ForumException.Kind.BAD_RESPONSE, "Bad", "Worse");
+
+        runCycles(16);
+
+        Assertions.assertEquals(100, this.forum.votes.size());
+        Assertions.assertEquals(200, this.queue.size());
+    }
+
+    @Test
+    void aBadSiteIsAskedAboutLessAndLessOften() {
+        addVotes(300, "Bad");
+        refuseSites(ForumException.Kind.SERVER_ERROR, "Bad");
+
+        runFor(Duration.ofHours(12));
+
+        // Six to find it, six more in the first hour, then one an hour.
+        Assertions.assertTrue(this.forum.voteBatches.size() <= 24, "sent " + this.forum.voteBatches.size());
+    }
+
+    @Test
+    void sitesThatAllFailedAreAllSentOnceTheForumRecovers() {
+        List<String> sites = List.of("One", "Two", "Three");
+        for (int i = 0; i < 300; i++) {
+            this.queue.add("Player" + i % 10, sites.get(i % 3));
+        }
+        refuseSites(ForumException.Kind.UNREACHABLE, "One", "Two", "Three");
+        runFor(Duration.ofHours(5));
+        Assertions.assertEquals(300, this.queue.size());
 
         this.forum.voteGate = batch -> { };
-        runFor(Duration.ofMinutes(70));
-        Assertions.assertEquals(60, this.forum.votes.size());
+        runFor(Duration.ofMinutes(65));
+
+        Assertions.assertEquals(300, this.forum.votes.size());
+        Assertions.assertEquals(0, this.queue.size());
+    }
+
+    @Test
+    void oneBadVoteOfAGoodSiteDoesNotBlockTheSite() {
+        this.queue.add("Cursed", "MineRank");
+        addVotes(120, "MineRank");
+        this.forum.voteGate = batch -> {
+            if (batch.stream().anyMatch(vote -> vote.name().equals("CURSED"))) {
+                throw new ForumException(ForumException.Kind.SERVER_ERROR, "Bug");
+            }
+        };
+
+        runFor(Duration.ofMinutes(3));
+
+        Assertions.assertEquals(120, this.forum.votes.size());
+        Assertions.assertEquals(1, this.queue.size());
+        int before = this.forum.voteBatches.size();
+        addVotes(120, "MineRank");
+        runCycles(6);
+        Assertions.assertEquals(240, this.forum.votes.size());
+        Assertions.assertTrue(this.forum.voteBatches.size() <= before + 4, "it spoils no more batches");
+    }
+
+    @Test
+    void aBadVoteDoesNotMakeItsGoodSiteSuspectAgain() {
+        this.queue.add("Cursed", "MineRank");
+        this.forum.voteGate = batch -> {
+            if (batch.stream().anyMatch(vote -> vote.name().equals("CURSED"))) {
+                throw new ForumException(ForumException.Kind.SERVER_ERROR, "Bug");
+            }
+        };
+        addVotes(1, "MineRank");
+        runFor(Duration.ofMinutes(2));
+        int before = this.forum.voteBatches.size();
+
+        for (int minute = 0; minute < 120; minute++) {
+            addVotes(5, "MineRank");
+            run();
+            this.clock.advance(Duration.ofSeconds(30));
+            run();
+            this.clock.advance(Duration.ofSeconds(30));
+        }
+
+        Assertions.assertEquals(1, this.log.count(Level.WARNING));
+        Assertions.assertEquals(1, this.queue.size());
+        Assertions.assertTrue(this.forum.voteBatches.stream().skip(before)
+                .allMatch(batch -> batch.size() == 5 || batch.getFirst().name().equals("CURSED")), "the good ones go together");
+    }
+
+    @Test
+    void aSiteIsTriedAgainEvenWhileOtherVotesKeepComing() {
+        addVotes(1, "Bad");
+        refuseSites(ForumException.Kind.BAD_RESPONSE, "Bad");
+        run();
+        this.forum.voteGate = batch -> { };
+
+        for (int i = 0; i < 20; i++) {
+            addVotes(60, "Good");
+            run();
+            this.clock.advance(Duration.ofSeconds(10));
+        }
+
+        Assertions.assertTrue(this.forum.votes.values().stream().anyMatch(vote -> vote.site().equals("Bad")));
+    }
+
+    @Test
+    void aRejectedKeyIsPassedOnAndSaysNothingAboutTheVotes() {
+        this.queue.add("Notch", "MineRank");
+        this.forum.voteGate = batch -> FakeForumApi.failingCall(ForumException.Kind.KEY_REJECTED).run();
+
+        Assertions.assertThrows(ForumException.class, this::run);
+
+        this.forum.voteGate = batch -> { };
+        run();
+        Assertions.assertEquals(0, this.queue.size());
+        Assertions.assertEquals(List.of(), this.log.messages());
+    }
+
+    @Test
+    void aForumThatAsksToBeLeftAloneIsPassedOnButTheBatchStillGetsSmaller() {
+        addVotes(40, "MineRank");
+        this.forum.voteGate = batch -> {
+            throw new ForumException(ForumException.Kind.UNREACHABLE, "429", Duration.ofMinutes(2));
+        };
+
+        Assertions.assertEquals(Duration.ofMinutes(2), Assertions.assertThrows(ForumException.class, this::run).retryAfter());
+        Assertions.assertThrows(ForumException.class, this::run);
+
+        Assertions.assertEquals(List.of(40, 20), batchSizes());
+    }
+
+    @Test
+    void theLogNamesTheSiteWithoutItsControlCharacters() {
+        this.queue.add("Notch", "Mine\nRank");
+        refuseSites(ForumException.Kind.BAD_RESPONSE, "Mine\nRank");
+
+        run();
+
+        Assertions.assertTrue(this.log.last().contains("Mine?Rank"), this.log.last());
     }
 
     @Test
@@ -417,6 +554,29 @@ class VoteReporterTest {
         Instant end = this.clock.now.plus(time);
         while (this.clock.now.isBefore(end)) {
             this.clock.advance(Duration.ofSeconds(run() ? 2 : 10));
+        }
+    }
+
+    /** Runs cycles 10 seconds apart. */
+    private void runCycles(int count) {
+        for (int i = 0; i < count; i++) {
+            run();
+            this.clock.advance(Duration.ofSeconds(10));
+        }
+    }
+
+    private void refuseSites(ForumException.@NotNull Kind kind, @NotNull String... sites) {
+        this.forum.voteGate = batch -> {
+            if (batch.stream().anyMatch(vote -> List.of(sites).contains(vote.site()))) {
+                throw new ForumException(kind, "Blocked");
+            }
+        };
+    }
+
+    /** Votes of ten players, so that one cycle looks them all up. */
+    private void addVotes(int count, @NotNull String site) {
+        for (int i = 0; i < count; i++) {
+            this.queue.add("Player" + i % 10, site);
         }
     }
 

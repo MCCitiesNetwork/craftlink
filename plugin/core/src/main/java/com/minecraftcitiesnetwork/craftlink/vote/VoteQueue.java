@@ -13,9 +13,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -25,7 +25,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The votes the forum doesn't have yet, oldest first, and the file that keeps them through a restart. Safe from
  * any thread: every method but {@link #close()} only changes the list in memory, and the file is read and written on
- * a thread of its own, one task at a time.
+ * a thread of its own, one task at a time. Reading or writing that fails is tried again there until it works. Nothing
+ * is written before the file has been read, so votes from before a restart are never lost to newer ones.
  */
 public final class VoteQueue {
 
@@ -34,37 +35,51 @@ public final class VoteQueue {
     private static final long CLOSE_LIMIT_SECONDS = 10;
 
     private final Path file;
-    private final ExecutorService writer;
+    private final ScheduledExecutorService writer;
+    private final Duration retry;
     private final Clock clock;
     private final Logger logger;
 
     // The rest is guarded by this object's lock, which is never held while the file is used.
     private Map<UUID, PendingVote> votes = new LinkedHashMap<>();
     private @Nullable Instant lastReceived;
-    // Whether the list differs from the file, and whether a write is on its way.
+    // Whether the list differs from the file, and whether the writer is about to look.
     private boolean unsaved;
-    private boolean writeQueued;
+    private boolean syncQueued;
     // Votes were dropped because the list was full, and it hasn't emptied since.
     private boolean full;
 
-    // Only used on the writer thread. False when there is a file that must not be overwritten.
-    private boolean mayWrite = true;
+    // The rest is only used on the writer thread. Whether the file's votes are in the list, so that it may be replaced.
+    private boolean loaded;
+    private boolean retryQueued;
+    // Each is logged once, until it works again.
+    private boolean readFailed;
     private boolean writeFailed;
 
-    /** @param writer a single thread, which this stops when it closes */
-    VoteQueue(@NotNull Path file, @NotNull ExecutorService writer, @NotNull Clock clock, @NotNull Logger logger) {
+    /**
+     * @param writer from {@link #writer()}; this stops it when it closes
+     * @param retry how long to wait after the file couldn't be read or written
+     */
+    VoteQueue(@NotNull Path file, @NotNull ScheduledExecutorService writer, @NotNull Duration retry, @NotNull Clock clock, @NotNull Logger logger) {
         this.file = file;
         this.writer = writer;
+        this.retry = retry;
         this.clock = clock;
         this.logger = logger;
-        // First in line, so nothing is written before the old votes are back in the list.
-        writer.execute(this::load);
+        writer.execute(this::sync);
     }
 
     /** The queue kept in this file. The votes in it join the list a moment later, since they are read on another thread. */
     public static @NotNull VoteQueue open(@NotNull Path file, @NotNull Clock clock, @NotNull Logger logger) {
-        return new VoteQueue(file, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("CraftLink votes").daemon(true).factory()),
-                clock, logger);
+        return new VoteQueue(file, writer(), Duration.ofMinutes(1), clock, logger);
+    }
+
+    static @NotNull ScheduledExecutorService writer() {
+        ScheduledThreadPoolExecutor writer = new ScheduledThreadPoolExecutor(1,
+                Thread.ofPlatform().name("CraftLink votes").daemon(true).factory());
+        // Closing drops the next try, and still runs what is due now.
+        writer.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+        return writer;
     }
 
     /**
@@ -122,7 +137,7 @@ public final class VoteQueue {
         }
     }
 
-    /** Drops the votes that are too old, and tries a failed write again. */
+    /** Drops the votes that are too old. */
     synchronized void tidy() {
         Instant oldest = this.clock.instant().minus(MAX_AGE);
         int before = this.votes.size();
@@ -131,8 +146,6 @@ public final class VoteQueue {
         if (dropped > 0) {
             this.logger.warning("Votes dropped because the forum hasn't taken them in " + MAX_AGE.toDays() + " days: " + dropped + ".");
             changed();
-        } else if (this.unsaved) {
-            queueWrite();
         }
     }
 
@@ -140,7 +153,7 @@ public final class VoteQueue {
     public void close() {
         synchronized (this) {
             if (this.unsaved) {
-                queueWrite();
+                queueSync();
             }
         }
         this.writer.shutdown();
@@ -169,40 +182,68 @@ public final class VoteQueue {
 
     private void changed() {
         this.unsaved = true;
-        queueWrite();
+        queueSync();
     }
 
     /** One write takes everything that changed before it starts, so a burst of votes costs few. */
-    private void queueWrite() {
-        if (this.writeQueued) {
+    private void queueSync() {
+        if (this.syncQueued) {
             return;
         }
         try {
-            this.writer.execute(this::save);
-            this.writeQueued = true;
+            this.writer.execute(this::sync);
+            this.syncQueued = true;
         } catch (RejectedExecutionException closed) {
             // Closed already: the server is stopping.
             this.logger.fine("Not saving votes: CraftLink is stopping.");
         }
     }
 
-    private void load() {
+    // On the writer thread
+
+    /** Brings the list and the file together: reads the file once, then writes what has changed. */
+    private void sync() {
+        synchronized (this) {
+            this.syncQueued = false;
+        }
+        if (!(this.loaded || load()) || !save()) {
+            tryLater();
+        }
+    }
+
+    private void tryLater() {
+        if (this.retryQueued) {
+            return;
+        }
+        try {
+            this.writer.schedule(() -> {
+                this.retryQueued = false;
+                sync();
+            }, this.retry.toMillis(), TimeUnit.MILLISECONDS);
+            this.retryQueued = true;
+        } catch (RejectedExecutionException closed) {
+            // This was the last try.
+            this.logger.fine("Not trying again to save votes: CraftLink is stopping.");
+        }
+    }
+
+    /** Returns whether the file is out of the way: read, or damaged and renamed. */
+    private boolean load() {
         VoteFile.Contents saved;
         try {
-            saved = VoteFile.read(this.file);
-        } catch (VoteFile.DamagedException damaged) {
-            setAside(damaged);
-            return;
+            saved = readOrSetAside();
         } catch (IOException ex) {
-            this.mayWrite = false;
-            this.logger.log(Level.SEVERE, "Could not read " + this.file.getFileName() + ", so it is left alone. Votes received now "
-                    + "are lost if the server stops before the forum has them.", ex);
-            return;
+            if (!this.readFailed) {
+                this.readFailed = true;
+                this.logger.log(Level.SEVERE, "Could not read " + this.file.getFileName() + ", the file with waiting votes. Trying "
+                        + "again until it works. Votes received until then are lost if the server stops before the forum has them.", ex);
+            }
+            return false;
         }
         synchronized (this) {
             Map<UUID, PendingVote> all = new LinkedHashMap<>();
             saved.votes().forEach(vote -> all.put(vote.id(), vote));
-            // Received while the file was being read, so they are newer.
+            // Received before the file was read, so they are newer.
             all.putAll(this.votes);
             this.votes = all;
             if (this.lastReceived == null) {
@@ -210,30 +251,27 @@ public final class VoteQueue {
             }
             dropPastLimit();
         }
+        this.loaded = true;
+        return true;
     }
 
-    private void setAside(@NotNull VoteFile.DamagedException damaged) {
+    private @NotNull VoteFile.Contents readOrSetAside() throws IOException {
         try {
+            return VoteFile.read(this.file);
+        } catch (VoteFile.DamagedException damaged) {
             Path kept = VoteFile.setAside(this.file, this.clock.instant());
             this.logger.log(Level.SEVERE, "The file with waiting votes is damaged, so CraftLink starts a new one. The old one is now "
                     + kept.getFileName() + ".", damaged);
-        } catch (IOException ex) {
-            this.mayWrite = false;
-            ex.addSuppressed(damaged);
-            this.logger.log(Level.SEVERE, "The file with waiting votes is damaged and can't be renamed, so it is left alone. Votes "
-                    + "received now are lost if the server stops before the forum has them.", ex);
+            return new VoteFile.Contents(List.of(), null);
         }
     }
 
-    private void save() {
+    /** Returns whether the file now holds what the list held. */
+    private boolean save() {
         VoteFile.Contents contents;
         synchronized (this) {
-            this.writeQueued = false;
-            if (!this.mayWrite) {
-                this.unsaved = false;
-            }
             if (!this.unsaved) {
-                return;
+                return true;
             }
             this.unsaved = false;
             contents = new VoteFile.Contents(List.copyOf(this.votes.values()), this.lastReceived);
@@ -241,6 +279,7 @@ public final class VoteQueue {
         try {
             VoteFile.write(this.file, contents);
             this.writeFailed = false;
+            return true;
         } catch (IOException ex) {
             synchronized (this) {
                 this.unsaved = true;
@@ -249,6 +288,7 @@ public final class VoteQueue {
                 this.writeFailed = true;
                 this.logger.log(Level.SEVERE, "Could not save the waiting votes. Trying again until it works.", ex);
             }
+            return false;
         }
     }
 }
