@@ -1,6 +1,5 @@
 package com.minecraftcitiesnetwork.craftlink.libertybans;
 
-import com.minecraftcitiesnetwork.craftlink.Stopping;
 import com.minecraftcitiesnetwork.craftlink.punishment.HistoryCursor;
 import com.minecraftcitiesnetwork.craftlink.punishment.HistoryPage;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
@@ -13,13 +12,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import space.arim.libertybans.api.LibertyBans;
@@ -85,12 +81,12 @@ final class LibertyBansSource implements PunishmentSource {
     public @NotNull Map<Long, PunishmentRecord> find(@NotNull Collection<Long> ids) {
         Map<Long, PunishmentRecord> found = new HashMap<>();
         // All are asked for before any is waited for, and they share one limit.
-        List<CompletionStage<Optional<Punishment>>> answers = ask(() -> ids.stream()
+        List<CompletionStage<Optional<Punishment>>> answers = LibertyBansAnswers.ask(() -> ids.stream()
                 .<CompletionStage<Optional<Punishment>>>map(this.libertyBans.getSelector()::getHistoricalPunishmentById)
                 .toList());
-        long deadline = deadline(this.answerLimit);
+        LibertyBansAnswers waiting = new LibertyBansAnswers(this.answerLimit);
         for (CompletionStage<Optional<Punishment>> answer : answers) {
-            await(answer, deadline).flatMap(LibertyBansRecords::toRecord).ifPresent(record -> found.put(record.id(), record));
+            waiting.await(answer).flatMap(LibertyBansRecords::toRecord).ifPresent(record -> found.put(record.id(), record));
         }
         return found;
     }
@@ -112,10 +108,10 @@ final class LibertyBansSource implements PunishmentSource {
             }
         }
         Map<UUID, String> names = new HashMap<>();
-        long deadline = deadline(this.namesLimit);
+        LibertyBansAnswers waiting = new LibertyBansAnswers(this.namesLimit);
         answers.forEach((player, answer) -> {
             try {
-                get(answer, deadline).ifPresent(name -> names.put(player, name));
+                waiting.get(answer).ifPresent(name -> names.put(player, name));
             } catch (TimeoutException | ExecutionException missing) {
                 // Left out. The rest may have been answered meanwhile.
             }
@@ -128,50 +124,11 @@ final class LibertyBansSource implements PunishmentSource {
     }
 
     private @NotNull List<Punishment> read(@NotNull SelectionOrderBuilder selection, @NotNull SortPunishments order) {
-        return await(ask(() -> selection.build().getAllSpecificPunishments(order)), deadline(this.answerLimit));
+        CompletionStage<List<Punishment>> answer = LibertyBansAnswers.ask(() -> selection.build().getAllSpecificPunishments(order));
+        return new LibertyBansAnswers(this.answerLimit).await(answer);
     }
 
     private static @NotNull List<PunishmentRecord> records(@NotNull List<Punishment> punishments) {
         return punishments.stream().map(LibertyBansRecords::toRecord).flatMap(Optional::stream).toList();
-    }
-
-    private static <T> @NotNull T ask(@NotNull Supplier<T> question) {
-        try {
-            return question.get();
-        } catch (RejectedExecutionException restarting) {
-            // LibertyBans' threads are stopped while it restarts.
-            throw unreadable(restarting);
-        }
-    }
-
-    private <T> @NotNull T await(@NotNull CompletionStage<T> answer, long deadline) {
-        try {
-            return get(answer, deadline);
-        } catch (TimeoutException slow) {
-            throw new Unavailable("LibertyBans took over " + this.answerLimit.toSeconds() + " seconds to answer", slow);
-        } catch (ExecutionException failed) {
-            throw unreadable(failed.getCause());
-        }
-    }
-
-    private static @NotNull Unavailable unreadable(@NotNull Throwable cause) {
-        return new Unavailable("LibertyBans couldn't read its database", cause);
-    }
-
-    private static long deadline(@NotNull Duration limit) {
-        return System.nanoTime() + limit.toNanos();
-    }
-
-    /** An answer that is already there is returned even when the deadline has passed. */
-    private static <T> @NotNull T get(@NotNull CompletionStage<T> answer, long deadline)
-            throws TimeoutException, ExecutionException {
-        try {
-            return answer.toCompletableFuture().get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
-        } catch (InterruptedException ex) {
-            throw Stopping.interrupted(ex);
-        } catch (CancellationException cancelled) {
-            // LibertyBans gave up on it. To the sync, this exception would mean that CraftLink is stopping.
-            throw new ExecutionException(cancelled);
-        }
     }
 }

@@ -25,7 +25,7 @@ final class LibertyBansBinding {
     }
 
     /**
-     * Supplies LibertyBans' punishments to the registry.
+     * Supplies LibertyBans' punishments to the registry, and lets staff lift and change them.
      *
      * @return disconnects again
      * @throws IllegalStateException when LibertyBans is enabled but didn't start
@@ -39,8 +39,10 @@ final class LibertyBansBinding {
                 () -> new IllegalStateException("LibertyBans is enabled but hasn't started. See its errors above."));
         Runnable stopListening = listen(omnibus.getEventBus(), Clock.systemUTC(), registry::changed);
         registry.source(new LibertyBansSource(libertyBans));
+        registry.punishmentActor(new LibertyBansActor(libertyBans));
         return () -> {
             stopListening.run();
+            registry.punishmentActor(null);
             registry.source(null);
         };
     }

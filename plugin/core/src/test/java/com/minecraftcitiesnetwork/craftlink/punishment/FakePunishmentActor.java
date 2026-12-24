@@ -37,7 +37,9 @@ final class FakePunishmentActor implements PunishmentActor {
         this.writes.add("lift " + type + " " + id);
         this.beforeWrite.run();
         boolean lifted = record(id).filter(record -> record.type() == type).isPresent();
-        this.source.activeIds.remove(id);
+        if (lifted) {
+            this.source.activeIds.remove(id);
+        }
         this.afterWrite.run();
         return lifted;
     }

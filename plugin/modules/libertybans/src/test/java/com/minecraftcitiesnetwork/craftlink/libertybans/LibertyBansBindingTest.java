@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jetbrains.annotations.NotNull;
@@ -118,8 +119,10 @@ class LibertyBansBindingTest {
 
         Runnable disconnect = LibertyBansBinding.connect(registry, this.omnibus);
         Assertions.assertFalse(registry.labellerWithoutSource());
+        Assertions.assertEquals(Set.of("punishment"), registry.actions());
 
         disconnect.run();
+        Assertions.assertEquals(Set.of(), registry.actions());
         Assertions.assertTrue(registry.labellerWithoutSource());
     }
 
