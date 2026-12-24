@@ -2,7 +2,7 @@
 
 CraftLink links Minecraft accounts to XenForo forum accounts. A player types `/link` in game, opens the link it gives them, and confirms on the forum. The game servers and the forum then keep in touch through a small API: the forum queues work, and each game server picks it up.
 
-CraftLink covers account linking, group sync, signing up from the game, members' Minecraft names and heads, a server status widget, and a punishments portal for LibertyBans and Deportation.
+CraftLink covers account linking, group sync, signing up from the game, members' Minecraft names and heads, a server status widget, a punishments portal for LibertyBans and Deportation, and punishment appeals.
 
 **Requires:** XenForo 2.3, and Paper 26.3 with Java 25 and [LuckPerms](https://luckperms.net) 5.5.
 
@@ -56,14 +56,14 @@ Only groups that apply on every server count. Groups given only on one server or
 
 ## Punishments
 
-CraftLink can show [LibertyBans](https://github.com/A248/LibertyBans) punishments on the forum: bans, mutes, warnings and kicks. With the Deportation plugin, it shows deportations too. The forum only shows them; giving and lifting punishments stays in game.
+CraftLink can show [LibertyBans](https://github.com/A248/LibertyBans) punishments on the forum: bans, mutes, warnings and kicks. With the Deportation plugin, it shows deportations too. Staff you choose can also lift and change them there, and players can appeal. Giving punishments stays in game.
 
 ### Set it up
 
 1. Update or install the add-on on the forum first.
 2. Put the modules you need in `plugins/CraftLink/modules/` on each game server, then restart it:
    - `craftlink-libertybans-<version>.jar` for LibertyBans. Tested with LibertyBans 1.2.0-M1.
-   - `craftlink-deportation-<version>.jar` for Deportation. It needs the LibertyBans module too. Tested with Deportation 2.2.2.
+   - `craftlink-deportation-<version>.jar` for Deportation. It needs the LibertyBans module too. Tested with Deportation 2.3.0. With 2.2.2, deportations are shown but can't be lifted or changed from the forum.
 3. Run `/craftlink status`. It says whether this server is the one syncing punishments. One server at a time does, and another takes over within about 90 seconds if it stops.
 
 All game servers of one forum must share one LibertyBans database. Install the same modules on every server.
@@ -84,14 +84,54 @@ When you update CraftLink, delete the old module jars first. "Duplicate module n
 - **To make the portal public,** give **View punishments** to the Registered or Unregistered group.
 - **To hide the Deported notice from a group,** take **View Deported notices** away from it.
 
+### Lift and change punishments
+
+Nobody can do this until you give them the permission, administrators included. They are under **CraftLink moderator permissions**:
+
+| Permission | Lets someone |
+|---|---|
+| **Lift punishments** | end a punishment early |
+| **Change punishment reasons** | give a new reason |
+| **Change when punishments end** | make a punishment shorter, longer or permanent |
+
+Each needs **View punishments** too. Nobody can act on their own punishments.
+
+A game server carries out the action, usually within a few seconds; until then the punishment says **Pending**. If something goes wrong, the staff member gets an alert. The **Log** tab in the portal shows every action, who asked for it and how it went.
+
+- **Before you start,** set `synchronization.mode` to `ANSI_SQL` in LibertyBans' config on every server, so that they all hear of a lifted ban or mute.
+- **Ask these staff to use two-step verification.** Someone who takes over their forum account could lift bans.
+- **To keep a server from doing this,** set `refuse-forum-actions: true` in its `config.yml`. Another server with the same LibertyBans database can still do it, so set it on all of them to turn it off completely.
+
+### Appeals
+
+Players can appeal their active punishments on the forum. Staff answer, vote, and then accept or deny. Accepting either lifts the punishment or changes it, for example to an earlier end.
+
+Set it up in this order:
+
+1. Give staff **Handle appeals**. To accept an appeal, they also need one of the three permissions above.
+2. If you use the [OzzModz] Advanced Forms add-on, make a form with your questions, or use one you have. Choose it as **Appeal form** in the CraftLink options. CraftLink uses only its questions. The form's own threads, messages and emails aren't sent, and you can turn the form off so people can't use it directly. Without a form, players get one text box.
+3. Turn on **Punishment appeals** in the same options. **Days before appealing again** is how long a player waits after a decision, 14 at first.
+4. Remove your old "appeal at…" lines from LibertyBans' ban layout. For bans on an address, you could add "Banned by name? Join again for an appeal code."
+5. Add `/link` to `allowed-commands` in Deportation's config if you installed Deportation before 2.3.0, so deported players can link.
+
+**Banned players** see the forum's address and a code when they try to join. On the forum they enter the code, log in or sign up, and appeal. A code works once, for 30 minutes. Players who are already linked just log in.
+
+**Votes** only guide staff. Whoever accepts or denies decides, and the player never sees the votes.
+
+**A Discord bot** can list appeals and pass on staff votes. See [docs/bot-api.md](docs/bot-api.md).
+
+Some players can't appeal this way: those banned from the forum itself, those banned only by address, and everyone on servers in offline mode. Give them another way to reach you.
+
 ### Privacy
 
 - IP addresses never leave the game server. A punishment on an address alone isn't sent. One on a player and their address is sent as the player's only.
 - Reasons show exactly as staff typed them. Don't put addresses or private details in a reason.
+- An appeal can be read only by the forum account that made it and by staff with **Handle appeals**.
+- Ban screens, with their codes, are written to the server log. Don't share a log that is less than 30 minutes old.
 
 ### Good to know
 
-- End a deportation with `/undeport`. After a LibertyBans `/unmute`, the forum shows it as lifted although the player is still deported.
+- End a deportation with `/undeport`. After a LibertyBans `/unmute`, the forum shows it as lifted although the player is still deported, and it can't be lifted or appealed there any more.
 - To send every punishment again, for example after deleting old ones from LibertyBans, use **ACP > Tools > Data maintenance > CraftLink punishments > Read all punishments again**.
 
 ## Config
@@ -102,6 +142,7 @@ When you update CraftLink, delete the old module jars first. "Duplicate module n
 | `api-key` | empty | This server's API key |
 | `poll-interval-seconds` | `10` | How often the server asks the forum for work. Minimum 2. |
 | `link-request-limit` | `8` | How many `/link` requests may wait on the forum at once. Others wait their turn, up to 10 seconds. |
+| `refuse-forum-actions` | `false` | `true` stops this server from lifting and changing punishments for forum staff |
 | `on-link.commands` | none | Console commands run on this server when a player links here. Placeholders: `<player>`, `<uuid>`, `<forum_user>`. |
 
 Player messages are in `plugins/CraftLink/messages.yml`. After an upgrade, `plugins/CraftLink/defaults/` holds the shipped files, so you can compare them with yours.

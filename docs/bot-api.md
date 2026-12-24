@@ -13,7 +13,7 @@ Every call needs the scope **Read CraftLink appeals and vote on them** (`craftli
 | The bot's own key | `XF-Api-Key`, and `XF-Api-User` with the member's user ID | Needs a super user key. Whoever holds it can act as any member, so keep it secret and give it only the scopes it needs. |
 | The member's own sign-in | `Authorization: Bearer <access token>` | From an OAuth client that is allowed the scope. The bot can then act only for members who signed in. |
 
-The member needs the permission **Handle appeals**. Nobody can read or vote on an appeal of their own, or one about their own Minecraft account.
+The member needs the permission **Handle appeals**. These calls never show anyone an appeal of their own, or one about their own Minecraft account, and nobody can vote on one.
 
 With `api_bypass_permissions=1`, a super user key reads every appeal, whichever member it names. It doesn't help with a vote: that always needs a member who may handle the appeal.
 
