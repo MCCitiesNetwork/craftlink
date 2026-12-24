@@ -229,8 +229,14 @@ public final class Poller {
         }
         Instant deadline = claimedAt.plus(claimed.lease()).minus(LEASE_MARGIN);
         // Stopping, or out of lease: the rest are left for later, but the group and status reports still go out.
-        this.dispatcher.run(claimed.jobs(), deadline, () -> !this.stopping && this.clock.instant().isBefore(deadline));
+        // A staff action can wait on other plugins for about 35 seconds, and the status report waits for it.
+        Instant slowDeadline = claimedAt.plus(Duration.between(claimedAt, deadline).dividedBy(3));
+        this.dispatcher.run(claimed.jobs(), deadline, () -> mayStart(deadline), () -> mayStart(slowDeadline));
         return claimed.jobs().size() >= this.claimLimit;
+    }
+
+    private boolean mayStart(@NotNull Instant deadline) {
+        return !this.stopping && this.clock.instant().isBefore(deadline);
     }
 
     private @NotNull Set<String> jobTypes() {

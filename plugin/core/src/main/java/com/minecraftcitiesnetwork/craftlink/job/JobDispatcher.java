@@ -63,8 +63,10 @@ public final class JobDispatcher {
      * @param deadline when this server's hold on the jobs runs out, for the handlers
      * @param mayStart asked before each job, and before each batch type: when it says no, no more start
      *                 (out of lease, or stopping), and the rest come back when the lease runs out
+     * @param maySlowStart the same for the slow ones, which need more of the lease
      */
-    public void run(@NotNull List<Job> jobs, @NotNull Instant deadline, @NotNull BooleanSupplier mayStart) {
+    public void run(@NotNull List<Job> jobs, @NotNull Instant deadline, @NotNull BooleanSupplier mayStart,
+                    @NotNull BooleanSupplier maySlowStart) {
         List<Long> done = new ArrayList<>();
         List<Job> slow = new ArrayList<>();
         try {
@@ -100,10 +102,10 @@ public final class JobDispatcher {
         }
         reportDone(done);
         for (Job job : slow) {
-            if (!mayStart.getAsBoolean()) {
+            if (!maySlowStart.getAsBoolean()) {
                 return;
             }
-            runSlow(job, mayStart);
+            runSlow(job, maySlowStart);
         }
     }
 

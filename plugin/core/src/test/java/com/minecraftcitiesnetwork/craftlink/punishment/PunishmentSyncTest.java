@@ -540,6 +540,11 @@ class PunishmentSyncTest {
         this.severeExpected = 1;
         this.registry.labeller(new PunishmentLabeller() {
             @Override
+            public boolean hasOne(@NotNull UUID player) {
+                return false;
+            }
+
+            @Override
             public @NotNull String label() {
                 throw new NoClassDefFoundError("gone after a jar swap");
             }

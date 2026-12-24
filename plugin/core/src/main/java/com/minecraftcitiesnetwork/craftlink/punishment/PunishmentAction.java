@@ -23,16 +23,14 @@ final class PunishmentAction {
     private final PunishmentSource source;
     private final PunishmentActor actor;
     private final @Nullable PunishmentLabeller labeller;
-    private final @Nullable DeportationActor deportations;
     private final Clock clock;
 
     PunishmentAction(@NotNull ActionRequest request, @NotNull PunishmentSource source, @NotNull PunishmentActor actor,
-                     @Nullable PunishmentLabeller labeller, @Nullable DeportationActor deportations, @NotNull Clock clock) {
+                     @Nullable PunishmentLabeller labeller, @NotNull Clock clock) {
         this.request = request;
         this.source = source;
         this.actor = actor;
         this.labeller = labeller;
-        this.deportations = deportations;
         this.clock = clock;
     }
 
@@ -147,7 +145,7 @@ final class PunishmentAction {
      */
     private boolean isDeportation(@NotNull PunishmentRecord mute) {
         return mute.type() == PunishmentType.DEPORTATION || mute.reason().startsWith(ActionRules.DEPORTATION_WORDING)
-                || this.deportations != null && mute.playerOnly() && this.deportations.deported(mute.player());
+                || this.labeller != null && mute.playerOnly() && this.labeller.hasOne(mute.player());
     }
 
     private boolean isTheOne(@NotNull PunishmentRecord record) {

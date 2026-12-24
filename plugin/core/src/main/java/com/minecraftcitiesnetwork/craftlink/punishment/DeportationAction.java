@@ -22,15 +22,17 @@ final class DeportationAction {
     private final ActionRequest request;
     private final PunishmentAction mute;
     private final DeportationActor deportations;
+    private final PunishmentLabeller labeller;
     private final Clock clock;
     private final Logger logger;
 
     /** @param mute the same request, for the deportation's mute */
     DeportationAction(@NotNull ActionRequest request, @NotNull PunishmentAction mute, @NotNull DeportationActor deportations,
-                      @NotNull Clock clock, @NotNull Logger logger) {
+                      @NotNull PunishmentLabeller labeller, @NotNull Clock clock, @NotNull Logger logger) {
         this.request = request;
         this.mute = mute;
         this.deportations = deportations;
+        this.labeller = labeller;
         this.clock = clock;
         this.logger = logger;
     }
@@ -38,7 +40,7 @@ final class DeportationAction {
     @NotNull JobOutcome carryOut() {
         PunishmentRecord now = this.mute.active().orElse(null);
         // A deportation can outlast its mute, when someone ended that in game.
-        if (now == null && !this.deportations.deported(this.request.player())) {
+        if (now == null && !this.labeller.hasOne(this.request.player())) {
             return this.mute.gone();
         }
         return this.request.kind() == ActionRequest.Kind.LIFT ? lift(now) : change(now);
@@ -91,7 +93,7 @@ final class DeportationAction {
     /** Reads the state again, and leaves the mute alone whatever it finds. */
     private @NotNull JobOutcome notLifted(@Nullable PunishmentRecord before) {
         PunishmentRecord now = this.mute.active().orElse(null);
-        if (now == null && !this.deportations.deported(this.request.player())) {
+        if (now == null && !this.labeller.hasOne(this.request.player())) {
             return this.mute.gone();
         }
         return PunishmentAction.refused(Refusal.FAILED, now != null ? now : before);
@@ -107,7 +109,7 @@ final class DeportationAction {
         // Sent on even when it has the new values already, so Deportation can repair a mute left with the old text.
         DeportationAnswer answer = act();
         return switch (answer.outcome()) {
-            case DONE -> PunishmentAction.done(now == null ? null : changed(now), answer.warnings());
+            case DONE -> PunishmentAction.done(now == null ? null : changed(latest(now)), answer.warnings());
             case NOT_DEPORTED, OTHER_DEPORTATION -> PunishmentAction.refused(Refusal.NOT_DEPORTED, now);
             case MUTE_UNKNOWN -> PunishmentAction.refused(Refusal.MUTE_UNKNOWN, now);
             case MUTE_NOT_ACTIVE -> PunishmentAction.refused(Refusal.MUTE_NOT_ACTIVE, now);
@@ -121,6 +123,15 @@ final class DeportationAction {
         PunishmentRecord now = this.mute.active().orElse(null);
         return now != null && ActionRules.has(now, this.request.changes()) ? PunishmentAction.done(now, Set.of())
                 : PunishmentAction.refused(Refusal.FAILED, now);
+    }
+
+    /** Read again, because another server's change can reach this one only now. The answer stands without it. */
+    private @NotNull PunishmentRecord latest(@NotNull PunishmentRecord before) {
+        try {
+            return this.mute.active().orElse(before);
+        } catch (PunishmentSource.Unavailable unread) {
+            return before;
+        }
     }
 
     private @NotNull PunishmentRecord changed(@NotNull PunishmentRecord before) {

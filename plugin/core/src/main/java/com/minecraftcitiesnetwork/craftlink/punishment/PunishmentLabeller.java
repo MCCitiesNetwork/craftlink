@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink.punishment;
 
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /** Recognises punishments that another plugin gave through the source, such as deportations among mutes. */
@@ -14,4 +15,7 @@ public interface PunishmentLabeller {
      * @param active on an active list read in this same cycle; an older list doesn't count
      */
     @NotNull PunishmentRecord label(@NotNull PunishmentRecord record, boolean active);
+
+    /** Whether the player has one of these now. Throws when that isn't known. */
+    boolean hasOne(@NotNull UUID player);
 }

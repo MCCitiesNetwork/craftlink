@@ -1,11 +1,9 @@
 package com.minecraftcitiesnetwork.craftlink.deportation;
 
-import com.minecraftcitiesnetwork.craftlink.punishment.ActionRequest;
 import com.minecraftcitiesnetwork.craftlink.punishment.DeportationActor;
 import com.minecraftcitiesnetwork.craftlink.punishment.DeportationAnswer;
-import java.util.UUID;
+import java.util.Set;
 import java.util.logging.Logger;
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -27,18 +25,7 @@ class DeportationBindingTest {
 
     @Test
     void aNewerDeportationKeepsItsActions() {
-        DeportationActor actor = new DeportationActor() {
-
-            @Override
-            public @NotNull DeportationAnswer act(@NotNull ActionRequest request) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public boolean deported(@NotNull UUID player) {
-                return false;
-            }
-        };
+        DeportationActor actor = request -> new DeportationAnswer(DeportationAnswer.Outcome.FAILED, Set.of());
 
         Assertions.assertSame(actor, DeportationBinding.actor(() -> actor, LOGGER));
     }

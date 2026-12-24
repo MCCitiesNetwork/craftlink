@@ -10,7 +10,11 @@ final class FakeLabeller implements PunishmentLabeller {
 
     static final String PREFIX = "Deportation: ";
 
+    /** Whose active mutes are labelled, whatever they say. */
     final Set<UUID> deportedNow = new HashSet<>();
+    final Set<UUID> deported = new HashSet<>();
+    /** Runs before each look at who is deported; may throw. */
+    Runnable beforeRead = () -> { };
 
     @Override
     public @NotNull String label() {
@@ -26,5 +30,11 @@ final class FakeLabeller implements PunishmentLabeller {
             return record.asDeportation(record.reason().substring(PREFIX.length()), record.endsAt());
         }
         return active && this.deportedNow.contains(record.player()) ? record.asDeportation("Deported now", record.endsAt()) : record;
+    }
+
+    @Override
+    public boolean hasOne(@NotNull UUID player) {
+        this.beforeRead.run();
+        return this.deported.contains(player);
     }
 }

@@ -36,7 +36,7 @@ final class DeportationBinding {
         PunishmentRegistry registry = plugin.punishments();
         DeportationLabeller labeller = new DeportationLabeller(deportations, Clock.systemUTC());
         DeportationActor actor = actor(
-                () -> DeportationActionsActor.find(plugin.getServer().getServicesManager(), deportations), plugin.getLogger());
+                () -> DeportationActionsActor.find(plugin.getServer().getServicesManager()), plugin.getLogger());
         Listener events = new DeportationListener(registry);
         plugin.getServer().getPluginManager().registerEvents(events, plugin);
         // Last, so that a failure above leaves nothing behind that the sync would call.

@@ -237,6 +237,22 @@ class ActionHandlerTest {
         assertRefused(Refusal.CHANGED_SINCE, answered(change("ban", reason("a".repeat(200)), reason("New"))));
     }
 
+    /** The forum may still have the mute's end, which LibertyBans works out just before or after Deportation does. */
+    @Test
+    void aDeportationsEndMayBeAFewSecondsOffItsMutes() {
+        deportationMute("Alt account", NOW.plusSeconds(500));
+
+        assertDone(answered(change("deportation", end(NOW.plusSeconds(499)), end(null))));
+        assertRefused(Refusal.CHANGED_SINCE, answered(change("deportation", end(NOW.plusSeconds(440)), end(null))));
+    }
+
+    @Test
+    void aBansEndIsComparedToTheSecond() {
+        active(PunishmentType.BAN, "Griefing", NOW.plusSeconds(500));
+
+        assertRefused(Refusal.CHANGED_SINCE, answered(change("ban", end(NOW.plusSeconds(499)), end(null))));
+    }
+
     // Unclear answers
 
     @Test
@@ -414,10 +430,9 @@ class ActionHandlerTest {
         assertRefused(Refusal.IS_DEPORTATION, answered(lift("mute")));
         assertRefused(Refusal.IS_DEPORTATION, answered(change("mute", reason("Reworded"), reason("New"))));
 
-        // By Deportation's own answer.
+        // By Deportation's own answer, which 2.2.2 gives too.
         this.labeller.deportedNow.clear();
-        this.registry.deportationActor(this.deportations);
-        this.deportations.deported.add(PLAYER);
+        this.labeller.deported.add(PLAYER);
         assertRefused(Refusal.IS_DEPORTATION, answered(lift("mute")));
 
         Assertions.assertEquals(List.of(), this.actor.writes);
@@ -426,7 +441,7 @@ class ActionHandlerTest {
     @Test
     void aMuteIsLeftWhenDeportationCantSayWhoIsDeported() {
         active(PunishmentType.MUTE, "Spam", null);
-        this.deportations.beforeRead = () -> {
+        this.labeller.beforeRead = () -> {
             throw new IllegalStateException("closed");
         };
 
@@ -488,7 +503,7 @@ class ActionHandlerTest {
         assertDone(answered(lift("deportation")));
         Assertions.assertEquals(List.of("lift MUTE 41"), this.actor.writes);
 
-        this.deportations.deported.add(PLAYER);
+        this.labeller.deported.add(PLAYER);
         Assertions.assertEquals(Code.ALREADY_LIFTED, answered(lift("deportation")).code());
         Assertions.assertEquals(List.of("lift MUTE 41"), this.actor.writes);
     }
@@ -509,7 +524,7 @@ class ActionHandlerTest {
         assertRefused(Refusal.FAILED, answered(lift("deportation")));
 
         // Released, but the mute still stands: not lifted, and still not CraftLink's to end.
-        this.deportations.deported.clear();
+        this.labeller.deported.clear();
         assertRefused(Refusal.FAILED, answered(lift("deportation")));
 
         Assertions.assertEquals(List.of(), this.actor.writes);
@@ -529,7 +544,7 @@ class ActionHandlerTest {
     void aFailedLiftThatDidWorkIsAlreadyLifted() {
         deported("Raiding", null);
         this.deportations.answer = () -> {
-            this.deportations.deported.clear();
+            this.labeller.deported.clear();
             this.source.activeIds.clear();
             return FakeDeportationActor.answer(Outcome.FAILED);
         };
@@ -542,7 +557,7 @@ class ActionHandlerTest {
     void aFailedLiftWhoseStateCantBeReadIsLeft() {
         deported("Raiding", null);
         this.deportations.answer = () -> {
-            this.deportations.deported.clear();
+            this.labeller.deported.clear();
             this.actor.beforeRead = FakePunishmentActor::noAnswer;
             return FakeDeportationActor.answer(Outcome.FAILED);
         };
@@ -624,6 +639,37 @@ class ActionHandlerTest {
         Assertions.assertEquals(List.of(), this.actor.writes, "the mute is Deportation's to change");
     }
 
+    /** Another server may have changed the rest a moment ago, which this one knows only once Deportation has answered. */
+    @Test
+    void aDoneChangeIsAnsweredWithWhatDeportationHasThen() {
+        deported("Raiding", null);
+        this.deportations.answer = () -> {
+            this.source.history.clear();
+            deported("Raiding the town", null);
+            return FakeDeportationActor.answer(Outcome.DONE);
+        };
+        Instant end = NOW.plus(Duration.ofDays(3));
+
+        ActionAnswer answer = answered(change("deportation", end(null), end(end)));
+
+        Assertions.assertEquals("Raiding the town", answer.now().reason());
+        Assertions.assertEquals(end, answer.now().endsAt());
+    }
+
+    @Test
+    void aDoneChangeStaysDoneWhenTheMuteCantBeReadAgain() {
+        deported("Raiding", null);
+        this.deportations.answer = () -> {
+            this.actor.beforeRead = FakePunishmentActor::noAnswer;
+            return FakeDeportationActor.answer(Outcome.DONE);
+        };
+
+        ActionAnswer answer = answered(change("deportation", reason("Raiding"), reason("New")));
+
+        Assertions.assertEquals(Code.DONE, answer.code());
+        Assertions.assertEquals("New", answer.now().reason());
+    }
+
     @Test
     void theOtherOutcomesRefuseAChange() {
         deported("Raiding", null);
@@ -678,7 +724,7 @@ class ActionHandlerTest {
 
     private void deported(@NotNull String reason, @Nullable Instant endsAt) {
         deportationMute(reason, endsAt);
-        this.deportations.deported.add(PLAYER);
+        this.labeller.deported.add(PLAYER);
     }
 
     private @NotNull JobOutcome handle(@NotNull Job job) {

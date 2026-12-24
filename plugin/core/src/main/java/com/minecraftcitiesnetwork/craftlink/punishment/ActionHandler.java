@@ -94,8 +94,8 @@ public final class ActionHandler implements BatchJobHandler {
         if (deportation != (request.type() == PunishmentType.DEPORTATION)) {
             return JobOutcome.failed("A " + job.type() + " job can't be about a " + request.type().name().toLowerCase(Locale.ROOT));
         }
-        PunishmentAction attempt = new PunishmentAction(request, source, actor, labeller, deportations, this.clock);
-        JobOutcome outcome = deportation ? new DeportationAction(request, attempt, deportations, this.clock, this.logger).carryOut()
+        PunishmentAction attempt = new PunishmentAction(request, source, actor, labeller, this.clock);
+        JobOutcome outcome = deportation ? new DeportationAction(request, attempt, deportations, labeller, this.clock, this.logger).carryOut()
                 : attempt.carryOut();
         if (outcome instanceof JobOutcome.Answered answered) {
             log(request, answered.answer());

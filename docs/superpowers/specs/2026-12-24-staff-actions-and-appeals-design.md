@@ -68,7 +68,7 @@ After that, the row says **Pending** in place of the buttons until a server answ
 
 If no server that can do the action has reported in the last minute, the forum says so at once and queues nothing. A page doesn't refresh by itself.
 
-Nobody can lift or change a punishment of their own linked Minecraft account, or decide their own appeal, whatever their permissions.
+Nobody can lift or change a punishment of their own linked Minecraft account, or decide their own appeal, whatever their permissions. So staff who can act on punishments or appeals can't unlink their account while it has an active punishment.
 
 ### Log
 
@@ -100,7 +100,9 @@ If the server is shutting down, it stops waiting and reports nothing.
 **Deportations** go through Deportation 2.3.0, which is given the mute's ID so that an old page can't act on a newer deportation. It gets 15 seconds instead of 5, because it may wait behind the player's other changes.
 
 - **After a lift** that Deportation answers with `DONE`, `NOT_DEPORTED` or `OTHER_DEPORTATION`, the server also checks that mute, and ends it through LibertyBans if it is still active. This covers a mute that Deportation couldn't end, and one that staff only worded like a deportation. The lift counts as done when neither is left.
-- **After `FAILED`, `MUTE_UNKNOWN` or no answer**, it never touches the mute, because the player may still be deported, and the forum would show them as free. It reads the state again and reports what is true.
+- **After `FAILED` or `MUTE_UNKNOWN`**, it never touches the mute, because the player may still be deported, and the forum would show them as free. It reads the state again and reports what is true.
+- **After no answer**, it leaves the mute alone and reports nothing, so the job comes back. If the lift did work, the next try finds that, ends a mute that was left, and answers `already_lifted`. Nobody is credited then.
+- **Actions start only in the first 15 seconds** after they are claimed. One can take 35, and its answer counts only within the 60.
 
 **A mute that turns out to be a deportation** is refused by a server that can't lift deportations. The check uses both the wording and Deportation's own answer.
 
@@ -390,6 +392,7 @@ Each item is written test-first.
 - **Nobody is told in game** about an action from the forum, apart from what LibertyBans and Deportation tell the player.
 - **Changing a punishment can reach others.** With LibertyBans' stricter address settings, it is enforced again on every account that matches.
 - **A deported player whose mute was lifted with `/unmute`** shows as lifted on the forum, so the deportation can't be lifted or appealed there. Use `/undeport`.
+- **An ordinary mute given to a deported player** whose deportation mute was ended with `/unmute` can't be lifted or changed from the forum while they are deported.
 - **Files only with the form's answers.** In a reply, players can paste a link to a screenshot.
 - **One form for all punishment types.** Follow-up questions can tell them apart.
 - **Servers in offline mode** never show codes.

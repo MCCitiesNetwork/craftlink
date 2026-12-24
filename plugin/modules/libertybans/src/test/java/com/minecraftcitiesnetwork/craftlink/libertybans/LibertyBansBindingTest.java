@@ -139,6 +139,11 @@ class LibertyBansBindingTest {
         PunishmentRegistry registry = new PunishmentRegistry();
         registry.labeller(new PunishmentLabeller() {
             @Override
+            public boolean hasOne(@NotNull UUID player) {
+                return false;
+            }
+
+            @Override
             public @NotNull String label() {
                 return "test";
             }

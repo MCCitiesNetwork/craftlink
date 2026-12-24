@@ -36,7 +36,7 @@ class JobDispatcherTest {
 
     @Test
     void theJobsOfABatchAreReportedDoneInOneRequest() {
-        this.counting.run(List.of(job(1, "linked"), job(2, "linked"), job(3, "linked")), DEADLINE, ALWAYS);
+        this.counting.run(List.of(job(1, "linked"), job(2, "linked"), job(3, "linked")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(List.of(1L, 2L, 3L), this.forum.completed);
         Assertions.assertEquals(1, this.forum.completeBatches);
@@ -45,7 +45,7 @@ class JobDispatcherTest {
 
     @Test
     void aBatchWithNothingDoneSendsNoReport() {
-        this.counting.run(List.of(), DEADLINE, ALWAYS);
+        this.counting.run(List.of(), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(0, this.forum.completeBatches);
     }
@@ -55,7 +55,7 @@ class JobDispatcherTest {
         Instant[] seen = new Instant[1];
         JobDispatcher dispatcher = dispatcher("linked", (job, deadline) -> seen[0] = deadline);
 
-        dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(DEADLINE, seen[0]);
     }
@@ -65,7 +65,7 @@ class JobDispatcherTest {
         // Out of lease, or stopping: the rest come back when the lease runs out.
         int[] asked = {0};
 
-        this.counting.run(List.of(job(1, "linked"), job(2, "linked")), DEADLINE, () -> asked[0]++ == 0);
+        this.counting.run(List.of(job(1, "linked"), job(2, "linked")), DEADLINE, () -> asked[0]++ == 0, ALWAYS);
 
         Assertions.assertEquals(1, this.runs);
         Assertions.assertEquals(List.of(1L), this.forum.completed);
@@ -77,7 +77,7 @@ class JobDispatcherTest {
             throw new IllegalStateException("no forum user");
         });
 
-        dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(Map.of(12L, "no forum user"), this.forum.failed);
         Assertions.assertTrue(this.forum.completed.isEmpty());
@@ -89,7 +89,7 @@ class JobDispatcherTest {
             throw new NullPointerException();
         });
 
-        dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(Map.of(12L, "NullPointerException"), this.forum.failed);
     }
@@ -103,7 +103,7 @@ class JobDispatcherTest {
         });
 
         Assertions.assertThrows(CancellationException.class,
-                () -> dispatcher.run(List.of(job(1, "linked"), job(2, "linked")), DEADLINE, ALWAYS));
+                () -> dispatcher.run(List.of(job(1, "linked"), job(2, "linked")), DEADLINE, ALWAYS, ALWAYS));
 
         Assertions.assertEquals(List.of(1L), this.forum.completed);
         Assertions.assertTrue(this.forum.failed.isEmpty());
@@ -117,7 +117,7 @@ class JobDispatcherTest {
             });
 
             ForumException thrown = Assertions.assertThrows(ForumException.class,
-                    () -> dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS));
+                    () -> dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS));
 
             Assertions.assertEquals(kind, thrown.kind());
         }
@@ -132,7 +132,7 @@ class JobDispatcherTest {
             throw new ForumException(ForumException.Kind.SERVER_ERROR, "The forum had an error: HTTP 500");
         });
 
-        dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(Map.of(12L, "The forum had an error: HTTP 500"), this.forum.failed);
     }
@@ -145,7 +145,7 @@ class JobDispatcherTest {
         });
 
         ForumException thrown = Assertions.assertThrows(ForumException.class,
-                () -> dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS));
+                () -> dispatcher.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS));
 
         Assertions.assertEquals(ForumException.Kind.SERVER_ERROR, thrown.kind());
         Assertions.assertTrue(this.forum.failed.isEmpty());
@@ -160,7 +160,7 @@ class JobDispatcherTest {
         });
 
         Assertions.assertThrows(GroupSource.Unavailable.class,
-                () -> dispatcher.run(List.of(job(1, "linked"), job(2, "linked"), job(3, "linked")), DEADLINE, ALWAYS));
+                () -> dispatcher.run(List.of(job(1, "linked"), job(2, "linked"), job(3, "linked")), DEADLINE, ALWAYS, ALWAYS));
 
         Assertions.assertTrue(this.forum.failed.isEmpty());
         Assertions.assertEquals(List.of(1L), this.forum.completed, "job 3 is not started");
@@ -176,7 +176,7 @@ class JobDispatcherTest {
         JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of("linked", (job, deadline) -> this.runs++),
                 Map.of("resync", resync), this.log.logger);
 
-        dispatcher.run(List.of(job(1, "resync"), job(2, "linked"), job(3, "resync"), job(4, "resync")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(1, "resync"), job(2, "linked"), job(3, "resync"), job(4, "resync")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(List.of(List.of(1L, 3L, 4L)), handed);
         Assertions.assertEquals(List.of(2L, 1L), this.forum.completed);
@@ -193,7 +193,7 @@ class JobDispatcherTest {
                 Map.of("resync", resync), this.log.logger);
 
         Assertions.assertThrows(ForumException.class,
-                () -> dispatcher.run(List.of(job(1, "resync"), job(2, "linked")), DEADLINE, ALWAYS));
+                () -> dispatcher.run(List.of(job(1, "resync"), job(2, "linked")), DEADLINE, ALWAYS, ALWAYS));
 
         Assertions.assertEquals(List.of(2L), this.forum.completed);
         Assertions.assertTrue(this.forum.failed.isEmpty());
@@ -203,7 +203,7 @@ class JobDispatcherTest {
     void aReportThatCantReachTheForumAfterTheWorkRanIsOwedAndSentNextTime() {
         this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
 
-        Assertions.assertThrows(ForumException.class, () -> this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS));
+        Assertions.assertThrows(ForumException.class, () -> this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS));
         Assertions.assertTrue(this.forum.completed.isEmpty());
 
         this.forum.completeReply = () -> { };
@@ -217,10 +217,10 @@ class JobDispatcherTest {
     @Test
     void anOwedJobClaimedAgainIsReportedWithoutRunningAgain() {
         this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
-        Assertions.assertThrows(ForumException.class, () -> this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS));
+        Assertions.assertThrows(ForumException.class, () -> this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS));
 
         this.forum.completeReply = () -> { };
-        this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS);
+        this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(1, this.runs, "the on-link commands must not run twice");
         Assertions.assertEquals(List.of(12L), this.forum.completed);
@@ -230,7 +230,7 @@ class JobDispatcherTest {
     @Test
     void anOwedReportOutlastsSeveralOutages() {
         this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
-        Assertions.assertThrows(ForumException.class, () -> this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS));
+        Assertions.assertThrows(ForumException.class, () -> this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS));
 
         Assertions.assertThrows(ForumException.class, () -> this.counting.sendOwedReports(LIMIT));
         Assertions.assertThrows(ForumException.class, () -> this.counting.sendOwedReports(LIMIT));
@@ -243,8 +243,8 @@ class JobDispatcherTest {
     @Test
     void anOwedJobClaimedAgainIsNotWarnedAboutAgain() {
         this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR);
-        this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS);
-        this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS);
+        this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS);
+        this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(1, this.runs, "the work ran once");
         Assertions.assertEquals(1, this.log.count(Level.WARNING));
@@ -254,7 +254,7 @@ class JobDispatcherTest {
     void aReportTheForumTurnsDownStaysOwedWithOneWarningWithoutStoppingTheCycle() {
         for (ForumException.Kind kind : List.of(ForumException.Kind.SERVER_ERROR, ForumException.Kind.BAD_RESPONSE)) {
             this.forum.completeReply = FakeForumApi.failingCall(kind);
-            this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS);
+            this.counting.run(List.of(job(12, "linked")), DEADLINE, ALWAYS, ALWAYS);
             this.counting.sendOwedReports(LIMIT);
             this.forum.completeReply = () -> { };
             this.counting.sendOwedReports(LIMIT);
@@ -268,7 +268,7 @@ class JobDispatcherTest {
     void eachRoundSendsAtMostTheLimitOldestFirstAndAFailedRoundPutsItsOldestAtTheBack() {
         // On a forum without batches, one job's report the forum keeps turning down must not hold up the rest.
         this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE);
-        this.counting.run(List.of(job(1, "linked"), job(2, "linked"), job(3, "linked")), DEADLINE, ALWAYS);
+        this.counting.run(List.of(job(1, "linked"), job(2, "linked"), job(3, "linked")), DEADLINE, ALWAYS, ALWAYS);
 
         this.counting.sendOwedReports(2);
         this.forum.completeReply = () -> { };
@@ -282,7 +282,7 @@ class JobDispatcherTest {
     @Test
     void anOwedReportThatCantReachTheForumKeepsItsPlace() {
         this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE);
-        this.counting.run(List.of(job(1, "linked"), job(2, "linked")), DEADLINE, ALWAYS);
+        this.counting.run(List.of(job(1, "linked"), job(2, "linked")), DEADLINE, ALWAYS, ALWAYS);
 
         this.forum.completeReply = FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE);
         Assertions.assertThrows(ForumException.class, () -> this.counting.sendOwedReports(1));
@@ -296,7 +296,7 @@ class JobDispatcherTest {
     void anUnknownTypeIsFailedWithoutAHandler() {
         JobDispatcher dispatcher = new JobDispatcher(this.forum, Map.of(), Map.of(), this.log.logger);
 
-        dispatcher.run(List.of(job(13, "renamed")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(13, "renamed")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(Map.of(13L, "Unknown job type: renamed"), this.forum.failed);
     }
@@ -306,7 +306,7 @@ class JobDispatcherTest {
         ActionAnswer answer = new ActionAnswer(ActionAnswer.Code.DONE, null, Set.of(ActionAnswer.Warning.GROUP_NOT_REMOVED), null);
         JobDispatcher dispatcher = withActions(job -> new JobOutcome.Answered(answer));
         this.forum.answerGate = id -> FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE).run();
-        Assertions.assertThrows(ForumException.class, () -> dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS));
+        Assertions.assertThrows(ForumException.class, () -> dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS, ALWAYS));
         Assertions.assertEquals(1, dispatcher.owedCount());
 
         this.forum.answerGate = id -> { };
@@ -322,10 +322,10 @@ class JobDispatcherTest {
     void anOwedActionIsNotRunAgain() {
         JobDispatcher dispatcher = withActions(job -> answer());
         this.forum.answerGate = id -> FakeForumApi.failingCall(ForumException.Kind.SERVER_ERROR).run();
-        dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS);
-        dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS, ALWAYS);
+        dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS, ALWAYS);
         this.forum.answerGate = id -> { };
-        dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(List.of(9L), this.actionsRun);
         Assertions.assertEquals(1, this.forum.answers.size());
@@ -337,7 +337,7 @@ class JobDispatcherTest {
     void linkJobsRunWhenAnActionIsLeft() {
         JobDispatcher dispatcher = withActions(job -> JobOutcome.LEFT);
 
-        dispatcher.run(List.of(job(9, "punishment_action"), job(10, "linked")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(9, "punishment_action"), job(10, "linked")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(1, this.runs);
         Assertions.assertEquals(List.of(10L), this.forum.completed);
@@ -355,14 +355,14 @@ class JobDispatcherTest {
         });
 
         dispatcher.run(List.of(job(8, "punishment_action"), job(9, "punishment_action"), job(10, "linked"), job(11, "resync")),
-                DEADLINE, ALWAYS);
+                DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(List.of("8: [10, 11] 0", "9: [10, 11] 1"), seen);
     }
 
     @Test
     void anActionThatCantBeReadIsReportedFailed() {
-        withActions(job -> JobOutcome.failed("no source")).run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS);
+        withActions(job -> JobOutcome.failed("no source")).run(List.of(job(9, "punishment_action")), DEADLINE, ALWAYS, ALWAYS);
 
         Assertions.assertEquals(Map.of(9L, "no source"), this.forum.failed);
     }
@@ -371,7 +371,7 @@ class JobDispatcherTest {
     void anAnswerTheForumKeepsTurningDownGoesBehindTheOthers() {
         JobDispatcher dispatcher = withActions(job -> answer());
         this.forum.answerGate = id -> FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE).run();
-        dispatcher.run(List.of(job(1, "punishment_action"), job(2, "punishment_action"), job(3, "punishment_action")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(1, "punishment_action"), job(2, "punishment_action"), job(3, "punishment_action")), DEADLINE, ALWAYS, ALWAYS);
         this.forum.answerGate = id -> {
             if (id == 1) {
                 FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE).run();
@@ -390,12 +390,22 @@ class JobDispatcherTest {
     void anOutageWhileSendingOwedAnswersKeepsThem() {
         JobDispatcher dispatcher = withActions(job -> answer());
         this.forum.answerGate = id -> FakeForumApi.failingCall(ForumException.Kind.BAD_RESPONSE).run();
-        dispatcher.run(List.of(job(1, "punishment_action"), job(2, "punishment_action")), DEADLINE, ALWAYS);
+        dispatcher.run(List.of(job(1, "punishment_action"), job(2, "punishment_action")), DEADLINE, ALWAYS, ALWAYS);
         this.forum.answerGate = id -> FakeForumApi.failingCall(ForumException.Kind.UNREACHABLE).run();
 
         Assertions.assertThrows(ForumException.class, () -> dispatcher.sendOwedReports(LIMIT));
 
         Assertions.assertEquals(2, dispatcher.owedCount());
+    }
+
+    @Test
+    void slowJobsHaveAnEarlierLimitThanTheOthers() {
+        JobDispatcher dispatcher = withActions(job -> answer());
+
+        dispatcher.run(List.of(job(9, "punishment_action"), job(10, "linked")), DEADLINE, ALWAYS, () -> false);
+
+        Assertions.assertEquals(1, this.runs);
+        Assertions.assertEquals(List.of(), this.actionsRun);
     }
 
     private static @NotNull JobOutcome answer() {

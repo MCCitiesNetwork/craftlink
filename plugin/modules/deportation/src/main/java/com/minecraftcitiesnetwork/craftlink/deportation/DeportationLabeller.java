@@ -9,6 +9,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /** Recognises the mutes that are deportations. Called on the CraftLink thread; Deportation answers from memory on any thread. */
@@ -45,6 +46,11 @@ final class DeportationLabeller implements PunishmentLabeller {
             }
         }
         return typed.map(reason -> record.asDeportation(reason, record.endsAt())).orElse(record);
+    }
+
+    @Override
+    public boolean hasOne(@NotNull UUID player) {
+        return this.deportations.isDeported(player);
     }
 
     /**

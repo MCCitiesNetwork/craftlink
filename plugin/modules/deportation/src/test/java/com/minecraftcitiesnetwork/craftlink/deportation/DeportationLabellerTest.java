@@ -34,6 +34,13 @@ class DeportationLabellerTest {
     }
 
     @Test
+    void itKnowsWhoIsDeported() {
+        Assertions.assertFalse(this.labeller.hasOne(NOTCH));
+        this.deportations.deport(NOTCH, "Alt account", null);
+        Assertions.assertTrue(this.labeller.hasOne(NOTCH));
+    }
+
+    @Test
     void aPastDeportationKeepsItsOwnReasonAndEnd() {
         PunishmentRecord mute = mute(WORDING);
 

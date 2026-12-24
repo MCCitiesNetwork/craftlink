@@ -10,8 +10,10 @@ import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
 import com.minecraftcitiesnetwork.craftlink.forum.Handshake;
 import com.minecraftcitiesnetwork.craftlink.forum.Job;
 import com.minecraftcitiesnetwork.craftlink.groups.GroupSource;
+import com.minecraftcitiesnetwork.craftlink.job.BatchJobHandler;
 import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import com.minecraftcitiesnetwork.craftlink.job.JobHandler;
+import com.minecraftcitiesnetwork.craftlink.job.JobOutcome;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -23,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
@@ -134,6 +137,33 @@ class PollerTest {
         Assertions.assertEquals(List.of(1L), this.forum.completed);
         Assertions.assertTrue(this.forum.failed.isEmpty(), "a job never started must not use up a failed attempt");
         Assertions.assertEquals(List.of("follow-up"), this.followUpsRun, "group and status reports still go out");
+    }
+
+    /** One can take about 35 seconds, and has to be answered while this server still holds it. */
+    @Test
+    void slowJobsStartOnlyInTheFirstThirdOfTheTime() {
+        MutableClock moving = new MutableClock(NOW);
+        List<Long> started = new ArrayList<>();
+        BatchJobHandler actions = new BatchJobHandler() {
+            @Override
+            public @NotNull List<JobOutcome> handleAll(@NotNull List<Job> jobs, @NotNull BooleanSupplier mayStart) {
+                started.add(jobs.getFirst().id());
+                moving.now = moving.now.plusSeconds(8);
+                return List.of(JobOutcome.LEFT);
+            }
+
+            @Override
+            public boolean slow() {
+                return true;
+            }
+        };
+        Poller poller = new Poller(this.forum, new JobDispatcher(this.forum, Map.of(), Map.of("linked", actions), this.log.logger),
+                List.of(), new Backoff(() -> 10), () -> this.actions, moving, this.log.logger);
+        this.forum.claim = () -> new ClaimedJobs(List.of(job(1), job(2), job(3)), Duration.ofSeconds(60));
+
+        poller.pollOnce();
+
+        Assertions.assertEquals(List.of(1L, 2L), started, "at 0 and 8 seconds, not at 16");
     }
 
     @Test

@@ -8,16 +8,13 @@ import com.minecraftcitiesnetwork.craftlink.punishment.End;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentType;
 import com.minecraftcitiesnetwork.deportation.api.ActionOperator;
 import com.minecraftcitiesnetwork.deportation.api.ActionResult;
-import com.minecraftcitiesnetwork.deportation.api.Deportation;
 import com.minecraftcitiesnetwork.deportation.api.DeportationActions;
-import com.minecraftcitiesnetwork.deportation.api.DeportationApi;
 import com.minecraftcitiesnetwork.deportation.api.DeportationChange;
 import com.minecraftcitiesnetwork.deportation.api.Release;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -37,7 +34,7 @@ class DeportationActionsActorTest {
     private static final Edit NOTHING = new Edit(null, null);
 
     private final FakeActions actions = new FakeActions();
-    private final DeportationActionsActor actor = new DeportationActionsActor(this.actions, new Deported(), Duration.ofMillis(50));
+    private final DeportationActionsActor actor = new DeportationActionsActor(this.actions, Duration.ofMillis(50));
 
     @ParameterizedTest
     @EnumSource(ActionResult.Outcome.class)
@@ -103,12 +100,6 @@ class DeportationActionsActorTest {
         Assertions.assertTrue(Thread.interrupted());
     }
 
-    @Test
-    void itKnowsWhoIsDeported() {
-        Assertions.assertTrue(this.actor.deported(NOTCH));
-        Assertions.assertFalse(this.actor.deported(JEB));
-    }
-
     /** The forum and ActionRules use the number itself, because neither can see Deportation. */
     @Test
     void theLongestReasonIsTheForums() {
@@ -146,19 +137,6 @@ class DeportationActionsActorTest {
                                                                @NotNull ActionOperator operator) {
             this.asked.add(new Asked(player, muteId, change, operator));
             return this.next;
-        }
-    }
-
-    private static final class Deported implements DeportationApi {
-
-        @Override
-        public boolean isDeported(@NotNull UUID player) {
-            return player.equals(NOTCH);
-        }
-
-        @Override
-        public @NotNull Optional<Deportation> deportation(@NotNull UUID player) {
-            return Optional.empty();
         }
     }
 }

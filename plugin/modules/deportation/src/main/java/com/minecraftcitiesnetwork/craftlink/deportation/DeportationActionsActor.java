@@ -8,13 +8,11 @@ import com.minecraftcitiesnetwork.craftlink.punishment.Edit;
 import com.minecraftcitiesnetwork.deportation.api.ActionOperator;
 import com.minecraftcitiesnetwork.deportation.api.ActionResult;
 import com.minecraftcitiesnetwork.deportation.api.DeportationActions;
-import com.minecraftcitiesnetwork.deportation.api.DeportationApi;
 import com.minecraftcitiesnetwork.deportation.api.DeportationChange;
 import com.minecraftcitiesnetwork.deportation.api.Release;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -30,14 +28,11 @@ final class DeportationActionsActor implements DeportationActor {
     private static final Duration ANSWER_LIMIT = Duration.ofSeconds(15);
 
     private final DeportationActions actions;
-    private final DeportationApi deportations;
     private final Duration answerLimit;
 
     /** @param answerLimit how long to wait for Deportation */
-    DeportationActionsActor(@NotNull DeportationActions actions, @NotNull DeportationApi deportations,
-                            @NotNull Duration answerLimit) {
+    DeportationActionsActor(@NotNull DeportationActions actions, @NotNull Duration answerLimit) {
         this.actions = actions;
-        this.deportations = deportations;
         this.answerLimit = answerLimit;
     }
 
@@ -46,9 +41,9 @@ final class DeportationActionsActor implements DeportationActor {
      *
      * @throws LinkageError when Deportation is older than 2.3.0
      */
-    static @Nullable DeportationActor find(@NotNull ServicesManager services, @NotNull DeportationApi deportations) {
+    static @Nullable DeportationActor find(@NotNull ServicesManager services) {
         DeportationActions actions = services.load(DeportationActions.class);
-        return actions == null ? null : new DeportationActionsActor(actions, deportations, ANSWER_LIMIT);
+        return actions == null ? null : new DeportationActionsActor(actions, ANSWER_LIMIT);
     }
 
     @Override
@@ -63,11 +58,6 @@ final class DeportationActionsActor implements DeportationActor {
             Thread.currentThread().interrupt();
             throw new CancellationException("CraftLink is stopping");
         }
-    }
-
-    @Override
-    public boolean deported(@NotNull UUID player) {
-        return this.deportations.isDeported(player);
     }
 
     private @NotNull CompletableFuture<ActionResult> ask(@NotNull ActionRequest request) {
