@@ -6,6 +6,7 @@ import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -28,7 +29,7 @@ class PollLoopTest {
             List.of(stopping -> {
                 this.followUp.run();
                 return false;
-            }), new Backoff(() -> 10), Clock.systemUTC(), this.log.logger);
+            }), new Backoff(() -> 10), Set::of, Clock.systemUTC(), this.log.logger);
     private final PollLoop loop = new PollLoop(this.pool, this.poller, this.log.logger);
 
     @AfterEach

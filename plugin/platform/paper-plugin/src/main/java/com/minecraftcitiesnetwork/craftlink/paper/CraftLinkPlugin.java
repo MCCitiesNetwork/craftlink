@@ -39,6 +39,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -126,7 +127,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
                     status.report();
                     return false;
                 }),
-                new Backoff(() -> this.settings.get().pollIntervalSeconds()), clock, getLogger());
+                new Backoff(() -> this.settings.get().pollIntervalSeconds()), Set::of, clock, getLogger());
         this.poller = poller;
 
         GroupChangeListener groupChanges = new GroupChangeListener(groups::mark);
@@ -226,7 +227,7 @@ public final class CraftLinkPlugin extends JavaPlugin {
     private @NotNull Optional<ServerStatus> statusSnapshot(@NotNull Handoff mainThread, @NotNull Clock clock) {
         try {
             return Optional.of(mainThread.call(
-                    () -> new ServerStatus(getServer().getOnlinePlayers().size(), getServer().getMaxPlayers()),
+                    () -> new ServerStatus(getServer().getOnlinePlayers().size(), getServer().getMaxPlayers(), Set.of()),
                     clock.instant().plus(STATUS_SNAPSHOT_LIMIT)));
         } catch (TimeoutException busy) {
             return Optional.empty();

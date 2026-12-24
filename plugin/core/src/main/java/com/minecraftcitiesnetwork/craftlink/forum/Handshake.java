@@ -4,7 +4,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * The forum's reply to a handshake: its API version, this server's name (its API key's title),
- * whether it takes batches of group reports and job reports, and whether it takes punishments.
+ * whether it takes batches of group reports and job reports, whether it takes punishments, whether it
+ * hands out staff actions, and whether it can answer for a banned player. The last says nothing about
+ * whether appeals are turned on.
  */
-public record Handshake(int apiVersion, @NotNull String serverName, boolean batch, boolean punishments) {
+public record Handshake(int apiVersion, @NotNull String serverName, boolean batch, boolean punishments,
+                        boolean actions, boolean appeals) {
 }

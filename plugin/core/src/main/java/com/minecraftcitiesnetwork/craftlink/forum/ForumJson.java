@@ -4,9 +4,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.minecraftcitiesnetwork.craftlink.punishment.ActionRequest;
+import com.minecraftcitiesnetwork.craftlink.punishment.Edit;
+import com.minecraftcitiesnetwork.craftlink.punishment.End;
 import com.minecraftcitiesnetwork.craftlink.punishment.HistoryCursor;
 import com.minecraftcitiesnetwork.craftlink.punishment.OpenPunishment;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentType;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -36,12 +40,18 @@ public final class ForumJson {
         JsonObject root = object(body);
         List<String> features = features(root);
         return new Handshake(integer(root, "api_version"), string(root, "server_name"), features.contains("batch"),
-                features.contains("punishments"));
+                features.contains("punishments"), features.contains("actions"), features.contains("appeals"));
     }
 
     /** The address of a new link code. */
     public static @NotNull String linkCodeUrl(@NotNull String body) {
         return string(object(body), "url");
+    }
+
+    static @NotNull AppealCode appealCode(@NotNull String body) {
+        JsonObject root = object(body);
+        JsonElement code = root.get("code");
+        return new AppealCode(string(root, "url"), code != null && code.isJsonNull() ? null : string(root, "code"));
     }
 
     /** Whether a status reply says another server reports with this key. A forum that doesn't say means no. */
@@ -181,6 +191,46 @@ public final class ForumJson {
     }
 
     /**
+     * What a staff action's job asks for. Read apart from the claim, so that one this plugin can't read
+     * fails alone.
+     *
+     * @param source the only punishment source this server can act on
+     */
+    public static @NotNull ActionRequest actionRequest(@NotNull Job job, @NotNull String source) {
+        JsonObject payload = job.payload();
+        if (!source.equals(string(payload, "source"))) {
+            throw missing("source");
+        }
+        ActionRequest.Kind kind = switch (string(payload, "action")) {
+            case "lift" -> ActionRequest.Kind.LIFT;
+            case "change" -> ActionRequest.Kind.CHANGE;
+            default -> throw missing("action");
+        };
+        Edit expected = edit(payload, "expected");
+        Edit changes = edit(payload, "changes");
+        boolean changesNothing = changes.reason() == null && changes.end() == null;
+        if (changesNothing != (kind == ActionRequest.Kind.LIFT)) {
+            throw missing("changes");
+        }
+        // Without the value staff saw, nothing says whether it has changed since.
+        if (changes.reason() != null && expected.reason() == null || changes.end() != null && expected.end() == null) {
+            throw missing("expected");
+        }
+        JsonObject operator = child(payload, "operator");
+        JsonElement operatorId = operator.get("uuid");
+        return new ActionRequest(longValue(payload, "id"), punishmentType(string(payload, "type")), job.player(), kind,
+                expected, changes, string(operator, "name"),
+                operatorId != null && operatorId.isJsonNull() ? null : uuid(operator, "uuid"));
+    }
+
+    /** A field that is missing isn't changed; an end of null is permanent. */
+    private static @NotNull Edit edit(@NotNull JsonObject payload, @NotNull String field) {
+        JsonObject edit = child(payload, field);
+        return new Edit(edit.has("reason") ? string(edit, "reason") : null,
+                edit.has("ends_at") ? new End(optionalTime(edit, "ends_at")) : null);
+    }
+
+    /**
      * The first error in the body, or empty when there is none to branch on: no JSON object, no
      * errors, or a first error without a code.
      */
@@ -215,15 +265,25 @@ public final class ForumJson {
     }
 
     private static @NotNull Job job(@NotNull JsonObject element) {
-        UUID player;
-        try {
-            player = UUID.fromString(string(element, "uuid"));
-        } catch (IllegalArgumentException ex) {
-            throw new ForumException(ForumException.Kind.BAD_RESPONSE, "Invalid uuid in job", ex);
-        }
         JsonElement payload = element.get("payload");
         JsonObject payloadObject = payload != null && payload.isJsonObject() ? payload.getAsJsonObject() : new JsonObject();
-        return new Job(longValue(element, "id"), string(element, "type"), player, string(element, "name"), payloadObject);
+        return new Job(longValue(element, "id"), string(element, "type"), uuid(element, "uuid"), string(element, "name"), payloadObject);
+    }
+
+    private static @NotNull UUID uuid(@NotNull JsonObject object, @NotNull String field) {
+        try {
+            return UUID.fromString(string(object, field));
+        } catch (IllegalArgumentException ex) {
+            throw missing(field);
+        }
+    }
+
+    private static @NotNull JsonObject child(@NotNull JsonObject object, @NotNull String field) {
+        JsonElement element = object.get(field);
+        if (element == null || !element.isJsonObject()) {
+            throw missing(field);
+        }
+        return element.getAsJsonObject();
     }
 
     private static @NotNull JsonObject object(@NotNull String body) {
@@ -262,7 +322,14 @@ public final class ForumJson {
     /** A Unix time, or null when the field is null. */
     private static @Nullable Instant optionalTime(@NotNull JsonObject object, @NotNull String field) {
         JsonElement element = object.get(field);
-        return element != null && element.isJsonNull() ? null : Instant.ofEpochSecond(longValue(object, field));
+        if (element != null && element.isJsonNull()) {
+            return null;
+        }
+        try {
+            return Instant.ofEpochSecond(longValue(object, field));
+        } catch (DateTimeException outOfRange) {
+            throw missing(field);
+        }
     }
 
     private static int integer(@NotNull JsonObject object, @NotNull String field) {

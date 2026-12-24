@@ -1,7 +1,9 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
+import com.minecraftcitiesnetwork.craftlink.punishment.ActionAnswer;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -23,8 +25,12 @@ public interface ForumApi {
 
     @NotNull LinkCodeOutcome requestLinkCode(@NotNull UUID player, @NotNull String name);
 
-    /** Claims queued work for this server; the forum holds it for this server for the returned lease. */
-    @NotNull ClaimedJobs claimJobs(int limit);
+    /**
+     * Claims queued work for this server; the forum holds it for this server for the returned lease.
+     *
+     * @param types the job types to hand out. A forum without staff actions isn't told, and hands out none.
+     */
+    @NotNull ClaimedJobs claimJobs(int limit, @NotNull Set<String> types);
 
     /**
      * Reports players' LuckPerms groups and tracks, in one request when the forum takes batches. Each
@@ -36,7 +42,7 @@ public interface ForumApi {
     @NotNull List<GroupResult> reportGroups(@NotNull List<GroupReport> reports);
 
     /**
-     * Reports this server's player counts for the forum's status widget.
+     * Reports this server's player counts for the forum's status widget, and which staff actions it can carry out.
      *
      * @param instance this run of the plugin, made when it starts, so the forum can tell servers sharing a key apart
      * @return whether another running server reports with this API key too
@@ -53,6 +59,17 @@ public interface ForumApi {
 
     /** Reports a job that could not be done. Succeeds too when another server now holds the job. */
     void fail(long jobId, @NotNull String reason);
+
+    /** Gives the final answer to a staff action. Succeeds too when another server now holds the job. */
+    void answer(long jobId, @NotNull ActionAnswer answer);
+
+    /**
+     * Asks what to show a banned player who may want to appeal.
+     *
+     * @param limit the most this may take, when shorter than {@link #REQUEST_TIMEOUT}
+     * @return empty when the forum has appeals turned off, or is too old to have them
+     */
+    @NotNull Optional<AppealCode> requestAppealCode(@NotNull UUID player, @NotNull String name, @NotNull Duration limit);
 
     /**
      * Asks for the lease on a punishment source, or renews it. Sends nothing to a forum that takes no

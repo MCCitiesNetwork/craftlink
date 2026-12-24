@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import org.junit.jupiter.api.Assertions;
@@ -16,8 +17,8 @@ import org.junit.jupiter.api.Test;
 
 class StatusReporterTest {
 
-    private static final ServerStatus FIVE = new ServerStatus(5, 20);
-    private static final ServerStatus SIX = new ServerStatus(6, 20);
+    private static final ServerStatus FIVE = new ServerStatus(5, 20, Set.of());
+    private static final ServerStatus SIX = new ServerStatus(6, 20, Set.of());
     private static final UUID INSTANCE = UUID.fromString("5b4c7f0e-2d2a-4f8e-9a51-3c1e7b2f6d90");
 
     private final FakeForumApi forum = new FakeForumApi();
@@ -59,6 +60,18 @@ class StatusReporterTest {
         this.reporter.report();
 
         Assertions.assertEquals(List.of(FIVE, SIX), this.forum.statuses);
+    }
+
+    @Test
+    void aChangedSetOfActionsIsSentAtOnce() {
+        ServerStatus acting = new ServerStatus(5, 20, Set.of("punishment"));
+        this.reporter.report();
+        this.current = acting;
+        this.reporter.report();
+        this.current = FIVE;
+        this.reporter.report();
+
+        Assertions.assertEquals(List.of(FIVE, acting, FIVE), this.forum.statuses);
     }
 
     @Test

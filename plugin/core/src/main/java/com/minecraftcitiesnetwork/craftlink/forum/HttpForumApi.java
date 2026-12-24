@@ -1,8 +1,10 @@
 package com.minecraftcitiesnetwork.craftlink.forum;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.minecraftcitiesnetwork.craftlink.Stopping;
+import com.minecraftcitiesnetwork.craftlink.punishment.ActionAnswer;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -21,6 +23,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
 public final class HttpForumApi implements ForumApi {
 
     private static final String ALREADY_LINKED = "craftlink_already_linked";
+    private static final String APPEALS_OFF = "craftlink_appeals_off";
     private static final String LEASE_NOT_HELD = "craftlink_lease_not_held";
     private static final String NOT_HELD = "craftlink_job_not_held";
     // XenForo's codes for a missing or unknown key. A missing key comes back as 400, not 401.
@@ -43,6 +47,10 @@ public final class HttpForumApi implements ForumApi {
     private volatile boolean batch;
     // The same for punishments.
     private volatile boolean punishments;
+    // For staff actions.
+    private volatile boolean actions;
+    // For the codes on the ban screen, whether or not appeals are turned on.
+    private volatile boolean appeals;
 
     /**
      * @param http built with HTTP/1.1, so no server is offered an h2c upgrade it may reject
@@ -64,25 +72,34 @@ public final class HttpForumApi implements ForumApi {
         Handshake handshake = ForumJson.handshake(send("GET", "handshake", null).successBody());
         this.batch = handshake.batch();
         this.punishments = handshake.punishments();
+        this.actions = handshake.actions();
+        this.appeals = handshake.appeals();
         return handshake;
     }
 
     @Override
     public @NotNull LinkCodeOutcome requestLinkCode(@NotNull UUID player, @NotNull String name) {
-        JsonObject body = new JsonObject();
-        body.addProperty("uuid", player.toString());
-        body.addProperty("name", name);
-        Reply reply = send("POST", "link-codes", body);
+        Reply reply = send("POST", "link-codes", playerBody(player, name));
         return reply.expectedError(409, ALREADY_LINKED)
                 .<LinkCodeOutcome>map(error -> new LinkCodeOutcome.AlreadyLinked(
                         error.params().getOrDefault("forum_username", "")))
                 .orElseGet(() -> new LinkCodeOutcome.Issued(ForumJson.linkCodeUrl(reply.successBody())));
     }
 
+    private static @NotNull JsonObject playerBody(@NotNull UUID player, @NotNull String name) {
+        JsonObject body = new JsonObject();
+        body.addProperty("uuid", player.toString());
+        body.addProperty("name", name);
+        return body;
+    }
+
     @Override
-    public @NotNull ClaimedJobs claimJobs(int limit) {
+    public @NotNull ClaimedJobs claimJobs(int limit, @NotNull Set<String> types) {
         JsonObject body = new JsonObject();
         body.addProperty("limit", limit);
+        if (this.actions) {
+            body.add("types", array(types));
+        }
         return ForumJson.claim(send("POST", "jobs/claim", body).successBody());
     }
 
@@ -141,6 +158,10 @@ public final class HttpForumApi implements ForumApi {
         body.addProperty("players_online", status.playersOnline());
         body.addProperty("players_max", status.playersMax());
         body.addProperty("instance_id", instance.toString());
+        // A report without the field says that this server can do none.
+        if (this.actions && !status.actions().isEmpty()) {
+            body.add("actions", array(status.actions()));
+        }
         return ForumJson.sharedKey(send("POST", "servers/status", body).successBody());
     }
 
@@ -164,6 +185,39 @@ public final class HttpForumApi implements ForumApi {
         JsonObject body = new JsonObject();
         body.addProperty("reason", reason);
         send("POST", "jobs/" + jobId + "/fail", body).successUnless(404, NOT_HELD);
+    }
+
+    @Override
+    public void answer(long jobId, @NotNull ActionAnswer answer) {
+        JsonObject body = new JsonObject();
+        body.addProperty("code", answer.code().wireName());
+        body.addProperty("reason", answer.refusal() == null ? null : answer.refusal().wireName());
+        body.add("warnings", sortedArray(
+                answer.warnings().stream().map(ActionAnswer.Warning::wireName).collect(Collectors.toSet())));
+        PunishmentRecord now = answer.now();
+        if (now == null) {
+            body.add("punishment", JsonNull.INSTANCE);
+        } else {
+            JsonObject punishment = new JsonObject();
+            punishment.addProperty("reason", now.reason());
+            punishment.addProperty("ends_at", seconds(now.endsAt()));
+            punishment.addProperty("lifted", now.lifted());
+            body.add("punishment", punishment);
+        }
+        send("POST", "jobs/" + jobId + "/result", body).successUnless(404, NOT_HELD);
+    }
+
+    @Override
+    public @NotNull Optional<AppealCode> requestAppealCode(@NotNull UUID player, @NotNull String name,
+                                                           @NotNull Duration limit) {
+        if (!this.appeals) {
+            return Optional.empty();
+        }
+        Reply reply = send("POST", "appeal-codes", playerBody(player, name),
+                limit.compareTo(this.timeout) < 0 ? limit : this.timeout);
+        // Checked first: any other refusal with a code is about the API key.
+        return reply.expectedError(403, APPEALS_OFF).isPresent() ? Optional.empty()
+                : Optional.of(ForumJson.appealCode(reply.successBody()));
     }
 
     @Override
@@ -244,6 +298,11 @@ public final class HttpForumApi implements ForumApi {
     }
 
     private @NotNull Reply send(@NotNull String method, @NotNull String path, @Nullable JsonObject body) {
+        return send(method, path, body, this.timeout);
+    }
+
+    private @NotNull Reply send(@NotNull String method, @NotNull String path, @Nullable JsonObject body,
+                                @NotNull Duration limit) {
         ForumConnection target = this.connection.get();
         HttpRequest.Builder request;
         try {
@@ -265,12 +324,12 @@ public final class HttpForumApi implements ForumApi {
         CompletableFuture<HttpResponse<String>> exchange =
                 this.http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString());
         try {
-            HttpResponse<String> response = exchange.get(this.timeout.toNanos(), TimeUnit.NANOSECONDS);
+            HttpResponse<String> response = exchange.get(limit.toNanos(), TimeUnit.NANOSECONDS);
             return new Reply(response.statusCode(), response.body(), retryAfter(response));
         } catch (TimeoutException ex) {
             exchange.cancel(true);
             throw new ForumException(ForumException.Kind.UNREACHABLE,
-                    "No complete reply from " + target.baseUrl() + " within " + this.timeout.toMillis() + " ms", ex);
+                    "No complete reply from " + target.baseUrl() + " within " + limit.toMillis() + " ms", ex);
         } catch (ExecutionException ex) {
             throw new ForumException(ForumException.Kind.UNREACHABLE,
                     "Can't reach " + target.baseUrl() + ": " + ex.getCause(), ex.getCause());
@@ -288,10 +347,14 @@ public final class HttpForumApi implements ForumApi {
                 .orElse(null);
     }
 
+    /** Sorted, so the same report always has the same body. */
     private static @NotNull JsonArray sortedArray(@NotNull Set<String> values) {
+        return array(new TreeSet<>(values));
+    }
+
+    private static @NotNull JsonArray array(@NotNull Set<String> values) {
         JsonArray array = new JsonArray();
-        // Sorted, so the same report always has the same body.
-        new TreeSet<>(values).forEach(array::add);
+        values.forEach(array::add);
         return array;
     }
 

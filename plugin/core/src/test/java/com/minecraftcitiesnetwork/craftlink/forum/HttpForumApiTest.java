@@ -3,6 +3,7 @@ package com.minecraftcitiesnetwork.craftlink.forum;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.minecraftcitiesnetwork.craftlink.ContractSamples;
+import com.minecraftcitiesnetwork.craftlink.punishment.ActionAnswer;
 import com.minecraftcitiesnetwork.craftlink.punishment.HistoryCursor;
 import com.minecraftcitiesnetwork.craftlink.punishment.OpenPunishment;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
@@ -12,11 +13,14 @@ import java.net.ServerSocket;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +32,8 @@ class HttpForumApiTest {
     private static final UUID NOTCH = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
     private static final UUID JEB = UUID.fromString("853c80ef-3c37-49fd-aa49-938b674adae6");
     private static final UUID INSTANCE = UUID.fromString("5b4c7f0e-2d2a-4f8e-9a51-3c1e7b2f6d90");
+
+    private static final Set<String> OLD_TYPES = Set.of("linked", "unlinked", "resync");
 
     private FakeForumServer server;
     private HttpForumApi api;
@@ -198,7 +204,7 @@ class HttpForumApiTest {
     void claimingSendsTheLimitAndReadsTheJobs() {
         this.server.respond(200, ContractSamples.read("jobs-claim.response.json"));
 
-        Assertions.assertEquals(2, this.api.claimJobs(20).jobs().size());
+        Assertions.assertEquals(2, this.api.claimJobs(20, OLD_TYPES).jobs().size());
         FakeForumServer.Request request = this.server.onlyRequest();
         Assertions.assertEquals("api/craftlink/jobs/claim", request.route());
         Assertions.assertEquals(JsonParser.parseString(ContractSamples.read("jobs-claim.request.json")),
@@ -355,7 +361,7 @@ class HttpForumApiTest {
     void aStatusReportSendsTheContractBodyAndReadsTheReply() {
         this.server.respond(200, ContractSamples.read("servers-status.response.json"));
 
-        Assertions.assertFalse(this.api.reportStatus(new ServerStatus(12, 100), INSTANCE));
+        Assertions.assertFalse(this.api.reportStatus(new ServerStatus(12, 100, Set.of()), INSTANCE));
 
         FakeForumServer.Request request = this.server.onlyRequest();
         Assertions.assertEquals("api/craftlink/servers/status", request.route());
@@ -368,14 +374,14 @@ class HttpForumApiTest {
     void aStatusReplyCanSayTheKeyIsShared() {
         this.server.respond(200, ContractSamples.read("servers-status.shared-key.response.json"));
 
-        Assertions.assertTrue(this.api.reportStatus(new ServerStatus(12, 100), INSTANCE));
+        Assertions.assertTrue(this.api.reportStatus(new ServerStatus(12, 100, Set.of()), INSTANCE));
     }
 
     @Test
     void aStatusReplyWithoutTheSharedKeyFieldMeansItIsNotShared() {
         this.server.respond(200, "{\"success\": true}");
 
-        Assertions.assertFalse(this.api.reportStatus(new ServerStatus(12, 100), INSTANCE));
+        Assertions.assertFalse(this.api.reportStatus(new ServerStatus(12, 100, Set.of()), INSTANCE));
     }
 
     @Test
@@ -383,7 +389,148 @@ class HttpForumApiTest {
         this.server.respond(200, "{\"success\": true, \"shared_key\": \"yes\"}");
 
         Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE,
-                failureKind(() -> this.api.reportStatus(new ServerStatus(12, 100), INSTANCE)));
+                failureKind(() -> this.api.reportStatus(new ServerStatus(12, 100, Set.of()), INSTANCE)));
+    }
+
+    @Test
+    void theHandshakeSaysWhetherTheForumTakesActionsAndAppeals() {
+        this.server.respond(200, ContractSamples.read("handshake.response.json"));
+        Handshake handshake = this.api.handshake();
+        Assertions.assertTrue(handshake.actions() && handshake.appeals());
+
+        this.server.respond(200, "{\"api_version\": 1, \"server_name\": \"Survival\", \"features\": [\"batch\"]}");
+        handshake = this.api.handshake();
+        Assertions.assertFalse(handshake.actions() || handshake.appeals());
+    }
+
+    @Test
+    void aClaimWithTypesSendsTheContractBody() {
+        connect();
+        this.server.respond(200, ContractSamples.read("jobs-claim.actions.response.json"));
+        Set<String> types = new LinkedHashSet<>(
+                List.of("linked", "unlinked", "resync", "punishment_action", "deportation_action"));
+
+        Assertions.assertEquals(2, this.api.claimJobs(20, types).jobs().size());
+
+        assertBody("jobs-claim.types.request.json");
+    }
+
+    @Test
+    void aStatusReportWithActionsSendsTheContractBody() {
+        connect();
+        this.server.respond(200, ContractSamples.read("servers-status.response.json"));
+
+        this.api.reportStatus(new ServerStatus(12, 100, new LinkedHashSet<>(List.of("punishment", "deportation"))), INSTANCE);
+
+        assertBody("servers-status.actions.request.json");
+    }
+
+    @Test
+    void aStatusReportWithoutActionsLeavesThemOut() {
+        connect();
+        this.server.respond(200, ContractSamples.read("servers-status.response.json"));
+
+        this.api.reportStatus(new ServerStatus(12, 100, Set.of()), INSTANCE);
+
+        assertBody("servers-status.request.json");
+    }
+
+    @Test
+    void aForumWithoutActionsIsSentNeitherTypesNorActions() {
+        this.server.respond(200, ContractSamples.read("jobs-claim.response.json"));
+        this.api.claimJobs(20, OLD_TYPES);
+        assertBody("jobs-claim.request.json");
+
+        this.server.respond(200, ContractSamples.read("servers-status.response.json"));
+        this.api.reportStatus(new ServerStatus(12, 100, Set.of("punishment")), INSTANCE);
+        assertBody("servers-status.request.json");
+    }
+
+    @Test
+    void eachAnswerSendsItsContractBody() {
+        this.server.respond(200, ContractSamples.read("jobs-result.response.json"));
+
+        this.api.answer(91, new ActionAnswer(ActionAnswer.Code.DONE, null, Set.of(),
+                now("Griefing at spawn", Instant.ofEpochSecond(1801353600), false)));
+        Assertions.assertEquals("api/craftlink/jobs/91/result", this.server.lastRequest().route());
+        assertBody("jobs-result.request.json");
+
+        this.api.answer(91, new ActionAnswer(ActionAnswer.Code.REFUSED, ActionAnswer.Refusal.CHANGED_SINCE, Set.of(),
+                now("Griefing", null, false)));
+        assertBody("jobs-result.refused.request.json");
+
+        this.api.answer(91, new ActionAnswer(ActionAnswer.Code.DONE, null, Set.of(ActionAnswer.Warning.GROUP_NOT_REMOVED),
+                now("Griefing", null, true)));
+        assertBody("jobs-result.warning.request.json");
+
+        this.api.answer(91, new ActionAnswer(ActionAnswer.Code.REFUSED, ActionAnswer.Refusal.NOT_FOUND, Set.of(), null));
+        assertBody("jobs-result.gone.request.json");
+    }
+
+    @Test
+    void anAnswerToAnActionAnotherServerHoldsIsNotAnError() {
+        this.server.respond(404, errorBody("craftlink_job_not_held"));
+
+        Assertions.assertDoesNotThrow(() -> this.api.answer(91,
+                new ActionAnswer(ActionAnswer.Code.ALREADY_LIFTED, null, Set.of(), null)));
+    }
+
+    @Test
+    void anAnswerTheForumRefusesIsAFailure() {
+        this.server.respond(400, errorBody("craftlink_invalid_result"));
+
+        Assertions.assertEquals(ForumException.Kind.BAD_RESPONSE, failureKind(() -> this.api.answer(91,
+                new ActionAnswer(ActionAnswer.Code.ALREADY_LIFTED, null, Set.of(), null))));
+    }
+
+    @Test
+    void anAppealCodeRequestSendsTheContractBody() {
+        connect();
+        this.server.respond(200, ContractSamples.read("appeal-codes.response.json"));
+
+        Assertions.assertEquals(Optional.of(new AppealCode("https://forum.example.com/appeals/", "KXWT-4H7R")),
+                this.api.requestAppealCode(NOTCH, "Notch", Duration.ofSeconds(3)));
+
+        Assertions.assertEquals("api/craftlink/appeal-codes", this.server.lastRequest().route());
+        assertBody("appeal-codes.request.json");
+    }
+
+    @Test
+    void appealsTurnedOffIsAnAnswerNotARejectedKey() {
+        connect();
+        this.server.respond(403, ContractSamples.read("appeal-codes.off.response.json"));
+
+        Assertions.assertEquals(Optional.empty(), this.api.requestAppealCode(NOTCH, "Notch", Duration.ofSeconds(3)));
+    }
+
+    @Test
+    void aForumWithoutAppealsIsNeverAskedForACode() {
+        Assertions.assertEquals(Optional.empty(), this.api.requestAppealCode(NOTCH, "Notch", Duration.ofSeconds(3)));
+
+        Assertions.assertTrue(this.server.requests.isEmpty());
+    }
+
+    @Test
+    void theAppealCodeRequestEndsAtItsOwnLimit() {
+        connect();
+        this.server.respond(200, ContractSamples.read("appeal-codes.response.json"));
+        this.server.stallBody(5000);
+
+        long started = System.nanoTime();
+        Assertions.assertEquals(ForumException.Kind.UNREACHABLE,
+                failureKind(() -> this.api.requestAppealCode(NOTCH, "Notch", Duration.ofMillis(300))));
+        Assertions.assertTrue(Duration.ofNanos(System.nanoTime() - started).toMillis() < 3000);
+    }
+
+    private static @NotNull PunishmentRecord now(@NotNull String reason, @Nullable Instant endsAt, boolean lifted) {
+        return new PunishmentRecord(41, PunishmentType.BAN, NOTCH, null, reason, null, null, Instant.EPOCH, endsAt, lifted,
+                null, null, null, true);
+    }
+
+    /** Checks the last request's body against a contract sample. */
+    private void assertBody(@NotNull String sample) {
+        Assertions.assertEquals(JsonParser.parseString(ContractSamples.read(sample)),
+                JsonParser.parseString(this.server.lastRequest().body()));
     }
 
     @Test

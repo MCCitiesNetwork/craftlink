@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.craftlink;
 
+import com.minecraftcitiesnetwork.craftlink.forum.AppealCode;
 import com.minecraftcitiesnetwork.craftlink.forum.ClaimedJobs;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumApi;
 import com.minecraftcitiesnetwork.craftlink.forum.ForumException;
@@ -14,15 +15,18 @@ import com.minecraftcitiesnetwork.craftlink.forum.PunishmentLease;
 import com.minecraftcitiesnetwork.craftlink.forum.PunishmentReply;
 import com.minecraftcitiesnetwork.craftlink.forum.PunishmentResult;
 import com.minecraftcitiesnetwork.craftlink.forum.ServerStatus;
+import com.minecraftcitiesnetwork.craftlink.punishment.ActionAnswer;
 import com.minecraftcitiesnetwork.craftlink.punishment.HistoryCursor;
 import com.minecraftcitiesnetwork.craftlink.punishment.OpenPunishment;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -40,7 +44,7 @@ public final class FakeForumApi implements ForumApi {
 
     public static final Duration LEASE = Duration.ofSeconds(60);
 
-    public Supplier<Handshake> handshake = () -> new Handshake(1, "Survival", true, true);
+    public Supplier<Handshake> handshake = () -> new Handshake(1, "Survival", true, true, true, true);
     public Supplier<ClaimedJobs> claim = () -> claimed(List.of());
     public Supplier<LinkCodeOutcome> linkCode = failing(ForumException.Kind.SERVER_ERROR);
     /** Runs once per group batch, so it can throw for the whole batch. */
@@ -62,7 +66,16 @@ public final class FakeForumApi implements ForumApi {
     public int handshakeCalls;
     public int claimCalls;
     public final List<Integer> claimLimits = new ArrayList<>();
+    /** The types of each claim. */
+    public final List<Set<String>> claimTypes = new ArrayList<>();
     public int linkCodeCalls;
+    /** Runs before each answer is taken, so it can throw. */
+    public Consumer<Long> answerGate = jobId -> { };
+    /** Every answer the forum took, in order. */
+    public final List<Map.Entry<Long, ActionAnswer>> answers = new ArrayList<>();
+    public Supplier<Optional<AppealCode>> appealCode = Optional::empty;
+    /** The players codes were asked for. */
+    public final List<UUID> appealCodeRequests = Collections.synchronizedList(new ArrayList<>());
     public int groupBatches;
     public int completeBatches;
 
@@ -121,8 +134,9 @@ public final class FakeForumApi implements ForumApi {
     }
 
     @Override
-    public @NotNull ClaimedJobs claimJobs(int limit) {
+    public @NotNull ClaimedJobs claimJobs(int limit, @NotNull Set<String> types) {
         this.claimCalls++;
+        this.claimTypes.add(types);
         this.claimLimits.add(limit);
         return this.claim.get();
     }
@@ -159,6 +173,18 @@ public final class FakeForumApi implements ForumApi {
     public void fail(long jobId, @NotNull String reason) {
         this.failReply.run();
         this.failed.put(jobId, reason);
+    }
+
+    @Override
+    public void answer(long jobId, @NotNull ActionAnswer answer) {
+        this.answerGate.accept(jobId);
+        this.answers.add(Map.entry(jobId, answer));
+    }
+
+    @Override
+    public @NotNull Optional<AppealCode> requestAppealCode(@NotNull UUID player, @NotNull String name, @NotNull Duration limit) {
+        this.appealCodeRequests.add(player);
+        return this.appealCode.get();
     }
 
     /** A lease as the forum would give it: with the last cursor sent, and a full read until a batch ended it. */

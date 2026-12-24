@@ -9,8 +9,11 @@ import com.minecraftcitiesnetwork.craftlink.job.JobDispatcher;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,12 +50,15 @@ public final class Poller {
      * full request to report it, so the report lands while this server still holds the job.
      */
     public static final Duration LEASE_MARGIN = ForumApi.REQUEST_TIMEOUT.plusSeconds(5);
+    /** The job types every version of this plugin takes. */
+    private static final List<String> LINK_JOBS = List.of("linked", "unlinked", "resync");
     static final String REPORTS_NOT_LANDING = "job reports aren't getting through to the forum";
 
     private final ForumApi forum;
     private final JobDispatcher dispatcher;
     private final List<FollowUp> followUps;
     private final Backoff backoff;
+    private final Supplier<Set<String>> actions;
     private final Clock clock;
     private final Logger logger;
 
@@ -62,16 +68,21 @@ public final class Poller {
     private volatile boolean stopping;
     // Set from the handshake. Only used on the CraftLink thread.
     private int claimLimit = CLAIM_LIMIT;
+    private boolean forumHasActions;
     // What holds sync up right now, or null. Written on the CraftLink thread, read by /craftlink status.
     private volatile @Nullable String heldUpBy;
 
-    /** @param followUps work run in order after the jobs of each connected cycle; a failure to reach the forum throws */
+    /**
+     * @param followUps work run in order after the jobs of each connected cycle; a failure to reach the forum throws
+     * @param actions the staff actions this server can carry out, as in {@code PunishmentRegistry.actions()}; read for each claim
+     */
     public Poller(@NotNull ForumApi forum, @NotNull JobDispatcher dispatcher, @NotNull List<FollowUp> followUps,
-                  @NotNull Backoff backoff, @NotNull Clock clock, @NotNull Logger logger) {
+                  @NotNull Backoff backoff, @NotNull Supplier<Set<String>> actions, @NotNull Clock clock, @NotNull Logger logger) {
         this.forum = forum;
         this.dispatcher = dispatcher;
         this.followUps = List.copyOf(followUps);
         this.backoff = backoff;
+        this.actions = actions;
         this.clock = clock;
         this.logger = logger;
     }
@@ -91,6 +102,7 @@ public final class Poller {
         }
         this.serverName = handshake.serverName();
         this.claimLimit = handshake.batch() ? CLAIM_LIMIT : CLAIM_LIMIT_WITHOUT_BATCH;
+        this.forumHasActions = handshake.actions();
         this.state = ConnectionStatus.State.CONNECTED;
         return true;
     }
@@ -209,7 +221,7 @@ public final class Poller {
     private boolean claimAndRun() {
         // Read before the claim is sent, so the deadline errs early, never late.
         Instant claimedAt = this.clock.instant();
-        ClaimedJobs claimed = this.forum.claimJobs(this.claimLimit);
+        ClaimedJobs claimed = this.forum.claimJobs(this.claimLimit, jobTypes());
         if (claimed.lease().compareTo(LEASE_MARGIN) <= 0) {
             throw new ForumException(ForumException.Kind.BAD_RESPONSE, "The forum holds jobs for "
                     + claimed.lease().toSeconds() + " seconds, which leaves no time to run them. It must be over "
@@ -219,6 +231,14 @@ public final class Poller {
         // Stopping, or out of lease: the rest are left for later, but the group and status reports still go out.
         this.dispatcher.run(claimed.jobs(), deadline, () -> !this.stopping && this.clock.instant().isBefore(deadline));
         return claimed.jobs().size() >= this.claimLimit;
+    }
+
+    private @NotNull Set<String> jobTypes() {
+        Set<String> types = new LinkedHashSet<>(LINK_JOBS);
+        if (this.forumHasActions) {
+            this.actions.get().forEach(action -> types.add(action + "_action"));
+        }
+        return types;
     }
 
     /** Keeps what holds sync up for the status, and logs when it starts once and when it ends once. */

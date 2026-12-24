@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -37,6 +38,7 @@ class PollerTest {
     private final List<Long> handled = new ArrayList<>();
     private final List<Instant> deadlines = new ArrayList<>();
     private final List<String> followUpsRun = new ArrayList<>();
+    private Set<String> actions = Set.of();
     private Poller.FollowUp followUp = stopping -> {
         this.followUpsRun.add("follow-up");
         return false;
@@ -70,7 +72,7 @@ class PollerTest {
 
     @Test
     void aDifferentApiVersionIsRefusedAndNamesBothVersions() {
-        this.forum.handshake = () -> new Handshake(2, "Survival", true, true);
+        this.forum.handshake = () -> new Handshake(2, "Survival", true, true, true, true);
 
         this.poller.pollOnce();
 
@@ -87,7 +89,7 @@ class PollerTest {
         Assertions.assertEquals(ConnectionStatus.State.NOT_CONNECTED, this.poller.state());
         Assertions.assertEquals(0, this.forum.claimCalls);
 
-        this.forum.handshake = () -> new Handshake(1, "Survival", true, true);
+        this.forum.handshake = () -> new Handshake(1, "Survival", true, true, true, true);
         this.poller.pollOnce();
 
         Assertions.assertEquals(ConnectionStatus.State.CONNECTED, this.poller.state());
@@ -252,7 +254,7 @@ class PollerTest {
                 stopping -> {
                     ran.add("status");
                     return false;
-                }), new Backoff(() -> 10), Clock.fixed(NOW, ZoneOffset.UTC), this.log.logger);
+                }), new Backoff(() -> 10), Set::of, Clock.fixed(NOW, ZoneOffset.UTC), this.log.logger);
 
         List<Long> delays = List.of(outage.pollOnce(), outage.pollOnce());
 
@@ -285,7 +287,7 @@ class PollerTest {
 
     @Test
     void aForumWithoutBatchCallsIsClaimedFromInSmallerBatches() {
-        this.forum.handshake = () -> new Handshake(1, "Survival", false, true);
+        this.forum.handshake = () -> new Handshake(1, "Survival", false, true, true, true);
         this.forum.claim = () -> FakeForumApi.claimed(
                 IntStream.range(0, Poller.CLAIM_LIMIT_WITHOUT_BATCH).mapToObj(PollerTest::job).toList());
 
@@ -471,7 +473,7 @@ class PollerTest {
         Poller backingOff = new Poller(this.forum, new JobDispatcher(this.forum, Map.of(), Map.of(), this.log.logger),
                 List.of(stopping -> true, stopping -> {
                     throw new ForumException(ForumException.Kind.UNREACHABLE, "down");
-                }), new Backoff(() -> 10), Clock.fixed(NOW, ZoneOffset.UTC), this.log.logger);
+                }), new Backoff(() -> 10), Set::of, Clock.fixed(NOW, ZoneOffset.UTC), this.log.logger);
 
         Assertions.assertEquals(20, backingOff.pollOnce());
     }
@@ -479,6 +481,26 @@ class PollerTest {
     @Test
     void aBatchClaimsAsManyJobsAsTheForumAllows() {
         Assertions.assertEquals(ForumApi.BATCH_LIMIT, Poller.CLAIM_LIMIT);
+    }
+
+    @Test
+    void aClaimAsksForTheActionsThisServerCanDoNow() {
+        this.poller.pollOnce();
+        this.actions = Set.of("punishment");
+        this.poller.pollOnce();
+
+        Assertions.assertEquals(List.of(Set.of("linked", "unlinked", "resync"),
+                Set.of("linked", "unlinked", "resync", "punishment_action")), this.forum.claimTypes);
+    }
+
+    @Test
+    void aForumWithoutActionsIsOfferedNone() {
+        this.forum.handshake = () -> new Handshake(1, "Survival", true, true, false, true);
+        this.actions = Set.of("punishment", "deportation");
+
+        this.poller.pollOnce();
+
+        Assertions.assertEquals(List.of(Set.of("linked", "unlinked", "resync")), this.forum.claimTypes);
     }
 
     @Test
@@ -542,7 +564,7 @@ class PollerTest {
     void aReconnectAfterARejectedKeyConnects() {
         this.forum.handshake = FakeForumApi.failing(ForumException.Kind.KEY_REJECTED);
         this.poller.pollOnce();
-        this.forum.handshake = () -> new Handshake(1, "Survival", true, true);
+        this.forum.handshake = () -> new Handshake(1, "Survival", true, true, true, true);
 
         this.poller.reconnect();
         this.poller.pollOnce();
@@ -554,7 +576,7 @@ class PollerTest {
     /** A poller whose "linked" jobs go to this handler, with one follow-up and a 10-second base interval. */
     private @NotNull Poller poller(@NotNull JobHandler linked, @NotNull Clock clock) {
         return new Poller(this.forum, new JobDispatcher(this.forum, Map.of("linked", linked), Map.of(), this.log.logger),
-                List.of(stopping -> this.followUp.run(stopping)), new Backoff(() -> 10), clock, this.log.logger);
+                List.of(stopping -> this.followUp.run(stopping)), new Backoff(() -> 10), () -> this.actions, clock, this.log.logger);
     }
 
     private static @NotNull Job job(long id) {
