@@ -1,0 +1,18 @@
+{
+  "votes": [
+    {
+      "id": "3f0c2a52-7f0e-4c53-9d0a-5b8f0f7f6c11",
+      "uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+      "name": "Notch",
+      "site": "PlanetMinecraft.com",
+      "voted_at": 1798162345
+    },
+    {
+      "id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+      "uuid": "00000000-0000-0000-0009-01f5e1c2d3a4",
+      "name": ".BedrockSteve",
+      "site": "MineRank",
+      "voted_at": 1798162350
+    }
+  ]
+}

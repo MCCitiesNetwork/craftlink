@@ -18,7 +18,7 @@ Message texts in the samples are only examples. The contract fixes the keys and 
 
 Checks the key and reports the versions. The plugin calls it on start and on reload, and works only when `api_version` matches its own.
 
-`features` lists what the forum offers beyond version 1's first calls. A forum without the list offers none of them. `batch` means `POST players/groups-batch` and `POST jobs/complete-batch` exist; without it, the plugin makes the single calls instead. `punishments` means the three `punishments/` calls exist; without it, the plugin sends no punishments. `actions` means `POST jobs/{id}/result` exists, and that claims and status reports take the fields for staff actions; without it, the plugin offers none. `appeals` means `POST appeal-codes` exists. It is listed even while appeals are turned off.
+`features` lists what the forum offers beyond version 1's first calls. A forum without the list offers none of them. `batch` means `POST players/groups-batch` and `POST jobs/complete-batch` exist; without it, the plugin makes the single calls instead. `punishments` means the three `punishments/` calls exist; without it, the plugin sends no punishments. `actions` means `POST jobs/{id}/result` exists, and that claims and status reports take the fields for staff actions; without it, the plugin offers none. `appeals` means `POST appeal-codes` exists. It is listed even while appeals are turned off. `votes` means `POST votes/batch` exists; without it, the plugin keeps its votes for later.
 
 - Response: `handshake.response.json`
 
@@ -177,6 +177,19 @@ Asks what to show a banned player on the ban screen. Needs the `appeals` feature
 - Response: `appeal-codes.response.json`; already linked, `appeal-codes.linked.response.json`
 - While appeals are turned off: 403 with code `craftlink_appeals_off`. Sample: `appeal-codes.off.response.json`
 - Invalid input: 400 with code `craftlink_invalid_uuid` or `craftlink_invalid_name`.
+
+### `POST votes/batch`
+
+Reports votes from vote sites, 1 to 50 of them. Needs the `votes` feature.
+
+- `id` is a UUID the server makes for each vote. The same `id` counts once, so a request can be repeated safely.
+- `uuid` and `name` as for link codes. The server finds the UUID; a vote for a player it can't find isn't sent.
+- `site` is the name the vote site gave, 1 to 100 characters. `voted_at` is when the server received the vote, a Unix time of 1 or more. A later time than now counts as now.
+- A second vote by the same player on the same site within an hour isn't counted. Its `code` is null all the same.
+- The voter's IP address is never sent.
+- Request: `votes-batch.request.json`
+- Response: `votes-batch.response.json`. `results` has one item per vote, in the order sent: the `id` as sent, and `code`. `code` is null when the server is done with the vote, `craftlink_invalid_uuid` (`uuid`), `craftlink_invalid_vote` (anything else that is wrong), or `craftlink_report_failed` when storing failed on the forum, which is written to its error log. Only the last is worth sending again.
+- When `votes` isn't a list of 1 to 50 items: 400 with code `craftlink_invalid_batch`.
 
 ### Any endpoint
 
