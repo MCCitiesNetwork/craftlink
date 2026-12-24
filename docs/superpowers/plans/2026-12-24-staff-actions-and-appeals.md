@@ -23,7 +23,7 @@
 | What a server can do (`actions`) | `punishment`, `deportation` |
 | Action | `lift`, `change` |
 | Answer `code` | `done`, `already_lifted`, `refused` |
-| Refusal `reason` | `expired`, `not_found`, `changed_since`, `is_deportation`, `not_deported`, `mute_not_active`, `invalid`, `failed` |
+| Refusal `reason` | `expired`, `not_found`, `changed_since`, `is_deportation`, `not_deported`, `mute_not_active`, `mute_unknown`, `invalid`, `failed` |
 | `warnings` | `mute_not_ended`, `mute_not_updated`, `group_not_removed`, `other` |
 | Limits | reason 256 characters, 173 for a deportation; 15 minutes for an action |
 
@@ -48,12 +48,14 @@ What a person is most likely to run into, and the task that tests it:
 | Sample | Content |
 |---|---|
 | `handshake.response.json` | `features`: `["batch", "punishments", "actions", "appeals"]` |
-| `jobs-claim.request.json` | gains `"types": ["linked", "unlinked", "resync", "punishment_action", "deportation_action"]` |
+| `jobs-claim.types.request.json` | the plain claim, with `"types": ["linked", "unlinked", "resync", "punishment_action", "deportation_action"]` |
 | `jobs-claim.actions.response.json` | the two jobs below |
 | `jobs-result.request.json` | `{"code": "done", "reason": null, "warnings": [], "punishment": {"reason": "Griefing at spawn", "ends_at": 1801353600, "lifted": false}}` |
 | `jobs-result.refused.request.json` | `{"code": "refused", "reason": "changed_since", "warnings": [], "punishment": {"reason": "Griefing", "ends_at": null, "lifted": false}}` |
+| `jobs-result.warning.request.json` | `done`, with `group_not_removed` |
+| `jobs-result.gone.request.json` | `refused`, `not_found`, with `punishment` null |
 | `jobs-result.response.json` | `{"success": true}` |
-| `servers-status.request.json` | gains `"actions": ["punishment", "deportation"]` |
+| `servers-status.actions.request.json` | the plain report, with `"actions": ["punishment", "deportation"]`. The two plain samples stay as they are, for older plugins. |
 | `appeal-codes.request.json` | `{"uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5", "name": "Notch"}` |
 | `appeal-codes.response.json` | `{"url": "https://forum.example.com/appeals/", "code": "KXWT-4H7R", "expires_at": 1798763400}` |
 | `appeal-codes.linked.response.json` | the same with `code` and `expires_at` null |
@@ -78,7 +80,7 @@ What a person is most likely to run into, and the task that tests it:
 
 ## Task 2: Tables, options, permissions and the upgrade
 
-**Files:** `Setup.php`, `_data/{permissions,options,phrases,content_type_fields,code_event_listeners}.xml`, `dev/phrases.json`, `TestCase.php` and `reset.sh` (clear the new tables), `install.spec.js`, `uninstall_check.sh`
+**Files:** `Setup.php`, `_data/{permissions,options,phrases}.xml`, `dev/phrases.json`, `TestCase.php` and `reset.sh` (clear the new tables), `install.spec.js`, `uninstall_check.sh`
 
 Tables, all prefixed `xf_mcn_craftlink_`. Every row about a punishment has `source` varchar 20, `source_id` bigint, and the copy: `punishment_type`, `minecraft_uuid`, `minecraft_name`, `reason`, `start_date`, `end_date`, typed as in `punishment`.
 
@@ -97,6 +99,8 @@ Changed tables: `punishment` gains `lifted_by_user_id` int default 0 and `lifted
 - Permissions in `mcnCraftlinkModerator`: `liftPunishments`, `changePunishmentReason`, `changePunishmentEnd`, `handleAppeals`. They are only declared. Setup never grants them, and never calls `applyPunishmentPermissions` again, which would undo an admin's choices.
 - Options: `mcnCraftlinkAppeals` (onoff, 0), `mcnCraftlinkAppealCooldown` (spinbox, 0 to 365, 14, days).
 - `upgrade30070Step1` and `installStep1` share `createActionTables()`, `createAppealTables()` and `alterForActions()`. Uninstalling drops the tables and calls `uninstallContentTypeData(['mcn_craftlink_action', 'mcn_craftlink_appeal'])`.
+
+- The content types and the listener are registered in Tasks 4 and 5, with the classes they name.
 
 - [ ] `install.spec.js`: 14 tables exist; the new columns exist; nobody has any of the four permissions; both options have their defaults. It fails: the tables are missing.
 - [ ] Implement, build, and run `xf-addon:upgrade` with `--force` from 0.2.0. Don't uninstall first.
@@ -139,6 +143,10 @@ Punishment::getPendingAction(): ?Action
 | `already_lifted` | `already` | lifted, nobody credited, date left unknown |
 | `refused` | `refused` | unchanged |
 
+- An empty `expected` or `changes` must go out as `{}`, not `[]`. PHPUnit can't tell them apart, so `api_http.spec.js` checks the raw text.
+- Entities hold `source_id` and end dates with `'max' => PHP_INT_MAX`. XenForo's default stops at 2106. A test changes the end of a ban to 100 years from now.
+- `mergeCurrent()` and `mergeOld()` keep a deportation's whole reason when the report has only its shortened form: the first 172 or 171 UTF-16 units and `…`. Test it with a 200-character reason, and with a really changed one.
+- A change that leaves the reason alone neither sends it nor checks its length, in Change and in accepting an appeal. Test it with a 200-character deportation reason.
 - `mergeCurrent()` also clears `lifted_by_user_id` and `lifted_by_username` when it opens a punishment again.
 
 - [ ] `ActionRequestTest`:
@@ -327,7 +335,7 @@ interface DeportationActor {
     boolean deported(UUID player);
 }
 record DeportationAnswer(Outcome outcome, Set<Warning> warnings) {}
-// Outcome: DONE, NOT_DEPORTED, OTHER_DEPORTATION, MUTE_NOT_ACTIVE, RELEASE_PASSED, FAILED, NO_ANSWER
+// Outcome: DONE, NOT_DEPORTED, OTHER_DEPORTATION, MUTE_UNKNOWN, MUTE_NOT_ACTIVE, RELEASE_PASSED, FAILED, NO_ANSWER
 
 final class ActionHandler implements BatchJobHandler
 registry.punishmentActor(…); registry.deportationActor(…); Set<String> registry.actions();
@@ -342,6 +350,7 @@ record JobOutcome.Answered(ActionAnswer answer)
 |---|---|---|
 | `DONE` | check the mute, lift it if active; `done` | `done`, with warnings |
 | `NOT_DEPORTED`, `OTHER_DEPORTATION` | check the mute: lifted now is `done`, already gone is `already_lifted` | `refused`, `not_deported` |
+| `MUTE_UNKNOWN` | never touch the mute; `refused`, `mute_unknown` | the same |
 | `MUTE_NOT_ACTIVE` | | `refused`, `mute_not_active` |
 | `RELEASE_PASSED` | | `refused`, `invalid` |
 | `FAILED` | never touch the mute. Not deported and no active mute: `already_lifted`. Else `refused`, `failed` | `refused`, `failed`, unless the new values are there |
@@ -352,6 +361,7 @@ record JobOutcome.Answered(ActionAnswer answer)
   - `aLiftedPunishmentIsNeverChanged`: `change` isn't called
   - `aChangeAgainstOtherValuesIsRefused`, comparing only the changed fields
   - `aChangeAlreadyMadeIsDone`, without calling the source; a deportation is still sent on
+  - `aShortenedReasonCountsAsTheWholeOne`: a deportation's 200-character reason against its first 172 characters and `…`
   - `aTimeoutIsSettledByReadingAgain`, and is `LEFT` when that fails too
   - `aMuteThatIsADeportationIsRefused`: by wording without a labeller, and by the labeller
   - `badInputIsRefusedNotRetried`: 257 characters, a past end
@@ -413,6 +423,7 @@ public final class AppealCodes {
 
 - Every `DeportationActions` type stays in the new class. `DeportationModule` connects it on its own, after the labels, in its own `catch (LinkageError)`. With 2.2.2, or with the service missing, it logs one line, and labels carry on.
 - Complete on CraftLink's own executor, never on the main thread. Unknown outcomes are `FAILED`, and unknown warnings `OTHER`.
+- `DeportationApi` shows the result once a future completes with `DONE`, with the end cut to milliseconds. Compare ends in whole seconds.
 - Use `DeportationActions.MAX_REASON_LENGTH`, and a test that it equals the forum's 173.
 
 - [ ] Tests: each outcome and warning is mapped; a change of the reason keeps the release, and the reverse; permanent; no answer in 15 seconds; an interrupted wait; a missing class or service leaves the labeller registered.

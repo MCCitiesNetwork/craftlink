@@ -18,7 +18,7 @@ Message texts in the samples are only examples. The contract fixes the keys and 
 
 Checks the key and reports the versions. The plugin calls it on start and on reload, and works only when `api_version` matches its own.
 
-`features` lists what the forum offers beyond version 1's first calls. A forum without the list offers none of them. `batch` means `POST players/groups-batch` and `POST jobs/complete-batch` exist; without it, the plugin makes the single calls instead. `punishments` means the three `punishments/` calls exist; without it, the plugin sends no punishments.
+`features` lists what the forum offers beyond version 1's first calls. A forum without the list offers none of them. `batch` means `POST players/groups-batch` and `POST jobs/complete-batch` exist; without it, the plugin makes the single calls instead. `punishments` means the three `punishments/` calls exist; without it, the plugin sends no punishments. `actions` means `POST jobs/{id}/result` exists, and that claims and status reports take the fields for staff actions; without it, the plugin offers none. `appeals` means `POST appeal-codes` exists. It is listed even while appeals are turned off.
 
 - Response: `handshake.response.json`
 
@@ -36,8 +36,10 @@ Creates a one-time link code when a player types `/link`. The code lasts for the
 
 Claims queued work for this server. A claimed job is held for `lease_seconds` (60). If the server doesn't finish it in time, another server may claim it. `limit` is clamped to 1–50 and defaults to 20.
 
-- Request: `jobs-claim.request.json`
-- Response: `jobs-claim.response.json`, or `jobs-claim.empty.response.json` when there is nothing to do.
+- `types` is optional: the job types this server can do now. Without it, the forum hands out only `linked`, `unlinked` and `resync`, so an older plugin never gets a staff action. Types the forum doesn't know are ignored. Staff actions are handed out before other jobs.
+- Request: `jobs-claim.request.json`; with types, `jobs-claim.types.request.json`
+- Response: `jobs-claim.response.json`; with staff actions, `jobs-claim.actions.response.json`; `jobs-claim.empty.response.json` when there is nothing to do.
+- When `types` isn't a list of strings: 400 with code `craftlink_invalid_batch`.
 
 Job types:
 
@@ -46,8 +48,19 @@ Job types:
 | `linked` | A forum account was linked to this Minecraft account | `forum_user_id` (integer), `forum_username` (string) |
 | `unlinked` | A forum account was unlinked from this Minecraft account | `forum_user_id` (integer), `forum_username` (string) |
 | `resync` | The forum wants this player's groups reported again | empty |
+| `punishment_action` | Staff want this punishment lifted or changed | see below |
+| `deportation_action` | The same, for a deportation | see below |
 
 A server that gets a type it doesn't know reports it with `fail`.
+
+The payload of a staff action:
+
+- `source` and `id` name the punishment, as in `POST punishments/batch`. `type` is `ban`, `mute`, `warn` or `deportation`.
+- `action` is `lift` or `change`.
+- `changes` holds the new `reason`, the new `ends_at`, or both, and `expected` holds the values staff saw for the same fields. A field that is missing isn't changed. An `ends_at` of null means permanent. For a lift, both are empty objects.
+- `operator` is the staff member: `name` is their forum name, and `uuid` their linked Minecraft account, or null.
+
+A staff action is answered with `result`, not `complete`. A server that can't tell what happened reports nothing, and the job is handed out again when its lease runs out. The forum stops handing it out 15 minutes after staff asked.
 
 ### `POST jobs/{id}/complete`
 
@@ -71,6 +84,19 @@ Reports a job that couldn't be done. The job goes back in the queue. After 10 fa
 - Request: `job-fail.request.json`
 - Response: `job-fail.response.json`
 - When another server now holds the job: 404 with code `craftlink_job_not_held`, as for `complete`.
+
+### `POST jobs/{id}/result`
+
+Gives the final answer to a staff action. Needs the `actions` feature.
+
+- `code` is `done`, `already_lifted` (a lift found it lifted already) or `refused`.
+- `reason` says why it was refused, and is null otherwise: `expired`, `not_found`, `changed_since` (it has neither the expected value nor the new one), `is_deportation` (a mute that is a deportation, which this server can't act on as a mute), `not_deported`, `mute_not_active`, `mute_unknown` (the player is deported, but no mute is stored for it), `invalid` or `failed`.
+- `warnings` lists what was left over after `done`: `mute_not_ended`, `mute_not_updated`, `group_not_removed` or `other`.
+- `punishment` is how it is now: `reason`, `ends_at` (null when permanent) and `lifted`. It is null when the punishment is gone or couldn't be read.
+- Request: `jobs-result.request.json`; with a warning, `jobs-result.warning.request.json`; refused, `jobs-result.refused.request.json`; when the punishment is gone, `jobs-result.gone.request.json`
+- Response: `jobs-result.response.json`
+- An answer counts once, from the server that claimed the job last, even after its lease or the 15 minutes. Otherwise: 404 with code `craftlink_job_not_held`, as for `complete`, which the plugin treats as done.
+- Malformed request: 400 with code `craftlink_invalid_result`.
 
 ### `POST players/groups`
 
@@ -97,9 +123,10 @@ Reports this server's player counts. The plugin sends it when they change, and a
 - `players_online` and `players_max` are integers of 0 or more.
 - `instance_id` is a UUID the plugin makes each time it starts, and keeps through a reload. It is optional: without it the report is stored, and `shared_key` is always false.
 - `shared_key` is true when another running server also reports with this key. The forum sees this when another instance has reported since this instance's last report, within the last 5 minutes, and then answers true for 90 seconds after it last saw it. A restarted server is never flagged, because its old instance stops reporting. The forum writes the first report of a shared key in a while to its error log.
-- Request: `servers-status.request.json`
+- `actions` is optional: the staff actions this server can carry out now, `punishment`, `deportation` or both. The forum uses it to say when no server can act. A report without it clears it.
+- Request: `servers-status.request.json`; with actions, `servers-status.actions.request.json`
 - Response: `servers-status.response.json`; with a shared key, `servers-status.shared-key.response.json`
-- Invalid input, including an `instance_id` that isn't a UUID: 400 with code `craftlink_invalid_status`.
+- Invalid input, including an `instance_id` that isn't a UUID, or `actions` that isn't a list of strings: 400 with code `craftlink_invalid_status`.
 
 ### `POST punishments/lease`
 
@@ -138,6 +165,18 @@ Sends up to 50 punishments and up to 50 removals.
 - Request: `punishments-batch.request.json`
 - Response: `punishments-batch.response.json`. `results` has one item per punishment, in the order sent: the `id` as sent, and `code`. `code` is null when it was stored, `craftlink_invalid_punishment` (a bad type, date or ID), `craftlink_invalid_uuid`, or `craftlink_report_failed` when storing failed on the forum, which is written to its error log. Only the last is worth sending again. A request with one of those doesn't move the cursor or end a full read, whatever `cursor` and `history_end` say.
 - `punishments`, `removed`, `cursor` and `history_end` may each be left out or empty, but a request with none of them is malformed: 400 with code `craftlink_invalid_batch`.
+
+### `POST appeal-codes`
+
+Asks what to show a banned player on the ban screen. Needs the `appeals` feature.
+
+- `uuid` and `name` as for link codes.
+- `url` is the forum's Appeals page. `code` is eight characters with a hyphen in the middle, which the player types there, and `expires_at` is when it stops working. Asking again for the same player gives the same code with a later expiry.
+- When the player is already linked, `code` and `expires_at` are null, because logging in is enough.
+- Request: `appeal-codes.request.json`
+- Response: `appeal-codes.response.json`; already linked, `appeal-codes.linked.response.json`
+- While appeals are turned off: 403 with code `craftlink_appeals_off`. Sample: `appeal-codes.off.response.json`
+- Invalid input: 400 with code `craftlink_invalid_uuid` or `craftlink_invalid_name`.
 
 ### Any endpoint
 

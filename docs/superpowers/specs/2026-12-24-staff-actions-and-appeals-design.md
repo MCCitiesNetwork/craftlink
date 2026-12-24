@@ -99,7 +99,7 @@ If the server is shutting down, it stops waiting and reports nothing.
 **Deportations** go through Deportation 2.3.0, which is given the mute's ID so that an old page can't act on a newer deportation. It gets 15 seconds instead of 5, because it may wait behind the player's other changes.
 
 - **After a lift** that Deportation answers with `DONE`, `NOT_DEPORTED` or `OTHER_DEPORTATION`, the server also checks that mute, and ends it through LibertyBans if it is still active. This covers a mute that Deportation couldn't end, and one that staff only worded like a deportation. The lift counts as done when neither is left.
-- **After `FAILED` or no answer**, it never touches the mute, because the player may still be deported, and the forum would show them as free. It reads the state again and reports what is true.
+- **After `FAILED`, `MUTE_UNKNOWN` or no answer**, it never touches the mute, because the player may still be deported, and the forum would show them as free. It reads the state again and reports what is true.
 
 **A mute that turns out to be a deportation** is refused by a server that can't lift deportations. The check uses both the wording and Deportation's own answer.
 
@@ -129,7 +129,8 @@ public record ActionResult(Outcome outcome, Set<Warning> warnings) {}
 |---|---|---|
 | `DONE` | Done, perhaps with a warning: `MUTE_NOT_ENDED`, `GROUP_NOT_REMOVED` or `MUTE_NOT_UPDATED` | `done` |
 | `NOT_DEPORTED` | No deportation, or one that has just run out | `already_lifted` or `done` for a lift, by what the mute check finds; `refused` for a change |
-| `OTHER_DEPORTATION` | The current deportation has another mute, or none | The same |
+| `OTHER_DEPORTATION` | The current deportation has another mute | The same |
+| `MUTE_UNKNOWN` | There is a deportation, but no mute is stored for it, so this mute may be its own | `refused`. The mute is never touched. |
 | `MUTE_NOT_ACTIVE` | A change only: someone ended the mute in game | `refused` |
 | `RELEASE_PASSED` | The new end isn't in the future | `refused` |
 | `FAILED` | Not done, or not confirmed | What reading the state again shows |
@@ -142,6 +143,8 @@ An outcome or warning that CraftLink doesn't know, from a later version, is trea
 - **Operator:** the staff member's linked Minecraft account. Without one, Deportation's own history says the console, and the server log has the forum name. Storing the name would need a new database version, and 2.2.2 servers refuse to start on one.
 - **The answer comes** without needing the server's main thread, so a server that is stopping can't lock up on it. No answer means "not known".
 - **2.2.2 and 2.3.0 servers can share the database** while they are updated.
+- **Long reasons given in game:** 2.3.0 shortens a reason over 173 characters in the mute's text, to its first 172 (or 171, so as not to split a character) and "…". `DeportationApi` keeps the whole reason, but a server that learns of a past deportation only from the mute sees the short one. The forum then keeps the whole reason it already has, and the check for changed values treats the two as the same.
+- **After `DONE`,** `DeportationApi` on that server already shows the result.
 - **`/link`** joins the default `allowed-commands`. Existing servers keep their own list, so the owner adds it there.
 
 **The player is told about a change.** Deportation's message goes out on whichever server they are on, and LibertyBans sends its mute message again. In 2.3.0 the first gets its own text, "your deportation was changed", instead of "you have been deported". A server still on 2.2.2 sends the old text.
@@ -261,7 +264,7 @@ Two job types are new, with one payload:
 
 - **`punishment_action`** and **`deportation_action`**: `source`, `id`, `type`, `action` (`lift` or `change`), `expected` and `changes` (each with `reason`, `ends_at` or both; an `ends_at` of null means permanent), and `operator` (`name`, and `uuid` or null).
 
-Reasons for a refusal: `expired`, `not_found`, `changed_since`, `is_deportation`, `not_deported`, `mute_not_active`, `invalid` and `failed`. The forum has a phrase for each.
+Reasons for a refusal: `expired`, `not_found`, `changed_since`, `is_deportation`, `not_deported`, `mute_not_active`, `mute_unknown`, `invalid` and `failed`. The forum has a phrase for each.
 
 A result is accepted from the server that holds the job, even after its lease or the 15 minutes, and once. The plugin keeps the whole answer until the forum takes it.
 
