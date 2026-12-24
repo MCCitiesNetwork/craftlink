@@ -5,7 +5,8 @@ const { execFileSync } = require('child_process');
 const { expect } = require('@playwright/test');
 const D = process.env.DF || path.resolve(__dirname, '../../../../..');
 const E = __dirname;
-const sql = q => execFileSync('mariadb', ['--no-defaults', '-uroot', `--socket=${D}/db.sock`, 'xf', '-N', '-e', q]).toString().trim();
+// The character set is named because older clients pick one without emoji.
+const sql = q => execFileSync('mariadb', ['--no-defaults', '--default-character-set=utf8mb4', '-uroot', `--socket=${D}/db.sock`, 'xf', '-N', '-e', q]).toString().trim();
 const php = (script, ...args) => execFileSync('php', [`${E}/${script}`, ...args.map(String)], { cwd: `${D}/www`, env: { ...process.env, DF: D } }).toString().trim();
 // A named check that lets the test carry on, so one run reports every broken check.
 const check = (n, a, e) => expect.soft(a, n).toEqual(e);
