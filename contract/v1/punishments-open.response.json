@@ -1,0 +1,17 @@
+{
+  "punishments": [
+    {
+      "id": 41,
+      "type": "ban",
+      "reason": "Griefing",
+      "ends_at": null
+    },
+    {
+      "id": 42,
+      "type": "deportation",
+      "reason": "Alt account",
+      "ends_at": 1801353600
+    }
+  ],
+  "more": false
+}

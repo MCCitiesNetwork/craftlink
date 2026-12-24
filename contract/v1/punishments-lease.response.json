@@ -1,0 +1,9 @@
+{
+  "granted": true,
+  "lease_seconds": 90,
+  "cursor": {
+    "started_at": 1798761600,
+    "id": 41
+  },
+  "full_read": false
+}

@@ -1,0 +1,6 @@
+{
+  "granted": false,
+  "lease_seconds": 90,
+  "cursor": null,
+  "full_read": false
+}

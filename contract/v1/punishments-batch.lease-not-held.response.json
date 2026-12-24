@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "code": "craftlink_lease_not_held",
+      "message": "Another game server is syncing punishments.",
+      "params": []
+    }
+  ]
+}

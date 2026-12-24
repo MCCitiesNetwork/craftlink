@@ -18,7 +18,7 @@ Message texts in the samples are only examples. The contract fixes the keys and 
 
 Checks the key and reports the versions. The plugin calls it on start and on reload, and works only when `api_version` matches its own.
 
-`features` lists what the forum offers beyond version 1's first calls. A forum without the list offers none of them. `batch` means `POST players/groups-batch` and `POST jobs/complete-batch` exist; without it, the plugin makes the single calls instead.
+`features` lists what the forum offers beyond version 1's first calls. A forum without the list offers none of them. `batch` means `POST players/groups-batch` and `POST jobs/complete-batch` exist; without it, the plugin makes the single calls instead. `punishments` means the three `punishments/` calls exist; without it, the plugin sends no punishments.
 
 - Response: `handshake.response.json`
 
@@ -100,6 +100,44 @@ Reports this server's player counts. The plugin sends it when they change, and a
 - Request: `servers-status.request.json`
 - Response: `servers-status.response.json`; with a shared key, `servers-status.shared-key.response.json`
 - Invalid input, including an `instance_id` that isn't a UUID: 400 with code `craftlink_invalid_status`.
+
+### `POST punishments/lease`
+
+Asks for the lease on a punishment source, or renews it. One server at a time reads history for the forum. The forum gives the lease to one server for `lease_seconds` (90), and that server renews it each cycle. Needs the `punishments` feature, like the next two calls.
+
+- `source` is `libertybans`. `instance_id` is as in `POST servers/status`, but required. `labels` lists what the server recognises beyond the source's own types: `["deportation"]`, or an empty list.
+- `cursor` is the last punishment the forum has taken from history, or null to start from the beginning. The holder uses the cursor from every answer, never one it remembers, because the forum may reset it.
+- `full_read` is true while history is being read from the start.
+- When a label is sent for the first time, the forum resets the cursor, so that older punishments get it too.
+- Request: `punishments-lease.request.json`
+- Response: `punishments-lease.response.json`; before anything was read, `punishments-lease.first.response.json`; when another server holds the lease, `punishments-lease.refused.response.json`
+- Malformed request: 400 with code `craftlink_invalid_batch`.
+
+### `GET punishments/open`
+
+Lists the punishments the forum holds as open: neither lifted nor past their end, and not kicks. Up to 500 at a time, by ID.
+
+- `source`, and `after`: the last ID of the previous page, or 0.
+- Response: `punishments-open.response.json`. `ends_at` is null when permanent. `more` is true when another page follows.
+- Malformed request: 400 with code `craftlink_invalid_batch`.
+
+### `POST punishments/batch`
+
+Sends up to 50 punishments and up to 50 removals.
+
+- `source` and `instance_id` as for the lease.
+- `punishments` is a list. In each item:
+  - `id` is the source's own ID, 1 or more. `type` is `ban`, `mute`, `warn`, `kick` or `deportation`. `uuid` is the player's.
+  - `name`, and everything about staff, may be null when not known. A console has a null UUID and the name `Console`, in `staff_*` and in `lifted_by_*`.
+  - `started_at`, `ends_at` and `lifted_at` are whole numbers of 1 or more. `ends_at` is null when permanent, and `lifted_at` when not known. The order of the dates isn't checked.
+- `removed` is a list of IDs that are gone from the source's history.
+- `cursor` is the last punishment read from history, sendable or not. `history_end` is true when the read reached the end; after a full read, the forum then deletes what the read didn't find, unless that is 20 or more and over half.
+- Only the lease holder may send `cursor`, `history_end` or `removed`. From anyone else, the whole request gets 409 with code `craftlink_lease_not_held`, and nothing is stored. Sample: `punishments-batch.lease-not-held.response.json`
+- Any server may send punishments. For one the forum already has, a server without the lease can only fill in what isn't known, mark it lifted, or turn a mute into a deportation, because its report may be old.
+- Sending the same punishment twice changes nothing, and a report without a name or who lifted it never clears one.
+- Request: `punishments-batch.request.json`
+- Response: `punishments-batch.response.json`. `results` has one item per punishment, in the order sent: the `id` as sent, and `code`. `code` is null when it was stored, `craftlink_invalid_punishment` (a bad type, date or ID), `craftlink_invalid_uuid`, or `craftlink_report_failed` when storing failed on the forum, which is written to its error log. Only the last is worth sending again. A request with one of those doesn't end a full read, whatever `history_end` says.
+- `punishments`, `removed`, `cursor` and `history_end` may each be left out or empty, but a request with none of them is malformed: 400 with code `craftlink_invalid_batch`.
 
 ### Any endpoint
 

@@ -1,0 +1,44 @@
+{
+  "source": "libertybans",
+  "instance_id": "5b4c7f0e-2d2a-4f8e-9a51-3c1e7b2f6d90",
+  "punishments": [
+    {
+      "id": 42,
+      "type": "deportation",
+      "uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+      "name": "Notch",
+      "reason": "Alt account",
+      "staff_uuid": "853c80ef-3c37-49fd-aa49-938b674adae6",
+      "staff_name": "jeb_",
+      "started_at": 1798761600,
+      "ends_at": 1801353600,
+      "lifted": false,
+      "lifted_at": null,
+      "lifted_by_uuid": null,
+      "lifted_by_name": null
+    },
+    {
+      "id": 43,
+      "type": "ban",
+      "uuid": "853c80ef-3c37-49fd-aa49-938b674adae6",
+      "name": null,
+      "reason": "",
+      "staff_uuid": null,
+      "staff_name": "Console",
+      "started_at": 1798761600,
+      "ends_at": null,
+      "lifted": true,
+      "lifted_at": 1798765200,
+      "lifted_by_uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+      "lifted_by_name": "Notch"
+    }
+  ],
+  "removed": [
+    17
+  ],
+  "cursor": {
+    "started_at": 1798761600,
+    "id": 43
+  },
+  "history_end": true
+}
