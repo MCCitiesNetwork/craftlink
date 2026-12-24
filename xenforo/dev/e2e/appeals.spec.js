@@ -195,6 +195,12 @@ test('Staff decide appeals', async () => {
 
       await mod.goto(manage);
       check('the list shows the count', (await mod.locator('.mcnCraftlinkPunishment', { hasText: 'Ban' }).textContent()).includes('1 for, 1 against'), true);
+      const [from, to] = ['cl_player', 'cl_mod'].map(userId), swap = (a, b) => sql(`UPDATE xf_mcn_craftlink_appeal SET user_id=${b} WHERE punishment_type='ban' AND user_id=${a}`);
+      swap(from, to);
+      await mod.goto(manage);
+      check('but not on an appeal of their own', (await mod.locator('.mcnCraftlinkPunishment', { hasText: 'Ban' }).textContent()).includes('1 for'), false);
+      swap(to, from);
+      await mod.goto(manage);
       check('those waiting come first', (await mod.locator('.mcnCraftlinkPunishment').allTextContents()).map(s => /Mute|Ban/.exec(s)[0]), ['Mute', 'Ban']);
       const tabsAt = async url => { await mod.goto(url); return (await mod.locator('.block-tabHeader').boundingBox()).y; };
       check('the tabs stay in place', await tabsAt(manage), await tabsAt(`${pub}punishments/`));
@@ -259,6 +265,8 @@ test('Staff decide appeals', async () => {
       await open(mod, 'Reopen');
       await send(mod);
       check('it is open again', (await mod.locator('.p-title .label').textContent()).trim(), 'Open');
+      // The two can be decided in the same second. The last one comes first.
+      sql("UPDATE xf_mcn_craftlink_appeal SET decide_date=decide_date-60 WHERE outcome='changed'");
       await mod.goto(`${manage}&state=accepted`);
       check('accepted ones say how', (await mod.locator('.mcnCraftlinkPunishment-state').allTextContents()).map(s => s.trim()), ['Lifted', 'Changed']);
       await mod.goto(`${manage}&state=denied`);

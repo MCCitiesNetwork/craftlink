@@ -39,6 +39,7 @@
   "mcn_craftlink_admin_link_explain": "Fill both to link this member, or clear both to unlink.",
   "mcn_craftlink_not_linked": "Not linked. Type /link in game to link your account.",
   "mcn_craftlink_linked_on": "Linked {date}",
+  "mcn_craftlink_unlink_punished_staff": "You can't unlink your Minecraft account while it has an active punishment, because you can act on punishments or appeals. Ask an administrator.",
   "mcn_craftlink_unlink_question": "Unlink Minecraft account <b>{name}</b> from your forum account?",
   "admin_navigation.mcnCraftlinkImport": "Import from MineSync",
   "mcn_craftlink_import_title": "Import from MineSync",

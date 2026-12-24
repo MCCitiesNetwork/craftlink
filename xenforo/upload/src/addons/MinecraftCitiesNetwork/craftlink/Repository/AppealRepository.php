@@ -96,7 +96,7 @@ class AppealRepository extends Repository
 			->with('Punishment.PendingAction')
 			->where('Punishment.is_lifted', 0)
 			->whereOr(['Punishment.end_date', '=', 0], ['Punishment.end_date', '>', \XF::$time])
-			->order([['awaiting_staff', 'DESC'], ['last_message_date', 'ASC']]);
+			->order([['awaiting_staff', 'DESC'], ['last_message_date', 'ASC'], ['appeal_id', 'ASC']]);
 	}
 
 	/** The appeals of the same punishment before this one, newest first. */

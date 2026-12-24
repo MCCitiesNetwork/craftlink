@@ -20,15 +20,15 @@ class Account extends AbstractController
 	{
 		return $this->wrapView($this->view('MinecraftCitiesNetwork\craftlink:Account', 'mcn_craftlink_account', [
 			'link' => \XF::visitor()->CraftLink,
-			'canUnlink' => $this->canUnlink(),
+			'canUnlink' => (bool) $this->options()->mcnCraftlinkAllowUnlink,
 		]));
 	}
 
 	public function actionUnlink()
 	{
-		if (!$this->canUnlink())
+		if (!\XF::visitor()->canUnlinkCraftLink($error))
 		{
-			return $this->noPermission();
+			return $this->noPermission($error);
 		}
 
 		$link = \XF::visitor()->CraftLink;
@@ -69,11 +69,6 @@ class Account extends AbstractController
 		$jobs->queueResync($link->minecraft_uuid, $link->minecraft_name);
 
 		return $this->redirect($this->buildLink('account/minecraft'), \XF::phrase('mcn_craftlink_resync_queued'));
-	}
-
-	protected function canUnlink(): bool
-	{
-		return (bool) $this->options()->mcnCraftlinkAllowUnlink;
 	}
 
 	protected function wrapView(View $view): View

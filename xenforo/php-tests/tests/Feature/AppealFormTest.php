@@ -123,6 +123,14 @@ class AppealFormTest extends TestCase
 		$this->assertCount(10, $answers, 'a heading is left out');
 	}
 
+	public function test_a_filled_in_minecraft_name_cant_be_forged(): void
+	{
+		$this->pickForm([['type' => 'text', 'defanswer' => '{minecraft_name}']]);
+		$answer = fn() => $this->answers([0 => 'Someone else'])[0][1];
+		$this->assertSame('Notch', \XF::asVisitor($this->player(), $answer));
+		$this->assertSame('Someone else', $answer(), 'without a linked account it is an ordinary question');
+	}
+
 	public function test_required_answers_are_required(): void
 	{
 		$this->pickForm([['type' => 'text', 'error' => 'Say something'], ['type' => 'radio', 'expected' => "A\nB", 'error' => 'Pick one'], ['type' => 'text']]);

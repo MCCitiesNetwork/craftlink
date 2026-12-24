@@ -122,6 +122,11 @@ class AppealForm extends AbstractService
 	/** What was given, as Advanced Forms' own checks expect it, or '' when that is nothing or nonsense. */
 	private function value(Entity $question, array $input): string|array
 	{
+		if ($question->isCraftLinkLocked())
+		{
+			// Whatever was sent: the box can't be typed in.
+			return $question->getDefaultAnswer();
+		}
 		$id = $question->questionid;
 		$given = $input[$id] ?? '';
 		$choices = $question->type === 'yes_no' ? 2 : count($question->getExpectedAnswers());

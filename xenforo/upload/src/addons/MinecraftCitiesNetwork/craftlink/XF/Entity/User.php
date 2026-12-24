@@ -43,6 +43,29 @@ class User extends XFCP_User
 		return $this->user_id && $this->hasPermission('mcnCraftlink', 'handleAppeals');
 	}
 
+	/** Whether this user may unlink their Minecraft account themselves. */
+	public function canUnlinkCraftLink(&$error = null): bool
+	{
+		if (!$this->app()->options()->mcnCraftlinkAllowUnlink)
+		{
+			return false;
+		}
+		// Nobody may act on their own punishment, and without the link it would no longer be theirs.
+		$isStaff = false;
+		foreach (['liftPunishments', 'changePunishmentReason', 'changePunishmentEnd', 'handleAppeals'] AS $permission)
+		{
+			$isStaff = $isStaff || $this->hasPermission('mcnCraftlink', $permission);
+		}
+		/** @var \MinecraftCitiesNetwork\craftlink\Repository\PunishmentRepository $punishments */
+		$punishments = $this->repository('MinecraftCitiesNetwork\craftlink:PunishmentRepository');
+		if ($isStaff && $this->CraftLink && $punishments->findActive($this->CraftLink->minecraft_uuid)->total())
+		{
+			$error = \XF::phrase('mcn_craftlink_unlink_punished_staff');
+			return false;
+		}
+		return true;
+	}
+
 	/** How many appeals wait for staff, for the staff bar. 0 for anyone who doesn't handle them. */
 	public function getCraftLinkAppealCount(): int
 	{

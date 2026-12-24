@@ -212,7 +212,7 @@ class Appeals extends AbstractController
 
 		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Manage', 'mcn_craftlink_appeal_manage', [
 			'appeals' => $appeals,
-			'votes' => $this->getAppealRepo()->countVotes($appeals->keys()),
+			'votes' => $this->getAppealRepo()->countVotes($appeals->filter(fn(Appeal $appeal) => $appeal->canHandle())->keys()),
 			'state' => $state,
 			'states' => AppealRepository::STATES,
 			'params' => $params,

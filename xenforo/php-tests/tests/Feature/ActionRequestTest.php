@@ -16,6 +16,26 @@ class ActionRequestTest extends TestCase
 {
 	use UsesDatabaseTransactions;
 
+	public function test_staff_cant_unlink_to_act_on_their_own_punishment(): void
+	{
+		$this->setOptions(['mcnCraftlinkAllowUnlink' => true]);
+		$user = $this->staff(['liftPunishments']);
+		$this->linkUser($user, self::NOTCH, 'Notch');
+		$this->assertTrue($user->canUnlinkCraftLink(), 'nothing active');
+		$this->storedPunishment(1);
+		$this->assertFalse($user->canUnlinkCraftLink($error));
+		$this->assertSame((string) \XF::phrase('mcn_craftlink_unlink_punished_staff'), (string) $error);
+		foreach (['changePunishmentReason', 'changePunishmentEnd', 'handleAppeals'] AS $permission)
+		{
+			$this->setVisitorPermissions($user, ['mcnCraftlink' => [$permission => true]]);
+			$this->assertFalse($user->canUnlinkCraftLink(), $permission);
+		}
+		$this->setVisitorPermissions($user, ['mcnCraftlink' => []]);
+		$this->assertTrue($user->canUnlinkCraftLink(), 'an ordinary member still can');
+		$this->setOptions(['mcnCraftlinkAllowUnlink' => false]);
+		$this->assertFalse($user->canUnlinkCraftLink());
+	}
+
 	private const ALL = ['liftPunishments', 'changePunishmentReason', 'changePunishmentEnd'];
 
 	/** Asks, and expects this phrase and an empty queue. */

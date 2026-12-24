@@ -293,6 +293,22 @@ class AppealTest extends TestCase
 		}
 	}
 
+	public function test_merging_two_who_voted_leaves_one_vote(): void
+	{
+		$appeal = $this->appeals()->open($this->player(), $this->storedPunishment(1), 'Hello');
+		$old = $this->staff(['handleAppeals'], 'cl_judge');
+		$new = $this->staff(['handleAppeals'], 'cl_second_judge');
+		$other = $this->staff(['handleAppeals'], 'cl_third_judge');
+		foreach ([[$old, true], [$new, false], [$other, true]] AS [$who, $for])
+		{
+			$this->appeals()->vote($appeal, $who, $for);
+		}
+		$service = \XF::service('XF:User\ContentChange', $old);
+		$service->setupForMerge($new);
+		$this->assertTrue($service->apply()->isCompleted());
+		$this->assertSame(['cl_second_judge against', 'cl_third_judge for'], $this->votes());
+	}
+
 	public function test_deleting_a_member_keeps_the_appeal_under_the_old_name(): void
 	{
 		$old = $this->player();

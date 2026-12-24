@@ -74,12 +74,16 @@ test('A player appeals with a form', async () => {
       await other.goto(mine);
       const token = await other.evaluate(() => XF.config.csrf);
       const id = sql('SELECT punishment_id FROM xf_mcn_craftlink_punishment WHERE source_id=1');
-      for (const address of ['upload', 'UploadAutomated']) {
+      // An address that names some other file must not decide who may upload.
+      sql("INSERT INTO xf_attachment (data_id, content_type, content_id, attach_date, temp_hash, unassociated) VALUES (0, 'post', 1, 1, 'cl_test', 0)");
+      const otherFile = `file.${sql("SELECT attachment_id FROM xf_attachment WHERE temp_hash='cl_test'")}`;
+      for (const address of ['upload', 'UploadAutomated', `${otherFile}/upload`, `${otherFile}/UploadAutomated`]) {
         const reply = await other.request.post(`${pub}attachments/${address}`, { multipart: { _xfToken: token, type: 'mcn_craftlink_message', hash: 'a'.repeat(32),
           'context[punishment_id]': id, upload: { name: 'x.png', mimeType: 'image/png', buffer: PNG } } });
         check(`${address} refuses a stranger`, reply.status(), 403);
       }
       check('and stores nothing', sql(`SELECT COUNT(*) FROM xf_attachment WHERE temp_hash='${'a'.repeat(32)}'`), '0');
+      sql("DELETE FROM xf_attachment WHERE temp_hash='cl_test'");
 
       await shots(player, 'appeal_form_view', appeal, 'cl_player');
       sql('DELETE FROM xf_mcn_craftlink_appeal');
