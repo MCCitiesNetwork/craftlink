@@ -11,4 +11,5 @@
   <route route_type="public" route_prefix="account" sub_name="minecraft" format="minecraft/" controller="MinecraftCitiesNetwork\craftlink:Account" context="account"/>
   <route route_type="admin" route_prefix="craftlink-import" controller="MinecraftCitiesNetwork\craftlink:Import"/>
   <route route_type="admin" route_prefix="craftlink-groups" controller="MinecraftCitiesNetwork\craftlink:Groups"/>
+  <route route_type="admin" route_prefix="craftlink-punishments" controller="MinecraftCitiesNetwork\craftlink:Punishments"/>
 </routes>

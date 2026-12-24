@@ -1,0 +1,22 @@
+<xf:title>{{ phrase('admin_navigation.mcnCraftlinkPunishments') }}</xf:title>
+
+<xf:if is="!$sync">
+	<div class="blockMessage">{{ phrase('mcn_craftlink_punishments_no_sync') }}</div>
+<xf:else />
+	<xf:form action="{{ link('craftlink-punishments/run') }}" class="block">
+		<div class="block-container">
+			<div class="block-body">
+				<xf:if is="$sync.read_started">
+					<xf:inforow>{{ phrase('mcn_craftlink_punishments_reading') }}</xf:inforow>
+				<xf:elseif is="$sync.removal_held" />
+					<xf:inforow>{{ phrase('mcn_craftlink_punishments_held') }}</xf:inforow>
+				</xf:if>
+				<xf:if is="$apiKey">
+					<xf:formrow label="{{ phrase('mcn_craftlink_punishments_synced_by') }}">{$apiKey.title}</xf:formrow>
+				</xf:if>
+				<xf:formrow label="{{ phrase('mcn_craftlink_punishments_last_sync') }}"><xf:date time="{$lastSync}" /></xf:formrow>
+			</div>
+			<xf:submitrow submit="{{ phrase('mcn_craftlink_read_punishments_again') }}" icon="refresh" />
+		</div>
+	</xf:form>
+</xf:if>

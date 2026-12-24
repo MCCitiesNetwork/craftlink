@@ -2,6 +2,7 @@
 <phrases>
   <phrase title="admin_navigation.mcnCraftlinkGroups" version_id="20070" version_string="0.2.0"><![CDATA[CraftLink group sync]]></phrase>
   <phrase title="admin_navigation.mcnCraftlinkImport" version_id="20070" version_string="0.2.0"><![CDATA[Import from MineSync]]></phrase>
+  <phrase title="admin_navigation.mcnCraftlinkPunishments" version_id="20070" version_string="0.2.0"><![CDATA[CraftLink punishments]]></phrase>
   <phrase title="api_scope.craftlink_server" version_id="20070" version_string="0.2.0"><![CDATA[CraftLink game server]]></phrase>
   <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="20070" version_string="0.2.0"><![CDATA[CraftLink: remove expired link codes and old failed jobs]]></phrase>
   <phrase title="mcn_craftlink_add_mapping" version_id="20070" version_string="0.2.0"><![CDATA[Add mapping]]></phrase>
@@ -84,7 +85,13 @@
   <phrase title="mcn_craftlink_punishment_state" version_id="20070" version_string="0.2.0"><![CDATA[State]]></phrase>
   <phrase title="mcn_craftlink_punishment_type" version_id="20070" version_string="0.2.0"><![CDATA[Type]]></phrase>
   <phrase title="mcn_craftlink_punishment_warn" version_id="20070" version_string="0.2.0"><![CDATA[Warning]]></phrase>
+  <phrase title="mcn_craftlink_punishments_held" version_id="20070" version_string="0.2.0"><![CDATA[The last full read found fewer than half of the punishments here, so none were deleted. Check that the game servers use the right LibertyBans database.]]></phrase>
+  <phrase title="mcn_craftlink_punishments_last_sync" version_id="20070" version_string="0.2.0"><![CDATA[Last sync]]></phrase>
+  <phrase title="mcn_craftlink_punishments_no_sync" version_id="20070" version_string="0.2.0"><![CDATA[No game server has sent punishments yet.]]></phrase>
   <phrase title="mcn_craftlink_punishments_of" version_id="20070" version_string="0.2.0"><![CDATA[Punishments: {name}]]></phrase>
+  <phrase title="mcn_craftlink_punishments_reading" version_id="20070" version_string="0.2.0"><![CDATA[Reading all punishments.]]></phrase>
+  <phrase title="mcn_craftlink_punishments_synced_by" version_id="20070" version_string="0.2.0"><![CDATA[Synced by]]></phrase>
+  <phrase title="mcn_craftlink_read_punishments_again" version_id="20070" version_string="0.2.0"><![CDATA[Read all punishments again]]></phrase>
   <phrase title="mcn_craftlink_recomputing_groups" version_id="20070" version_string="0.2.0"><![CDATA[Updating CraftLink forum groups]]></phrase>
   <phrase title="mcn_craftlink_register_will_link" version_id="20070" version_string="0.2.0"><![CDATA[Your Minecraft account <b>{name}</b> will be linked to this forum account.]]></phrase>
   <phrase title="mcn_craftlink_resync_all" version_id="20070" version_string="0.2.0"><![CDATA[Resync all linked players]]></phrase>
