@@ -36,4 +36,15 @@ custom={{ phrase('mcn_craftlink_head_custom') }}</edit_format_params>
     <default_value></default_value>
     <relation group_id="mcnCraftlink" display_order="41"/>
   </option>
+  <option option_id="mcnCraftlinkAppeals" edit_format="onoff" data_type="boolean" advanced="0">
+    <default_value>0</default_value>
+    <relation group_id="mcnCraftlink" display_order="50"/>
+  </option>
+  <option option_id="mcnCraftlinkAppealCooldown" edit_format="spinbox" data_type="unsigned_integer" advanced="0">
+    <default_value>14</default_value>
+    <edit_format_params>min=0
+max=365
+units={{ phrase('units_days') }}</edit_format_params>
+    <relation group_id="mcnCraftlink" display_order="51"/>
+  </option>
 </options>

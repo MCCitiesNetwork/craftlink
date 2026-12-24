@@ -6,6 +6,7 @@ use XF\AddOn\AbstractSetup;
 use XF\AddOn\StepRunnerInstallTrait;
 use XF\AddOn\StepRunnerUninstallTrait;
 use XF\AddOn\StepRunnerUpgradeTrait;
+use XF\Db\Schema\Alter;
 use XF\Db\Schema\Create;
 
 class Setup extends AbstractSetup
@@ -107,6 +108,9 @@ class Setup extends AbstractSetup
 		});
 
 		$this->createPunishmentTables();
+		$this->createActionTables();
+		$this->createAppealTables();
+		$this->alterForActions();
 	}
 
 	public function installStep2()
@@ -126,9 +130,22 @@ class Setup extends AbstractSetup
 		$this->applyPunishmentPermissions();
 	}
 
+	public function upgrade30070Step1()
+	{
+		// Nobody gets the new permissions: an administrator gives them out.
+		$this->createActionTables();
+		$this->createAppealTables();
+		$this->alterForActions();
+	}
+
 	public function uninstallStep1()
 	{
 		$sm = $this->schemaManager();
+		$sm->dropTable('xf_mcn_craftlink_action');
+		$sm->dropTable('xf_mcn_craftlink_appeal');
+		$sm->dropTable('xf_mcn_craftlink_appeal_code');
+		$sm->dropTable('xf_mcn_craftlink_appeal_message');
+		$sm->dropTable('xf_mcn_craftlink_code_attempt');
 		$sm->dropTable('xf_mcn_craftlink_job');
 		$sm->dropTable('xf_mcn_craftlink_link_code');
 		$sm->dropTable('xf_mcn_craftlink_link');
@@ -138,6 +155,11 @@ class Setup extends AbstractSetup
 		$sm->dropTable('xf_mcn_craftlink_reported');
 		$sm->dropTable('xf_mcn_craftlink_server');
 		$sm->dropTable('xf_mcn_craftlink_server_instance');
+	}
+
+	public function uninstallStep2()
+	{
+		$this->uninstallContentTypeData(['mcn_craftlink_action', 'mcn_craftlink_appeal']);
 	}
 
 	protected function createPunishmentTables(): void
@@ -192,6 +214,138 @@ class Setup extends AbstractSetup
 			// 1: the last full read missed so many punishments that none were deleted
 			$table->addColumn('removal_held', 'tinyint', 3)->setDefault(0);
 			$table->addPrimaryKey('source');
+		});
+	}
+
+	protected function createActionTables(): void
+	{
+		// What staff asked game servers to do to punishments. Never cleaned up: it is the log.
+		$this->schemaManager()->createTable('xf_mcn_craftlink_action', function (Create $table)
+		{
+			$table->addColumn('action_id', 'int')->autoIncrement();
+			$table->addColumn('job_id', 'int')->setDefault(0);
+			// The appeal it accepts, 0 when none
+			$table->addColumn('appeal_id', 'int')->setDefault(0);
+			$this->addPunishmentCopy($table);
+			$table->addColumn('action', 'varchar', 10);
+			// Null: not changed
+			$table->addColumn('new_reason', 'text')->nullable();
+			// Null: not changed. 0: permanent.
+			$table->addColumn('new_end_date', 'bigint')->nullable();
+			$table->addColumn('user_id', 'int');
+			$table->addColumn('username', 'varchar', 50);
+			$table->addColumn('state', 'varchar', 12);
+			$table->addColumn('refusal', 'varchar', 20)->setDefault('');
+			$table->addColumn('warnings', 'varchar', 100)->setDefault('');
+			// The key of the game server that answered
+			$table->addColumn('api_key_id', 'int')->setDefault(0);
+			$table->addColumn('create_date', 'int');
+			$table->addColumn('expiry_date', 'int');
+			$table->addColumn('finish_date', 'int')->setDefault(0);
+			$table->addKey('job_id');
+			$table->addKey(['source', 'source_id', 'state']);
+			$table->addKey(['state', 'expiry_date']);
+			$table->addKey('create_date');
+			$table->addKey('user_id');
+		});
+	}
+
+	protected function createAppealTables(): void
+	{
+		$sm = $this->schemaManager();
+
+		// A punishment can have several, but only one open at a time.
+		$sm->createTable('xf_mcn_craftlink_appeal', function (Create $table)
+		{
+			$table->addColumn('appeal_id', 'int')->autoIncrement();
+			$this->addPunishmentCopy($table);
+			$table->addColumn('user_id', 'int');
+			$table->addColumn('username', 'varchar', 50);
+			$table->addColumn('state', 'varchar', 10);
+			// What accepting it did: lifted or changed
+			$table->addColumn('outcome', 'varchar', 10)->setDefault('');
+			$table->addColumn('create_date', 'int');
+			$table->addColumn('last_message_date', 'int');
+			// 1: the last message is the player's
+			$table->addColumn('awaiting_staff', 'tinyint', 3)->setDefault(1);
+			$table->addColumn('decide_date', 'int')->setDefault(0);
+			$table->addColumn('decide_user_id', 'int')->setDefault(0);
+			$table->addColumn('decide_username', 'varchar', 50)->setDefault('');
+			// 0: the player stopped emails about it
+			$table->addColumn('email', 'tinyint', 3)->setDefault(1);
+			$table->addKey(['source', 'source_id', 'state']);
+			$table->addKey(['state', 'awaiting_staff', 'last_message_date']);
+			$table->addKey('user_id');
+		});
+
+		$sm->createTable('xf_mcn_craftlink_appeal_message', function (Create $table)
+		{
+			$table->addColumn('message_id', 'int')->autoIncrement();
+			$table->addColumn('appeal_id', 'int');
+			$table->addColumn('user_id', 'int');
+			$table->addColumn('username', 'varchar', 50);
+			$table->addColumn('is_staff', 'tinyint', 3)->setDefault(0);
+			$table->addColumn('message', 'text');
+			$table->addColumn('message_date', 'int');
+			$table->addKey(['appeal_id', 'message_date']);
+			$table->addKey('user_id');
+		});
+
+		// The short codes shown on ban screens, one for each player.
+		$sm->createTable('xf_mcn_craftlink_appeal_code', function (Create $table)
+		{
+			$table->addColumn('code', 'char', 8);
+			$table->addColumn('minecraft_uuid', 'varchar', 36);
+			$table->addColumn('minecraft_name', 'varchar', 17);
+			$table->addColumn('api_key_id', 'int')->setDefault(0);
+			$table->addColumn('expiry_date', 'int');
+			$table->addPrimaryKey('code');
+			$table->addUniqueKey('minecraft_uuid');
+		});
+
+		// Wrong codes typed, to limit guessing. Apart from XenForo's failed logins, so they never block one.
+		$sm->createTable('xf_mcn_craftlink_code_attempt', function (Create $table)
+		{
+			$table->addColumn('attempt_id', 'int')->autoIncrement();
+			// An IPv6 address is cut to its /64
+			$table->addColumn('ip', 'varbinary', 16);
+			$table->addColumn('attempt_date', 'int');
+			$table->addKey(['ip', 'attempt_date']);
+			$table->addKey('attempt_date');
+		});
+	}
+
+	/** Which punishment a row is about, and how it was then: the punishment's own row can be deleted and stored again. */
+	protected function addPunishmentCopy(Create $table): void
+	{
+		$table->addColumn('source', 'varchar', 20);
+		$table->addColumn('source_id', 'bigint');
+		$table->addColumn('punishment_type', 'varchar', 11);
+		$table->addColumn('minecraft_uuid', 'varchar', 36)->setDefault('');
+		$table->addColumn('minecraft_name', 'varchar', 17)->setDefault('');
+		$table->addColumn('reason', 'text');
+		$table->addColumn('start_date', 'int')->setDefault(0);
+		$table->addColumn('end_date', 'bigint')->setDefault(0);
+	}
+
+	protected function alterForActions(): void
+	{
+		$sm = $this->schemaManager();
+		// The forum account that lifted it, when it was lifted from the forum
+		$sm->alterTable('xf_mcn_craftlink_punishment', function (Alter $table)
+		{
+			$table->addColumn('lifted_by_user_id', 'int')->setDefault(0);
+			$table->addColumn('lifted_by_username', 'varchar', 50)->setDefault('');
+		});
+		// The staff actions the server can carry out, as in the API, joined by commas
+		$sm->alterTable('xf_mcn_craftlink_server', function (Alter $table)
+		{
+			$table->addColumn('actions', 'varchar', 50)->setDefault('');
+		});
+		// 1: swapped for a code from a ban screen, so the player goes on to their appeals
+		$sm->alterTable('xf_mcn_craftlink_link_code', function (Alter $table)
+		{
+			$table->addColumn('for_appeal', 'tinyint', 3)->setDefault(0);
 		});
 	}
 
