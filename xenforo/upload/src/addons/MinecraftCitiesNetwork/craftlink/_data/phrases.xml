@@ -4,7 +4,7 @@
   <phrase title="admin_navigation.mcnCraftlinkImport" version_id="30070" version_string="0.3.0"><![CDATA[Import from MineSync]]></phrase>
   <phrase title="admin_navigation.mcnCraftlinkPunishments" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink punishments]]></phrase>
   <phrase title="api_scope.craftlink_server" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink game server]]></phrase>
-  <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink: remove expired link codes and old failed jobs]]></phrase>
+  <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink: remove expired codes and old failed jobs]]></phrase>
   <phrase title="mcn_craftlink_accept" version_id="30070" version_string="0.3.0"><![CDATA[Accept]]></phrase>
   <phrase title="mcn_craftlink_accept_appeal" version_id="30070" version_string="0.3.0"><![CDATA[Accept appeal]]></phrase>
   <phrase title="mcn_craftlink_accept_by" version_id="30070" version_string="0.3.0"><![CDATA[What to do]]></phrase>
@@ -48,6 +48,8 @@
   <phrase title="mcn_craftlink_appeal_answered" version_id="30070" version_string="0.3.0"><![CDATA[Answered]]></phrase>
   <phrase title="mcn_craftlink_appeal_changed" version_id="30070" version_string="0.3.0"><![CDATA[Changed]]></phrase>
   <phrase title="mcn_craftlink_appeal_closed" version_id="30070" version_string="0.3.0"><![CDATA[This appeal is closed.]]></phrase>
+  <phrase title="mcn_craftlink_appeal_code_limit" version_id="30070" version_string="0.3.0"><![CDATA[Too many wrong codes. Try again in half an hour.]]></phrase>
+  <phrase title="mcn_craftlink_appeal_code_wrong" version_id="30070" version_string="0.3.0"><![CDATA[That code is wrong or has expired. Join the Minecraft server again to see a new one.]]></phrase>
   <phrase title="mcn_craftlink_appeal_decided_by" version_id="30070" version_string="0.3.0"><![CDATA[Decided by {name}]]></phrase>
   <phrase title="mcn_craftlink_appeal_denied" version_id="30070" version_string="0.3.0"><![CDATA[Denied]]></phrase>
   <phrase title="mcn_craftlink_appeal_denied_email_subject" version_id="30070" version_string="0.3.0"><![CDATA[Your appeal was denied]]></phrase>
@@ -73,11 +75,16 @@
   <phrase title="mcn_craftlink_appeal_write_reply" version_id="30070" version_string="0.3.0"><![CDATA[Write a reply]]></phrase>
   <phrase title="mcn_craftlink_appealed_elsewhere" version_id="30070" version_string="0.3.0"><![CDATA[Already being appealed]]></phrase>
   <phrase title="mcn_craftlink_appeals" version_id="30070" version_string="0.3.0"><![CDATA[Appeals]]></phrase>
-  <phrase title="mcn_craftlink_appeals_log_in" version_id="30070" version_string="0.3.0"><![CDATA[Log in to appeal a punishment.]]></phrase>
+  <phrase title="mcn_craftlink_appeals_linked_already" version_id="30070" version_string="0.3.0"><![CDATA[Linked your Minecraft account already?]]></phrase>
   <phrase title="mcn_craftlink_appeals_off" version_id="30070" version_string="0.3.0"><![CDATA[Punishments can't be appealed here at the moment.]]></phrase>
+  <phrase title="mcn_craftlink_appeals_off_api" version_id="30070" version_string="0.3.0"><![CDATA[Appeals are turned off on this forum.]]></phrase>
+  <phrase title="mcn_craftlink_appeals_see_old" version_id="30070" version_string="0.3.0"><![CDATA[Looking for an earlier appeal?]]></phrase>
+  <phrase title="mcn_craftlink_ban_not_here_yet" version_id="30070" version_string="0.3.0"><![CDATA[Your punishment hasn't reached the forum yet. Open this page again in a minute.]]></phrase>
   <phrase title="mcn_craftlink_change" version_id="30070" version_string="0.3.0"><![CDATA[Change]]></phrase>
   <phrase title="mcn_craftlink_change_punishment" version_id="30070" version_string="0.3.0"><![CDATA[Change punishment]]></phrase>
+  <phrase title="mcn_craftlink_code_from_ban_screen" version_id="30070" version_string="0.3.0"><![CDATA[Code from the ban screen]]></phrase>
   <phrase title="mcn_craftlink_code_invalid" version_id="30070" version_string="0.3.0"><![CDATA[This link has expired or was already used. Type /link in game for a new one.]]></phrase>
+  <phrase title="mcn_craftlink_code_other_account" version_id="30070" version_string="0.3.0"><![CDATA[Banned on another Minecraft account? Enter its code from the ban screen]]></phrase>
   <phrase title="mcn_craftlink_delete_mapping_question" version_id="30070" version_string="0.3.0"><![CDATA[Delete the mapping for <b>{name}</b>? Linked members lose the forum groups it gave them.]]></phrase>
   <phrase title="mcn_craftlink_deny" version_id="30070" version_string="0.3.0"><![CDATA[Deny]]></phrase>
   <phrase title="mcn_craftlink_deny_appeal" version_id="30070" version_string="0.3.0"><![CDATA[Deny appeal]]></phrase>
@@ -195,6 +202,7 @@
   <phrase title="mcn_craftlink_refusal_not_deported" version_id="30070" version_string="0.3.0"><![CDATA[The player is no longer deported.]]></phrase>
   <phrase title="mcn_craftlink_refusal_not_found" version_id="30070" version_string="0.3.0"><![CDATA[LibertyBans no longer has it.]]></phrase>
   <phrase title="mcn_craftlink_register_will_link" version_id="30070" version_string="0.3.0"><![CDATA[Your Minecraft account <b>{name}</b> will be linked to this forum account.]]></phrase>
+  <phrase title="mcn_craftlink_register_without" version_id="30070" version_string="0.3.0"><![CDATA[{problem} <a href="{link}">Sign up without linking a Minecraft account</a>]]></phrase>
   <phrase title="mcn_craftlink_reopen" version_id="30070" version_string="0.3.0"><![CDATA[Reopen]]></phrase>
   <phrase title="mcn_craftlink_reopen_appeal" version_id="30070" version_string="0.3.0"><![CDATA[Reopen appeal]]></phrase>
   <phrase title="mcn_craftlink_resync_all" version_id="30070" version_string="0.3.0"><![CDATA[Resync all linked players]]></phrase>

@@ -4,6 +4,7 @@ namespace MinecraftCitiesNetwork\craftlink\Pub\Controller;
 
 use MinecraftCitiesNetwork\craftlink\Entity\LinkCode;
 use MinecraftCitiesNetwork\craftlink\Repository\LinkRepository;
+use MinecraftCitiesNetwork\craftlink\Repository\PunishmentRepository;
 use MinecraftCitiesNetwork\craftlink\Service\Linker;
 use XF\Mvc\ParameterBag;
 use XF\Pub\Controller\AbstractController;
@@ -16,6 +17,11 @@ class Link extends AbstractController
 {
 	public const SESSION_KEY = 'mcnCraftlinkCode';
 
+	/** A guest who may not view the forum must still be able to link, and so sign up. */
+	public function assertViewingPermissions($action)
+	{
+	}
+
 	protected function preDispatchController($action, ParameterBag $params)
 	{
 		if (strtolower($action) === 'confirm')
@@ -25,12 +31,24 @@ class Link extends AbstractController
 
 		if (\XF::visitor()->user_id && !\XF::visitor()->hasPermission('mcnCraftlink', 'link'))
 		{
+			// An account waiting for confirmation has a guest's permissions, and may still appeal.
+			$code = $this->getLinkRepo()->findCode((string) $params->code);
+			if ($code && $code->for_appeal)
+			{
+				return;
+			}
+
 			throw $this->exception($this->noPermission());
 		}
 	}
 
 	public function actionIndex(ParameterBag $params)
 	{
+		$other = $this->appealWithoutLinking((string) $params->code);
+		if ($other)
+		{
+			return $other;
+		}
 		$code = $this->assertUsableCode($params->code);
 
 		return $this->view('MinecraftCitiesNetwork\craftlink:Link', \XF::visitor()->user_id
@@ -59,9 +77,43 @@ class Link extends AbstractController
 		/** @var Linker $linker */
 		$linker = $this->service('MinecraftCitiesNetwork\craftlink:Linker');
 		// Checks the code again: someone may have linked this Minecraft account since the page loaded.
-		$linker->redeem(\XF::visitor(), $this->getLinkRepo()->findCode((string) $params->code));
+		$code = $this->getLinkRepo()->findCode((string) $params->code);
+		$linker->redeem(\XF::visitor(), $code);
+		if ($code->for_appeal)
+		{
+			return $this->redirect($this->buildLink('appeals', null, ['banned' => 1]), \XF::phrase('mcn_craftlink_linked_message'));
+		}
 
 		return $this->message(\XF::phrase('mcn_craftlink_linked_message'));
+	}
+
+	/**
+	 * For a member who already has a Minecraft account and comes with a ban screen's code for another:
+	 * that account's punishments, to appeal without linking. Null for everyone else.
+	 */
+	protected function appealWithoutLinking(string $codeValue)
+	{
+		$link = \XF::visitor()->CraftLink;
+		$code = $link ? $this->getLinkRepo()->findCode($codeValue) : null;
+		if (!$code || !$code->for_appeal || $code->isExpired())
+		{
+			return null;
+		}
+		if ($link->minecraft_uuid === $code->minecraft_uuid)
+		{
+			return $this->redirect($this->buildLink('appeals'));
+		}
+		if ($this->getLinkRepo()->findByUuid($code->minecraft_uuid))
+		{
+			return $this->error(\XF::phrase('mcn_craftlink_already_linked_other'));
+		}
+
+		/** @var PunishmentRepository $punishments */
+		$punishments = $this->repository('MinecraftCitiesNetwork\craftlink:PunishmentRepository');
+		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Other', 'mcn_craftlink_appeal_other', [
+			'code' => $code,
+			'punishments' => $punishments->findActive($code->minecraft_uuid)->fetch(),
+		]);
 	}
 
 	protected function assertUsableCode($codeValue): LinkCode

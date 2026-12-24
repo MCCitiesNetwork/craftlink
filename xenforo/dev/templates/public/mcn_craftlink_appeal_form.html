@@ -16,5 +16,6 @@
 		</div>
 		<xf:submitrow submit="{{ phrase('mcn_craftlink_appeal_send') }}" />
 	</div>
+	<xf:if is="$code"><xf:hiddenval name="code">{$code.code}</xf:hiddenval></xf:if>
 	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
 </xf:form>

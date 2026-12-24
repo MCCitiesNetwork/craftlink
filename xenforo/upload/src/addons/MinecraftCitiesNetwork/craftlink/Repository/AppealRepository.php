@@ -3,6 +3,7 @@
 namespace MinecraftCitiesNetwork\craftlink\Repository;
 
 use MinecraftCitiesNetwork\craftlink\Entity\Appeal;
+use MinecraftCitiesNetwork\craftlink\Entity\LinkCode;
 use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
 use XF\Entity\User;
 use XF\Mvc\Entity\Finder;
@@ -18,8 +19,10 @@ class AppealRepository extends Repository
 	/**
 	 * Why this member can't appeal this punishment now, or null when they can. Never checks forum
 	 * permissions, because an account waiting for confirmation has only a guest's.
+	 *
+	 * @param LinkCode|null $code one from a ban screen, for a member linked to another Minecraft account
 	 */
-	public function problem(User $user, Punishment $punishment): ?Phrase
+	public function problem(User $user, Punishment $punishment, ?LinkCode $code = null): ?Phrase
 	{
 		if (!$this->options()->mcnCraftlinkAppeals)
 		{
@@ -27,7 +30,7 @@ class AppealRepository extends Repository
 		}
 		/** @var ActionRepository $actions */
 		$actions = $this->repository('MinecraftCitiesNetwork\craftlink:ActionRepository');
-		if (!$user->user_id || !$actions->isOwn($user, $punishment))
+		if (!$user->user_id || !$actions->isOwn($user, $punishment) && !($code && $code->allowsAppealOf($punishment)))
 		{
 			return \XF::phrase('mcn_craftlink_appeal_not_yours');
 		}

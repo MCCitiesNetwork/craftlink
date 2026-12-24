@@ -3,6 +3,7 @@
 namespace MinecraftCitiesNetwork\craftlink\Attachment;
 
 use MinecraftCitiesNetwork\craftlink\Repository\AppealRepository;
+use MinecraftCitiesNetwork\craftlink\Repository\LinkRepository;
 use MinecraftCitiesNetwork\craftlink\Service\AppealForm;
 use XF\Attachment\AbstractHandler;
 use XF\Entity\Attachment;
@@ -30,10 +31,12 @@ class AppealMessage extends AbstractHandler
 		$punishment = \XF::em()->find('MinecraftCitiesNetwork\craftlink:Punishment', (int) ($context['punishment_id'] ?? 0));
 		/** @var AppealRepository $appeals */
 		$appeals = \XF::repository('MinecraftCitiesNetwork\craftlink:AppealRepository');
+		/** @var LinkRepository $links */
+		$links = \XF::repository('MinecraftCitiesNetwork\craftlink:LinkRepository');
 		/** @var AppealForm $forms */
 		$forms = \XF::service('MinecraftCitiesNetwork\craftlink:AppealForm');
 		$form = $forms->current();
-		return $punishment && $form && $forms->takesFiles($form) && $appeals->problem(\XF::visitor(), $punishment) === null;
+		return $punishment && $form && $forms->takesFiles($form) && $appeals->problem(\XF::visitor(), $punishment, $links->findCode((string) ($context['code'] ?? ''))) === null;
 	}
 
 	public function onAttachmentDelete(Attachment $attachment, ?Entity $container = null)

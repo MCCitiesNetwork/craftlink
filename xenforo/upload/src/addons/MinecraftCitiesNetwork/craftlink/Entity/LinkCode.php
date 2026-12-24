@@ -13,9 +13,16 @@ use XF\Mvc\Entity\Structure;
  * @property string $minecraft_name
  * @property int $api_key_id the key of the game server that asked
  * @property int $expiry_date
+ * @property bool $for_appeal whether it was swapped for a code from a ban screen
  */
 class LinkCode extends Entity
 {
+	/** Whether its holder may appeal this punishment without linking the account it was given to. */
+	public function allowsAppealOf(Punishment $punishment): bool
+	{
+		return $this->for_appeal && !$this->isExpired() && $this->minecraft_uuid === $punishment->minecraft_uuid;
+	}
+
 	public function isExpired(): bool
 	{
 		return $this->expiry_date < \XF::$time;
@@ -32,6 +39,7 @@ class LinkCode extends Entity
 			'minecraft_name' => ['type' => self::STR, 'maxLength' => 17, 'required' => true],
 			'api_key_id' => ['type' => self::UINT, 'default' => 0],
 			'expiry_date' => ['type' => self::UINT, 'required' => true],
+			'for_appeal' => ['type' => self::BOOL, 'default' => false],
 		];
 
 		return $structure;

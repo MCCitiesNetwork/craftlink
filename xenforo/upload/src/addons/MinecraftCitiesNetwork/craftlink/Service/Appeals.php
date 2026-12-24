@@ -6,6 +6,7 @@ use MinecraftCitiesNetwork\craftlink\Attachment\AppealMessage as AttachmentHandl
 use MinecraftCitiesNetwork\craftlink\Entity\Action;
 use MinecraftCitiesNetwork\craftlink\Entity\Appeal;
 use MinecraftCitiesNetwork\craftlink\Entity\AppealMessage;
+use MinecraftCitiesNetwork\craftlink\Entity\LinkCode;
 use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
 use MinecraftCitiesNetwork\craftlink\Repository\ActionRepository;
 use MinecraftCitiesNetwork\craftlink\Repository\AppealRepository;
@@ -27,22 +28,27 @@ class Appeals extends AbstractService
 	/**
 	 * @param array $answers from AppealForm, already checked; empty when there is a message instead
 	 * @param string $hash what the files were uploaded under
+	 * @param LinkCode|null $code from a ban screen, for a member linked to another Minecraft account. It is used up.
 	 * @throws PrintableException when the member can't appeal it now
 	 */
-	public function open(User $user, Punishment $punishment, string $message, array $answers = [], string $hash = ''): Appeal
+	public function open(User $user, Punishment $punishment, string $message, array $answers = [], string $hash = '', ?LinkCode $code = null): Appeal
 	{
 		$message = $answers ? '' : $this->cleanMessage($message);
 
-		return $this->db()->executeTransaction(function () use ($user, $punishment, $message, $answers, $hash)
+		return $this->db()->executeTransaction(function () use ($user, $punishment, $message, $answers, $hash, $code)
 		{
 			$this->lockPunishment($punishment->source, $punishment->source_id);
-			$this->refuse($this->getAppealRepo()->problem($user, $punishment));
+			$this->refuse($this->getAppealRepo()->problem($user, $punishment, $code));
 
 			/** @var Appeal $appeal */
 			$appeal = $this->em()->create('MinecraftCitiesNetwork\craftlink:Appeal');
 			$appeal->bulkSet($punishment->getCopy() + ['user_id' => $user->user_id, 'username' => $user->username]);
 			$appeal->save(true, false);
 			$opening = $this->addMessage($appeal, $user, $message, $answers);
+			if ($code)
+			{
+				$code->delete(true, false);
+			}
 			if ($hash !== '' && array_column($answers, 'files'))
 			{
 				/** @var PreparerService $files */

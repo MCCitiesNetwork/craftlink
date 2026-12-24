@@ -692,6 +692,39 @@
 		flex: 1;
 		min-width: 0;
 	}
+}
+
+// Where a banned player types the code from the ban screen.
+.mcnCraftlinkCodeForm .mcnCraftlinkJoin-more
+{
+	padding: 10px;
+}
+
+.mcnCraftlinkCode
+{
+	display: flex;
+	gap: 8px;
+
+	// XenForo's clearfix would count as an item and push the box right.
+	&::before,
+	&::after
+	{
+		display: none;
+	}
+
+	.input
+	{
+		flex: 0 1 220px;
+		width: auto;
+		min-width: 0;
+		letter-spacing: 1px;
+		text-transform: uppercase;
+
+		&::placeholder
+		{
+			letter-spacing: 1px;
+		}
+	}
 }]]></template>
   <template type="public" title="mcn_craftlink_account" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
 
@@ -763,6 +796,7 @@
 		</div>
 		<xf:submitrow submit="{{ phrase('mcn_craftlink_appeal_send') }}" />
 	</div>
+	<xf:if is="$code"><xf:hiddenval name="code">{$code.code}</xf:hiddenval></xf:if>
 	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
 </xf:form>]]></template>
   <template type="public" title="mcn_craftlink_appeal_deny" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_deny_appeal') }}</xf:title>
@@ -796,6 +830,7 @@
 		</div>
 		<xf:submitrow submit="{{ phrase('mcn_craftlink_appeal_send') }}" />
 	</div>
+	<xf:if is="$code"><xf:hiddenval name="code">{$code.code}</xf:hiddenval></xf:if>
 	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
 </xf:form>]]></template>
   <template type="public" title="mcn_craftlink_appeal_macros" version_id="30070" version_string="0.3.0"><![CDATA[<xf:comment>Appeals as rows, each opening its page.</xf:comment>
@@ -879,6 +914,23 @@
 		</div>
 	</div>
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="appeals/manage" params="{$params}" wrapperclass="block-outer block-outer--after" />
+</div>]]></template>
+  <template type="public" title="mcn_craftlink_appeal_other" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_punishments_of', {'name': $code.minecraft_name}) }}</xf:title>
+
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:breadcrumb href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
+
+<div class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:if is="$punishments is not empty">
+				<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
+					arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-canAppeal="{{ true }}" arg-code="{$code}" />
+			<xf:else />
+				<div class="block-row">{{ phrase('mcn_craftlink_ban_not_here_yet') }}</div>
+			</xf:if>
+		</div>
+	</div>
 </div>]]></template>
   <template type="public" title="mcn_craftlink_appeal_reopen" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_reopen_appeal') }}</xf:title>
 
@@ -1002,40 +1054,56 @@
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
 <xf:css src="mcn_craftlink.less" />
 
-<xf:if is="!$xf.visitor.user_id">
-	<div class="block">
-		<div class="block-container">
-			<div class="block-body block-row">{{ phrase('mcn_craftlink_appeals_log_in') }}</div>
-			<div class="block-footer"><xf:button href="{{ link('login', null, {'_xfRedirect': link('canonical:appeals')}) }}" class="button--primary">{{ phrase('log_in') }}</xf:button></div>
-		</div>
-	</div>
-<xf:else />
+<xf:if is="$link">
 	<div class="block">
 		<div class="block-container">
 			<h2 class="block-header">{{ phrase('mcn_craftlink_your_punishments') }}</h2>
 			<div class="block-body">
-				<xf:if is="!$link">
-					<div class="block-row">{{ phrase('mcn_craftlink_not_linked') }}</div>
-				<xf:elseif is="$punishments is not empty" />
+				<xf:if is="$punishments is not empty">
 					<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
 						arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-canAppeal="{{ true }}" />
 				<xf:else />
-					<div class="block-row">{{ phrase('mcn_craftlink_no_active_punishments') }}</div>
+					<div class="block-row">{{ $justBanned ? phrase('mcn_craftlink_ban_not_here_yet') : phrase('mcn_craftlink_no_active_punishments') }}</div>
 				</xf:if>
 			</div>
 		</div>
 	</div>
+</xf:if>
 
-	<xf:if is="$appeals is not empty">
-		<div class="block">
-			<div class="block-container">
-				<h2 class="block-header">{{ phrase('mcn_craftlink_your_appeals') }}</h2>
-				<div class="block-body">
-					<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$appeals}" />
-				</div>
+<xf:if is="$appeals is not empty">
+	<div class="block">
+		<div class="block-container">
+			<h2 class="block-header">{{ phrase('mcn_craftlink_your_appeals') }}</h2>
+			<div class="block-body">
+				<xf:macro id="mcn_craftlink_appeal_macros::list" arg-appeals="{$appeals}" />
 			</div>
 		</div>
-	</xf:if>
+	</div>
+</xf:if>
+
+<xf:if is="$xf.options.mcnCraftlinkAppeals">
+	<xf:form action="{{ link('appeals/code') }}" ajax="true" class="block mcnCraftlinkCodeForm">
+		<div class="block-container">
+			<h2 class="block-header">{{ $link ? phrase('mcn_craftlink_code_other_account') : phrase('mcn_craftlink_code_from_ban_screen') }}</h2>
+			<div class="block-body block-row mcnCraftlinkCode">
+				<xf:textbox name="code" placeholder="XXXX-XXXX" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"
+					aria-label="{{ phrase('mcn_craftlink_code_from_ban_screen') }}" />
+				<xf:button type="submit" class="button--primary">{{ phrase('continue') }}</xf:button>
+			</div>
+			<xf:if is="!$xf.visitor.user_id">
+				<div class="mcnCraftlinkJoin-more">{{ phrase('mcn_craftlink_appeals_linked_already') }} <a href="{{ link('login', null, {'_xfRedirect': link('canonical:appeals')}) }}">{{ phrase('log_in') }}</a></div>
+			</xf:if>
+		</div>
+	</xf:form>
+<xf:elseif is="!$link" />
+	<div class="block">
+		<div class="block-container">
+			<div class="block-body block-row">{{ phrase('mcn_craftlink_appeals_off') }}</div>
+			<xf:if is="!$xf.visitor.user_id">
+				<div class="mcnCraftlinkJoin-more">{{ phrase('mcn_craftlink_appeals_see_old') }} <a href="{{ link('login', null, {'_xfRedirect': link('canonical:appeals')}) }}">{{ phrase('log_in') }}</a></div>
+			</xf:if>
+		</div>
+	</div>
 </xf:if>]]></template>
   <template type="public" title="mcn_craftlink_join" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_join_title') }}</xf:title>
 
@@ -1204,7 +1272,7 @@
 
 <xf:macro id="end" arg-date="!"><xf:if is="$date">{{ date_time($date) }}<xf:else />{{ phrase('mcn_craftlink_permanent') }}</xf:if></xf:macro>]]></template>
   <template type="public" title="mcn_craftlink_punishment_macros" version_id="30070" version_string="0.3.0"><![CDATA[<xf:macro id="list" arg-punishments="!" arg-showStaff="!" arg-showPlayer="{{ true }}" arg-canOpenPlayer="{{ true }}"
-	arg-canAct="{{ false }}" arg-canAppeal="{{ false }}" arg-appeal="{{ null }}" arg-redirect="">
+	arg-canAct="{{ false }}" arg-canAppeal="{{ false }}" arg-appeal="{{ null }}" arg-code="{{ null }}" arg-redirect="">
 	<xf:css src="mcn_craftlink.less" />
 	<xf:set var="$handles" value="{{ $appeal && $appeal.canHandle() }}" />
 	<xf:if is="$canAct OR $canAppeal OR $handles"><xf:js src="xf/form.js" min="1" /></xf:if>
@@ -1256,7 +1324,7 @@
 					</xf:if>
 				</div>
 			<xf:elseif is="$canAppeal && $state == 'active'" />
-				<div class="mcnCraftlinkPunishment-actions"><xf:macro id="appeal" arg-punishment="{$punishment}" /></div>
+				<div class="mcnCraftlinkPunishment-actions"><xf:macro id="appeal" arg-punishment="{$punishment}" arg-code="{$code}" /></div>
 			</xf:if>
 			<div class="mcnCraftlinkPunishment-state">
 				<xf:if is="$state && $punishment.punishment_id"><span class="label {{ $state == 'active' ? 'label--red' : 'label--subtle' }}">{{ phrase_dynamic('mcn_craftlink_punishment_' . $state) }}</span></xf:if>
@@ -1266,14 +1334,14 @@
 </xf:macro>
 
 <xf:comment>What the punished player can do: appeal, open their appeal, or wait.</xf:comment>
-<xf:macro id="appeal" arg-punishment="!">
+<xf:macro id="appeal" arg-punishment="!" arg-code="{{ null }}">
 	<xf:set var="$appeal" value="{{ $punishment.getOpenAppeal() }}" />
 	<xf:if is="$appeal && $appeal.isOwner()">
 		<xf:button href="{{ link('appeals', $appeal) }}" class="button--link button--small">{{ phrase('mcn_craftlink_view_appeal') }}</xf:button>
 	<xf:elseif is="$appeal" />
 		{{ phrase('mcn_craftlink_appealed_elsewhere') }}
-	<xf:elseif is="$punishment.canAppeal()" />
-		<xf:button href="{{ link('appeals/create', null, {'punishment_id': $punishment.punishment_id}) }}" class="button--link button--small" overlay="{{ $punishment.hasAppealForm() ? '' : 'true' }}" data-cache="false">{{ phrase('mcn_craftlink_appeal') }}</xf:button>
+	<xf:elseif is="$punishment.canAppeal($code)" />
+		<xf:button href="{{ link('appeals/create', null, {'punishment_id': $punishment.punishment_id, 'code': $code ? $code.code : null}) }}" class="button--link button--small" overlay="{{ $punishment.hasAppealForm() ? '' : 'true' }}" data-cache="false">{{ phrase('mcn_craftlink_appeal') }}</xf:button>
 	<xf:elseif is="$xf.options.mcnCraftlinkAppeals && $punishment.getNextAppealDate()" />
 		{{ phrase('mcn_craftlink_appeal_again_from', {'date': date_time($punishment.getNextAppealDate())}) }}
 	</xf:if>

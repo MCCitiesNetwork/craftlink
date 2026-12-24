@@ -35,6 +35,8 @@
     <find><![CDATA[<xf:form action="{{ link('register/register') }}"]]></find>
     <replace><![CDATA[<xf:if is="$mcnCraftlinkCode">
 	<div class="blockMessage blockMessage--highlight">{{ phrase('mcn_craftlink_register_will_link', {'name': $mcnCraftlinkCode.minecraft_name}) }}</div>
+<xf:elseif is="$mcnCraftlinkProblem" />
+	<div class="blockMessage blockMessage--error blockMessage--iconic">{$mcnCraftlinkProblem}</div>
 </xf:if>
 
 $0]]></replace>

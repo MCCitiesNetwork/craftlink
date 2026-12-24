@@ -1,16 +1,8 @@
 // Signing up from /link: the guest choice page, the registration form, linking on sign-up, and the
 // option that requires it. The forum's captcha and registration timer are switched off for the run.
-const { sql, check, idOf, launch, pub, userId, phrase, errorLogCount, text, openPage, shots, NOTCH, JEB, reset, dev, withOptions, newCode, linkUrl, linkPlayer, shows, submitForm } = require('./lib');
+const { sql, check, idOf, launch, pub, userId, phrase, errorLogCount, text, openPage, shots, NOTCH, JEB, reset, dev, withOptions, newCode, linkUrl, linkPlayer, shows, fillRegistration } = require('./lib');
 const { test } = require('@playwright/test');
 const NEW_USERS = ['cl_signup', 'cl_signup2', 'cl_signup3', 'cl_signup4'];
-const fillRegistration = async (page, username) => {
-  await page.fill('form[action*="register/register"] input[autocomplete=username]', username);
-  await page.fill('form[action*="register/register"] input[autocomplete=email]', `${username}@example.test`);
-  await page.fill('form[action*="register/register"] input[autocomplete=new-password]', 'devforum-local-signup');
-  const accept = page.locator('form[action*="register/register"] input[name=accept]');
-  if (await accept.count()) await accept.check({ force: true });
-  await submitForm(page, 'form[action*="register/register"]');
-};
 
 test('Signing up from /link', async () => {
   reset();

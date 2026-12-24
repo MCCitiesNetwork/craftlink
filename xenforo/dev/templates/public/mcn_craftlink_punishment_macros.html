@@ -1,5 +1,5 @@
 <xf:macro id="list" arg-punishments="!" arg-showStaff="!" arg-showPlayer="{{ true }}" arg-canOpenPlayer="{{ true }}"
-	arg-canAct="{{ false }}" arg-canAppeal="{{ false }}" arg-appeal="{{ null }}" arg-redirect="">
+	arg-canAct="{{ false }}" arg-canAppeal="{{ false }}" arg-appeal="{{ null }}" arg-code="{{ null }}" arg-redirect="">
 	<xf:css src="mcn_craftlink.less" />
 	<xf:set var="$handles" value="{{ $appeal && $appeal.canHandle() }}" />
 	<xf:if is="$canAct OR $canAppeal OR $handles"><xf:js src="xf/form.js" min="1" /></xf:if>
@@ -51,7 +51,7 @@
 					</xf:if>
 				</div>
 			<xf:elseif is="$canAppeal && $state == 'active'" />
-				<div class="mcnCraftlinkPunishment-actions"><xf:macro id="appeal" arg-punishment="{$punishment}" /></div>
+				<div class="mcnCraftlinkPunishment-actions"><xf:macro id="appeal" arg-punishment="{$punishment}" arg-code="{$code}" /></div>
 			</xf:if>
 			<div class="mcnCraftlinkPunishment-state">
 				<xf:if is="$state && $punishment.punishment_id"><span class="label {{ $state == 'active' ? 'label--red' : 'label--subtle' }}">{{ phrase_dynamic('mcn_craftlink_punishment_' . $state) }}</span></xf:if>
@@ -61,14 +61,14 @@
 </xf:macro>
 
 <xf:comment>What the punished player can do: appeal, open their appeal, or wait.</xf:comment>
-<xf:macro id="appeal" arg-punishment="!">
+<xf:macro id="appeal" arg-punishment="!" arg-code="{{ null }}">
 	<xf:set var="$appeal" value="{{ $punishment.getOpenAppeal() }}" />
 	<xf:if is="$appeal && $appeal.isOwner()">
 		<xf:button href="{{ link('appeals', $appeal) }}" class="button--link button--small">{{ phrase('mcn_craftlink_view_appeal') }}</xf:button>
 	<xf:elseif is="$appeal" />
 		{{ phrase('mcn_craftlink_appealed_elsewhere') }}
-	<xf:elseif is="$punishment.canAppeal()" />
-		<xf:button href="{{ link('appeals/create', null, {'punishment_id': $punishment.punishment_id}) }}" class="button--link button--small" overlay="{{ $punishment.hasAppealForm() ? '' : 'true' }}" data-cache="false">{{ phrase('mcn_craftlink_appeal') }}</xf:button>
+	<xf:elseif is="$punishment.canAppeal($code)" />
+		<xf:button href="{{ link('appeals/create', null, {'punishment_id': $punishment.punishment_id, 'code': $code ? $code.code : null}) }}" class="button--link button--small" overlay="{{ $punishment.hasAppealForm() ? '' : 'true' }}" data-cache="false">{{ phrase('mcn_craftlink_appeal') }}</xf:button>
 	<xf:elseif is="$xf.options.mcnCraftlinkAppeals && $punishment.getNextAppealDate()" />
 		{{ phrase('mcn_craftlink_appeal_again_from', {'date': date_time($punishment.getNextAppealDate())}) }}
 	</xf:if>

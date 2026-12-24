@@ -4,6 +4,7 @@ namespace MinecraftCitiesNetwork\craftlink\Repository;
 
 use MinecraftCitiesNetwork\craftlink\Entity\Link;
 use MinecraftCitiesNetwork\craftlink\Entity\LinkCode;
+use XF\Db\AbstractAdapter;
 use XF\Mvc\Entity\Repository;
 
 /** Links and link codes, and the rules for using a code. */
@@ -23,6 +24,32 @@ class LinkRepository extends Repository
 	}
 
 	/**
+	 * A new code for a player. It replaces their last one, so each has one that works.
+	 *
+	 * @param bool $forAppeal whether it comes from a ban screen
+	 */
+	public function createCode(string $uuid, string $name, int $apiKeyId, int $lifetime, bool $forAppeal = false): LinkCode
+	{
+		return $this->db()->executeTransaction(function (AbstractAdapter $db) use ($uuid, $name, $apiKeyId, $lifetime, $forAppeal)
+		{
+			$db->delete('xf_mcn_craftlink_link_code', 'minecraft_uuid = ?', $uuid);
+			/** @var LinkCode $code */
+			$code = $this->em->create('MinecraftCitiesNetwork\craftlink:LinkCode');
+			$code->bulkSet([
+				'code' => bin2hex(random_bytes(16)),
+				'minecraft_uuid' => $uuid,
+				'minecraft_name' => $name,
+				'api_key_id' => $apiKeyId,
+				'expiry_date' => \XF::$time + $lifetime,
+				'for_appeal' => $forAppeal,
+			]);
+			$code->save(true, false);
+
+			return $code;
+		});
+	}
+
+	/**
 	 * Why the code can't be used, as a phrase name, or null when it can.
 	 *
 	 * @param int $userId the visitor, or 0 for someone not logged in or not registered yet
@@ -31,7 +58,8 @@ class LinkRepository extends Repository
 	{
 		if (!$code || $code->isExpired())
 		{
-			return 'mcn_craftlink_code_invalid';
+			// A banned player can't type /link to get another.
+			return $code && $code->for_appeal ? 'mcn_craftlink_appeal_code_wrong' : 'mcn_craftlink_code_invalid';
 		}
 		if ($userId && $this->em->find('MinecraftCitiesNetwork\craftlink:Link', $userId))
 		{

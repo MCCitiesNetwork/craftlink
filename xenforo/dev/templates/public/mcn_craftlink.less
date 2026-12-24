@@ -494,3 +494,36 @@
 		min-width: 0;
 	}
 }
+
+// Where a banned player types the code from the ban screen.
+.mcnCraftlinkCodeForm .mcnCraftlinkJoin-more
+{
+	padding: 10px;
+}
+
+.mcnCraftlinkCode
+{
+	display: flex;
+	gap: 8px;
+
+	// XenForo's clearfix would count as an item and push the box right.
+	&::before,
+	&::after
+	{
+		display: none;
+	}
+
+	.input
+	{
+		flex: 0 1 220px;
+		width: auto;
+		min-width: 0;
+		letter-spacing: 1px;
+		text-transform: uppercase;
+
+		&::placeholder
+		{
+			letter-spacing: 1px;
+		}
+	}
+}

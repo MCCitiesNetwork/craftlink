@@ -24,7 +24,7 @@
   "mcn_craftlink_invalid_name": "That is not a valid Minecraft name.",
   "mcn_craftlink_already_linked": "This Minecraft account is already linked to {forum_username}.",
   "mcn_craftlink_job_not_held": "This server does not hold that job. Another server may have claimed it.",
-  "cron_entry.mcnCraftlinkCleanUp": "CraftLink: remove expired link codes and old failed jobs",
+  "cron_entry.mcnCraftlinkCleanUp": "CraftLink: remove expired codes and old failed jobs",
   "mcn_craftlink_link_title": "Link your Minecraft account",
   "mcn_craftlink_link_question": "Link Minecraft account <b>{name}</b> to <b>{username}</b>?",
   "mcn_craftlink_link_account": "Link account",
@@ -201,7 +201,6 @@
   "mcn_craftlink_your_punishments": "Your punishments",
   "mcn_craftlink_your_appeals": "Your appeals",
   "mcn_craftlink_no_active_punishments": "You have no active punishments.",
-  "mcn_craftlink_appeals_log_in": "Log in to appeal a punishment.",
   "mcn_craftlink_appeals_off": "Punishments can't be appealed here at the moment.",
   "mcn_craftlink_appeal_not_yours": "You can only appeal your own punishments.",
   "mcn_craftlink_appeal_already_open": "This punishment is already being appealed.",
@@ -255,5 +254,14 @@
   "mcn_craftlink_appeal_reply_email_subject": "Staff answered your appeal",
   "mcn_craftlink_appeal_accepted_email_subject": "Your appeal was accepted",
   "mcn_craftlink_appeal_denied_email_subject": "Your appeal was denied",
-  "mcn_craftlink_appeal_email_footer": "<p class=\"minorText\">Please do not reply to this message. {board} sent it because you appealed a punishment. You can <a href=\"{stop_link}\">stop emails about this appeal</a>.</p>"
+  "mcn_craftlink_appeal_email_footer": "<p class=\"minorText\">Please do not reply to this message. {board} sent it because you appealed a punishment. You can <a href=\"{stop_link}\">stop emails about this appeal</a>.</p>",
+  "mcn_craftlink_appeals_off_api": "Appeals are turned off on this forum.",
+  "mcn_craftlink_appeal_code_wrong": "That code is wrong or has expired. Join the Minecraft server again to see a new one.",
+  "mcn_craftlink_appeal_code_limit": "Too many wrong codes. Try again in half an hour.",
+  "mcn_craftlink_code_from_ban_screen": "Code from the ban screen",
+  "mcn_craftlink_code_other_account": "Banned on another Minecraft account? Enter its code from the ban screen",
+  "mcn_craftlink_appeals_linked_already": "Linked your Minecraft account already?",
+  "mcn_craftlink_appeals_see_old": "Looking for an earlier appeal?",
+  "mcn_craftlink_ban_not_here_yet": "Your punishment hasn't reached the forum yet. Open this page again in a minute.",
+  "mcn_craftlink_register_without": "{problem} <a href=\"{link}\">Sign up without linking a Minecraft account</a>"
 }

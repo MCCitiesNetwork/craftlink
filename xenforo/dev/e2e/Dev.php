@@ -220,4 +220,16 @@ class Dev
 	{
 		return \XF::finder('XF:Forum')->order('node_id')->fetchOne();
 	}
+
+	/** Stores a StopForumSpam answer that gets this name rejected when it signs up from this computer, as their site would give. */
+	public static function rejectSignup(string $name): void
+	{
+		$url = 'https://api.stopforumspam.org/api?f=json&unix=1&username=' . urlencode($name) . '&email=' . urlencode($name . '@example.test') . '&ip=127.0.0.1';
+		$known = ['appears' => 1, 'frequency' => 255, 'lastseen' => \XF::$time];
+		\XF::db()->query('REPLACE INTO xf_registration_spam_cache (cache_key, result, timeout) VALUES (?, ?, ?)', [
+			'stopForumSpam_' . sha1($url),
+			serialize(['success' => 1, 'username' => $known, 'email' => $known, 'ip' => $known]),
+			\XF::$time + 600,
+		]);
+	}
 }

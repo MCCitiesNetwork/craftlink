@@ -5,9 +5,12 @@ namespace MinecraftCitiesNetwork\craftlink\Pub\Controller;
 use MinecraftCitiesNetwork\craftlink\Attachment\AppealMessage as AttachmentHandler;
 use MinecraftCitiesNetwork\craftlink\ControllerPlugin\PunishmentChangePlugin;
 use MinecraftCitiesNetwork\craftlink\Entity\Appeal;
+use MinecraftCitiesNetwork\craftlink\Entity\LinkCode;
 use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
 use MinecraftCitiesNetwork\craftlink\Repository\ActionRepository;
+use MinecraftCitiesNetwork\craftlink\Repository\AppealCodeRepository;
 use MinecraftCitiesNetwork\craftlink\Repository\AppealRepository;
+use MinecraftCitiesNetwork\craftlink\Repository\LinkRepository;
 use MinecraftCitiesNetwork\craftlink\Repository\PunishmentRepository;
 use MinecraftCitiesNetwork\craftlink\Service\AppealForm;
 use MinecraftCitiesNetwork\craftlink\Service\Appeals as AppealsService;
@@ -31,7 +34,7 @@ class Appeals extends AbstractController
 
 	protected function preDispatchController($action, ParameterBag $params)
 	{
-		if (strtolower($action) !== 'index' || $params->appeal_id)
+		if (strtolower($action) !== 'code' && (strtolower($action) !== 'index' || $params->appeal_id))
 		{
 			$this->assertRegistrationRequired();
 		}
@@ -50,8 +53,28 @@ class Appeals extends AbstractController
 		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Index', 'mcn_craftlink_appeals', [
 			'link' => $visitor->CraftLink,
 			'punishments' => $punishments,
+			// Someone who comes from a ban screen can be faster than the server that sends their ban.
+			'justBanned' => $this->filter('banned', 'bool'),
 			'appeals' => $visitor->user_id ? $this->getAppealRepo()->findForUser($visitor)->fetch() : [],
 		]);
+	}
+
+	/** Takes the code from the ban screen, and goes on to the page that links the account. */
+	public function actionCode()
+	{
+		$this->assertPostOnly();
+		if (!$this->options()->mcnCraftlinkAppeals)
+		{
+			return $this->error(\XF::phrase('mcn_craftlink_appeals_off'));
+		}
+
+		/** @var AppealCodeRepository $codes */
+		$codes = $this->repository('MinecraftCitiesNetwork\craftlink:AppealCodeRepository');
+		$linkCode = $codes->exchange($this->filter('code', 'str'), $this->request->getIp());
+
+		return $linkCode
+			? $this->redirect($this->buildLink('craftlink/link', $linkCode))
+			: $this->error(\XF::phrase('mcn_craftlink_appeal_code_wrong'));
 	}
 
 	public function actionView(ParameterBag $params)
@@ -74,9 +97,12 @@ class Appeals extends AbstractController
 
 	public function actionCreate()
 	{
+		/** @var LinkRepository $links */
+		$links = $this->repository('MinecraftCitiesNetwork\craftlink:LinkRepository');
+		$code = $links->findCode($this->filter('code', 'str'));
 		/** @var Punishment|null $punishment */
 		$punishment = $this->em()->find('MinecraftCitiesNetwork\craftlink:Punishment', $this->filter('punishment_id', 'uint'));
-		$problem = $punishment ? $this->getAppealRepo()->problem(\XF::visitor(), $punishment) : \XF::phrase('mcn_craftlink_appeal_not_yours');
+		$problem = $punishment ? $this->getAppealRepo()->problem(\XF::visitor(), $punishment, $code) : \XF::phrase('mcn_craftlink_appeal_not_yours');
 		if ($problem)
 		{
 			return $this->error($problem);
@@ -84,18 +110,18 @@ class Appeals extends AbstractController
 		$form = $this->getAppealForm()->current();
 		if ($form)
 		{
-			return $this->createWithForm($punishment, $form);
+			return $this->createWithForm($punishment, $form, $code);
 		}
 		if ($this->isPost())
 		{
 			$message = $this->filterMessage();
-			return $this->redirect($this->buildLink('appeals', $this->getAppeals()->open(\XF::visitor(), $punishment, $message)));
+			return $this->redirect($this->buildLink('appeals', $this->getAppeals()->open(\XF::visitor(), $punishment, $message, code: $code)));
 		}
 
-		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Create', 'mcn_craftlink_appeal_create', ['punishment' => $punishment]);
+		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Create', 'mcn_craftlink_appeal_create', ['punishment' => $punishment, 'code' => $code]);
 	}
 
-	protected function createWithForm(Punishment $punishment, Entity $form): AbstractReply
+	protected function createWithForm(Punishment $punishment, Entity $form, ?LinkCode $code): AbstractReply
 	{
 		$forms = $this->getAppealForm();
 		/** @var AttachmentRepository $attachments */
@@ -112,16 +138,17 @@ class Appeals extends AbstractController
 				return $this->error($errors);
 			}
 			$this->assertNotFlooding('mcn_craftlink_appeal', 30);
-			return $this->redirect($this->buildLink('appeals', $this->getAppeals()->open(\XF::visitor(), $punishment, '', $answers, $hash)));
+			return $this->redirect($this->buildLink('appeals', $this->getAppeals()->open(\XF::visitor(), $punishment, '', $answers, $hash, $code)));
 		}
 
 		$questions = $forms->questions($form);
 		return $this->view('MinecraftCitiesNetwork\craftlink:Appeals\Create', 'mcn_craftlink_appeal_form', [
 			'punishment' => $punishment,
 			'form' => $form,
+			'code' => $code,
 			'questions' => $questions,
 			'followUps' => $forms->followUps($questions),
-			'attachmentData' => $takesFiles ? $attachments->getEditorData(AttachmentHandler::CONTENT_TYPE, null, null, ['punishment_id' => $punishment->punishment_id]) : null,
+			'attachmentData' => $takesFiles ? $attachments->getEditorData(AttachmentHandler::CONTENT_TYPE, null, null, ['punishment_id' => $punishment->punishment_id, 'code' => $code ? $code->code : '']) : null,
 		]);
 	}
 

@@ -74,10 +74,10 @@ class Punishment extends Entity
 		return $this->punishment_id && $visitor->hasPermission('mcnCraftlink', $permission) && $this->getState() === 'active' && !$actions->isOwn($visitor, $this);
 	}
 
-	/** Whether the visitor, whose punishment this is, can appeal it now. */
-	public function canAppeal(): bool
+	/** Whether the visitor, whose punishment this is or who has a ban screen's code for it, can appeal it now. */
+	public function canAppeal(?LinkCode $code = null): bool
 	{
-		return $this->getAppealRepo()->problem(\XF::visitor(), $this) === null;
+		return $this->getAppealRepo()->problem(\XF::visitor(), $this, $code) === null;
 	}
 
 	/** Whether appeals are written with a form, which needs a page of its own. */

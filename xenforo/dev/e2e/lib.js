@@ -138,6 +138,20 @@ const submitForm = async (page, formSelector) => {
   await outcome;
   await page.waitForLoadState('networkidle');
 };
+// Whether guests may view the forum: 'allow' or 'unset'.
+const setGuestView = value => {
+  sql(`UPDATE xf_permission_entry SET permission_value='${value}' WHERE user_group_id=1 AND user_id=0 AND permission_group_id='general' AND permission_id='view'`);
+  php('rebuild.php');
+};
+// Fills in the open registration form and sends it.
+const fillRegistration = async (page, username) => {
+  await page.fill('form[action*="register/register"] input[autocomplete=username]', username);
+  await page.fill('form[action*="register/register"] input[autocomplete=email]', `${username}@example.test`);
+  await page.fill('form[action*="register/register"] input[autocomplete=new-password]', 'devforum-local-signup');
+  const accept = page.locator('form[action*="register/register"] input[name=accept]');
+  if (await accept.count()) await accept.check({ force: true });
+  await submitForm(page, 'form[action*="register/register"]');
+};
 module.exports = { D, E, sql, php, check, apiCall, keyOf, idOf, launch, pub, acp, userId, phrase,
   errorLogCount, text, openPage, login, acpLogin, shots, NOTCH, JEB, reset, dev, withOptions, group,
-  secondary, linkPlayer, addPunishment, newCode, linkUrl, shows, submitForm, jobs, postWithToken };
+  secondary, linkPlayer, addPunishment, newCode, linkUrl, shows, submitForm, jobs, postWithToken, setGuestView, fillRegistration };

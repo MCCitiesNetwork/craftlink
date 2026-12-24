@@ -3,16 +3,12 @@
 // contract/v1, API key handling on a private or closed forum, and two servers claiming at once.
 const fs = require('fs');
 const path = require('path');
-const { E, sql, php, check, keyOf, NOTCH, reset, userId, linkPlayer, withOptions, apiCall: call } = require('./lib');
+const { E, sql, check, setGuestView, keyOf, NOTCH, reset, userId, linkPlayer, withOptions, apiCall: call } = require('./lib');
 const { test } = require('@playwright/test');
 const sample = n => JSON.parse(fs.readFileSync(path.resolve(E, '../../../contract/v1', n), 'utf8'));
 const shape = v => Array.isArray(v) ? (v.length ? [shape(v[0])] : []) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).sort().map(k => [k, shape(v[k])])) : typeof v;
 const same = (n, real, file) => check(`contract: ${n}`, shape(real), shape(sample(file)));
-const setGuestView = value => {
-  sql(`UPDATE xf_permission_entry SET permission_value='${value}' WHERE user_group_id=1 AND user_id=0 AND permission_group_id='general' AND permission_id='view'`);
-  php('rebuild.php');
-};
 const job = () => sql(`INSERT INTO xf_mcn_craftlink_job (job_type, minecraft_uuid, minecraft_name, payload, create_date) VALUES ('linked', UUID(), 'p', '{}', UNIX_TIMESTAMP())`);
 const ids = r => (r.json && r.json.jobs ? r.json.jobs.map(j => j.id) : []);
 
@@ -35,10 +31,15 @@ test('The API over real HTTP, as the plugin calls it', async () => {
 
   const handshake = (await call('GET', 'handshake', A)).json;
   same('handshake', handshake, 'handshake.response.json');
-  check('the handshake offers the batch, punishment and action calls', handshake.features, ['batch', 'punishments', 'actions']);
+  check('the handshake offers the batch, punishment, action and appeal calls', handshake.features, ['batch', 'punishments', 'actions', 'appeals']);
   same('link code', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.response.json');
   linkPlayer(userId('cl_player'), NOTCH, 'Notch');
   same('already linked', (await call('POST', 'link-codes', A, sample('link-codes.request.json'))).json, 'link-codes.already-linked.response.json');
+  same('appeal code, appeals off', (await call('POST', 'appeal-codes', A, sample('appeal-codes.request.json'))).json, 'appeal-codes.off.response.json');
+  await withOptions({ mcnCraftlinkAppeals: 1 }, async () => {
+    same('appeal code, already linked', (await call('POST', 'appeal-codes', A, sample('appeal-codes.request.json'))).json, 'appeal-codes.linked.response.json');
+    same('appeal code', (await call('POST', 'appeal-codes', A, { ...sample('appeal-codes.request.json'), uuid: '00000000-0000-4000-8000-0000000000ff' })).json, 'appeal-codes.response.json');
+  });
   same('group report', (await call('POST', 'players/groups', A, sample('players-groups.request.json'))).json, 'players-groups.response.json');
   same('group report, not linked', (await call('POST', 'players/groups', A, { ...sample('players-groups.request.json'), uuid: '00000000-0000-4000-8000-0000000000ff' })).json, 'players-groups.not-linked.response.json');
   const batch = (await call('POST', 'players/groups-batch', A, sample('players-groups-batch.request.json'))).json;

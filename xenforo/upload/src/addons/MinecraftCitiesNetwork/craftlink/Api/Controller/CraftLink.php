@@ -2,10 +2,10 @@
 
 namespace MinecraftCitiesNetwork\craftlink\Api\Controller;
 
-use MinecraftCitiesNetwork\craftlink\Entity\LinkCode;
+use MinecraftCitiesNetwork\craftlink\Repository\AppealCodeRepository;
 use MinecraftCitiesNetwork\craftlink\Repository\LinkRepository;
 
-/** api/craftlink/handshake and api/craftlink/link-codes. See contract/v1. */
+/** api/craftlink/handshake, link-codes and appeal-codes. See contract/v1. */
 class CraftLink extends AbstractServerController
 {
 	public const API_VERSION = 1;
@@ -22,7 +22,8 @@ class CraftLink extends AbstractServerController
 			'server_name' => \XF::apiKey()->title,
 			// What this forum offers beyond version 1's first calls. "batch": players/groups-batch and jobs/complete-batch.
 			// "punishments": the punishments/ calls. "actions": jobs/{id}/result, and types and actions in other calls.
-			'features' => ['batch', 'punishments', 'actions'],
+			// "appeals": appeal-codes, listed even while appeals are off.
+			'features' => ['batch', 'punishments', 'actions', 'appeals'],
 		]);
 	}
 
@@ -45,25 +46,34 @@ class CraftLink extends AbstractServerController
 			);
 		}
 
-		$db = $this->app()->db();
-		$db->beginTransaction();
-		// One live code per player: a new /link replaces the last one.
-		$db->delete('xf_mcn_craftlink_link_code', 'minecraft_uuid = ?', $uuid);
-		/** @var LinkCode $linkCode */
-		$linkCode = $this->em()->create('MinecraftCitiesNetwork\craftlink:LinkCode');
-		$linkCode->bulkSet([
-			'code' => bin2hex(random_bytes(16)),
-			'minecraft_uuid' => $uuid,
-			'minecraft_name' => $name,
-			'api_key_id' => \XF::apiKey()->api_key_id,
-			'expiry_date' => \XF::$time + 60 * (int) $this->options()->mcnCraftlinkCodeLifetime,
-		]);
-		$linkCode->save(true, false);
-		$db->commit();
+		$linkCode = $links->createCode($uuid, $name, \XF::apiKey()->api_key_id, 60 * (int) $this->options()->mcnCraftlinkCodeLifetime);
 
 		return $this->apiResult([
 			'url' => $this->app()->router('public')->buildLink('canonical:craftlink/link', $linkCode),
 			'expires_at' => $linkCode->expiry_date,
+		]);
+	}
+
+	/** What a ban screen tells a player about appealing. */
+	public function actionPostAppealCodes()
+	{
+		if (!$this->options()->mcnCraftlinkAppeals)
+		{
+			return $this->apiError(\XF::phrase('mcn_craftlink_appeals_off_api'), 'craftlink_appeals_off', null, 403);
+		}
+		$uuid = $this->assertUuidInput();
+		$name = $this->assertNameInput();
+
+		/** @var LinkRepository $links */
+		$links = $this->repository('MinecraftCitiesNetwork\craftlink:LinkRepository');
+		/** @var AppealCodeRepository $codes */
+		$codes = $this->repository('MinecraftCitiesNetwork\craftlink:AppealCodeRepository');
+		$linked = (bool) $links->findByUuid($uuid);
+
+		return $this->apiResult([
+			'url' => $this->app()->router('public')->buildLink('canonical:appeals'),
+			'code' => $linked ? null : $codes->issue($uuid, $name, \XF::apiKey()->api_key_id),
+			'expires_at' => $linked ? null : \XF::$time + AppealCodeRepository::LIFETIME,
 		]);
 	}
 }
