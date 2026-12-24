@@ -3,6 +3,7 @@
 namespace MinecraftCitiesNetwork\craftlink\Entity;
 
 use MinecraftCitiesNetwork\craftlink\Helper\MinecraftHead;
+use MinecraftCitiesNetwork\craftlink\Repository\ActionRepository;
 use XF\Mvc\Entity\Entity;
 use XF\Mvc\Entity\Structure;
 
@@ -29,6 +30,7 @@ use XF\Mvc\Entity\Structure;
  * @property string $lifted_by_username
  *
  * @property-read Action|null $PendingAction
+ * @property-read \XF\Entity\User|null $LiftedBy
  * @property-read Link|null $Link
  */
 class Punishment extends Entity
@@ -47,11 +49,41 @@ class Punishment extends Entity
 		return $this->end_date && $this->end_date <= \XF::$time ? 'expired' : 'active';
 	}
 
+	/** Whether the visitor may ask for it to be lifted. A game server does it, so it can still be refused. */
+	public function canLift(): bool
+	{
+		return $this->canAct('liftPunishments');
+	}
+
+	public function canChangeReason(): bool
+	{
+		return $this->canAct('changePunishmentReason');
+	}
+
+	public function canChangeEnd(): bool
+	{
+		return $this->canAct('changePunishmentEnd');
+	}
+
+	protected function canAct(string $permission): bool
+	{
+		$visitor = \XF::visitor();
+		/** @var ActionRepository $actions */
+		$actions = $this->repository('MinecraftCitiesNetwork\craftlink:ActionRepository');
+		return $visitor->hasPermission('mcnCraftlink', $permission) && $this->getState() === 'active' && !$actions->isOwn($visitor, $this);
+	}
+
 	/** What staff asked for that no server has answered yet, or null. */
 	public function getPendingAction(): ?Action
 	{
 		$action = $this->PendingAction;
 		return $action && $action->expiry_date > \XF::$time ? $action : null;
+	}
+
+	/** Tells whether the reason is still the one a form was opened with, however long it is. */
+	public function getReasonHash(): string
+	{
+		return sha1($this->reason);
 	}
 
 	/** Which punishment it is and how it is now, for rows that must outlive this one. */
@@ -154,6 +186,12 @@ class Punishment extends Entity
 				'entity' => 'MinecraftCitiesNetwork\craftlink:Action',
 				'type' => self::TO_ONE,
 				'conditions' => [['source', '=', '$source'], ['source_id', '=', '$source_id'], ['state', '=', 'pending']],
+			],
+			'LiftedBy' => [
+				'entity' => 'XF:User',
+				'type' => self::TO_ONE,
+				'conditions' => [['user_id', '=', '$lifted_by_user_id']],
+				'primary' => true,
 			],
 		];
 

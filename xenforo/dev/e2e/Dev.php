@@ -34,7 +34,8 @@ class Dev
 	public static function makeModerator(string $name, string $permissions = ''): void
 	{
 		self::makeUser($name);
-		$values = array_fill_keys(['viewPunishments', 'viewPunishmentStaff', 'viewDeportedNotice'], 'unset');
+		$values = array_fill_keys(['viewPunishments', 'viewPunishmentStaff', 'viewDeportedNotice',
+			'liftPunishments', 'changePunishmentReason', 'changePunishmentEnd', 'handleAppeals'], 'unset');
 		foreach (array_filter(explode(',', $permissions)) as $permission)
 		{
 			$values[$permission] = 'allow';

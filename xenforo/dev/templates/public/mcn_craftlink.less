@@ -160,7 +160,8 @@
 }
 
 // XenForo adds a breadcrumb to the portal as soon as a tab or page is chosen, which would move the tabs down.
-[data-template="mcn_craftlink_punishments"] .p-breadcrumbs
+[data-template="mcn_craftlink_punishments"] .p-breadcrumbs,
+[data-template="mcn_craftlink_punishment_log"] .p-breadcrumbs
 {
 	display: none;
 }
@@ -228,8 +229,8 @@
 .mcnCraftlinkPunishment
 {
 	display: grid;
-	grid-template-columns: 200px auto minmax(0, 1fr) auto;
-	grid-template-areas: "player icon what state" "player icon meta state";
+	grid-template-columns: 200px auto minmax(0, 1fr) auto auto;
+	grid-template-areas: "player icon what actions state" "player icon meta actions state";
 	align-items: center;
 	gap: 2px 12px;
 
@@ -240,8 +241,8 @@
 
 	&--onePlayer
 	{
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		grid-template-areas: "icon what state" "icon meta state";
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
+		grid-template-areas: "icon what actions state" "icon meta actions state";
 	}
 
 	// The row's clearfix would take up cells of the grid.
@@ -314,6 +315,13 @@
 	grid-area: state;
 }
 
+.mcnCraftlinkPunishment-actions
+{
+	grid-area: actions;
+	display: flex;
+	gap: 4px;
+}
+
 // A player page's title, with their head before it.
 .mcnCraftlinkPunishmentTitle
 {
@@ -332,7 +340,18 @@
 	.mcnCraftlinkPunishment:not(.mcnCraftlinkPunishment--onePlayer)
 	{
 		grid-template-columns: auto minmax(0, 1fr) auto;
-		grid-template-areas: "player player state" "icon what what" "icon meta meta";
+		grid-template-areas: "player player state" "icon what what" "icon meta meta" "icon actions actions";
 		row-gap: 4px;
+	}
+
+	.mcnCraftlinkPunishment--onePlayer
+	{
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas: "icon what state" "icon meta meta" "icon actions actions";
+	}
+
+	.mcnCraftlinkPunishment-icon
+	{
+		align-self: start;
 	}
 }

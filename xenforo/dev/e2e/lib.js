@@ -28,7 +28,8 @@ const acp = 'http://127.0.0.1:8099/admin.php?';
 const userId = name => sql(`SELECT user_id FROM xf_user WHERE username='${name}'`);
 // A missing phrase returns a marker no page contains, so a check can't pass on an empty string.
 const phrase = title => sql(`SELECT phrase_text FROM xf_phrase WHERE language_id=0 AND title='${title}'`) || `[missing phrase ${title}]`;
-const errorLogCount = () => Number(sql('SELECT COUNT(*) FROM xf_error_log'));
+// Other work on this forum runs its own command-line scripts, whose errors aren't this add-on's.
+const errorLogCount = () => Number(sql(`SELECT COUNT(*) FROM xf_error_log WHERE NOT (request_state LIKE '{"cli":%' AND request_state NOT LIKE '%craftlink%')`));
 const text = async page => (await page.textContent('body')).replace(/\s+/g, ' ');
 // Minecraft head images come from outside services; a blank image keeps the tests offline.
 const HEAD_HOSTS = /^https:\/\/(mc-heads\.net|crafatar\.com|minotar\.net)\//;

@@ -1,0 +1,5 @@
+{{ phrase('mcn_craftlink_alert_unconfirmed', {
+	'player': $content.getShownPunishment().getPlayerName(),
+	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
+}) }}
+<a href="{{ link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>

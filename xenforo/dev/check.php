@@ -104,7 +104,7 @@ foreach ($iterator AS $file)
 	$count++;
 	try
 	{
-		if (!class_exists($class))
+		if (!class_exists($class) && !trait_exists($class))
 		{
 			$failures++;
 			echo "CLASS $class: not found at its expected path\n";

@@ -1,0 +1,6 @@
+{{ phrase('mcn_craftlink_alert_warning', {
+	'player': $content.getShownPunishment().getPlayerName(),
+	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
+}) }}
+<xf:foreach loop="$content.getWarnings()" value="$warning"> {{ phrase_dynamic('mcn_craftlink_warning_' . $warning) }}</xf:foreach>
+<a href="{{ link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>

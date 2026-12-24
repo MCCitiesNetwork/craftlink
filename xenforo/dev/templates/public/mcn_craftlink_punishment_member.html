@@ -7,7 +7,8 @@
 	<div class="block-container">
 		<div class="block-body">
 			<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
-				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" />
+				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-canAct="{{ $xf.visitor.user_id != $user.user_id }}"
+				arg-redirect="{{ $page == 1 ? link('members', $user) . '#punishments' : '' }}" />
 		</div>
 	</div>
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="members/punishments" data="{$user}" wrapperclass="block-outer block-outer--after" />

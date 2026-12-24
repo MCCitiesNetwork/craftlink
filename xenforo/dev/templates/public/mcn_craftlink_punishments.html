@@ -5,16 +5,8 @@
 
 <div class="block">
 	<div class="block-container">
-		<h2 class="block-tabHeader tabs hScroller" data-xf-init="h-scroller">
-			<span class="hScroller-scroll">
-				<a href="{{ link('punishments', null, {'state': $filters.state, 'name': $filters.name}) }}"
-					class="tabs-tab {{ $filters.type ? '' : 'is-active' }}">{{ phrase('all') }}</a>
-				<xf:foreach loop="$types" value="$type">
-					<a href="{{ link('punishments', null, {'type': $type, 'state': $type == 'kick' ? null : $filters.state, 'name': $filters.name}) }}"
-						class="tabs-tab {{ $filters.type == $type ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_punishments_' . $type) }}</a>
-				</xf:foreach>
-			</span>
-		</h2>
+		<xf:macro id="mcn_craftlink_punishment_macros::tabs" arg-types="{$types}" arg-selected="{{ $filters.type ?: 'all' }}"
+			arg-state="{$filters.state}" arg-name="{$filters.name}" />
 		<div class="mcnCraftlinkFilters">
 			<xf:if is="$filters.type != 'kick'">
 				<div class="mcnCraftlinkFilters-states">
@@ -37,7 +29,7 @@
 		<div class="block-body">
 			<xf:if is="$punishments is not empty">
 				<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
-					arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" />
+					arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-canAct="{{ true }}" />
 			<xf:else />
 				<div class="block-row">{{ phrase('mcn_craftlink_no_punishments') }}</div>
 			</xf:if>

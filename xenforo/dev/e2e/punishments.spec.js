@@ -73,7 +73,7 @@ test('The punishments portal and the player pages', async () => {
     await mod.goto(portal);
     const open = async name => Promise.all([mod.waitForNavigation(), mod.locator('.block-tabHeader, .mcnCraftlinkFilters-states').getByRole('link', { name, exact: true }).last().click()]);
     const chosen = () => mod.$$eval('.block-tabHeader .is-active, .mcnCraftlinkFilters-states .is-active', all => all.map(a => a.textContent.trim()));
-    check('there is a tab for each type', (await mod.locator('.block-tabHeader .tabs-tab').allTextContents()).map(t => t.trim()), ['All', 'Bans', 'Mutes', 'Warnings', 'Kicks', 'Deportations']);
+    check('there is a tab for each type', (await mod.locator('.block-tabHeader .tabs-tab').allTextContents()).map(t => t.trim()), ['All', 'Bans', 'Mutes', 'Warnings', 'Kicks', 'Deportations', 'Log']);
     check('All is chosen first', await chosen(), ['All', 'All']);
     const tabsAt = async () => (await mod.locator('.block-tabHeader').boundingBox()).y;
     const before = await tabsAt();

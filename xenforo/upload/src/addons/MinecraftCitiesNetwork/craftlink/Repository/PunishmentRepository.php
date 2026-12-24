@@ -100,7 +100,7 @@ class PunishmentRepository extends Repository
 	public function findForList(): Finder
 	{
 		return $this->finder('MinecraftCitiesNetwork\craftlink:Punishment')
-			->with('Link')
+			->with(['Link', 'PendingAction', 'LiftedBy'])
 			->order([['start_date', 'DESC'], ['source_id', 'DESC']]);
 	}
 

@@ -139,6 +139,7 @@ class ActionRequestTest extends TestCase
 			'87 emoji for a deportation' => ['deportation', str_repeat('🔥', 87), 'mcn_craftlink_action_reason_long'],
 			'a line break' => ['ban', "One\nTwo", 'mcn_craftlink_action_reason_text'],
 			'a LibertyBans variable' => ['ban', 'Bye %VICTIM%', 'mcn_craftlink_action_reason_text'],
+			'a variable with a digit' => ['ban', 'Bye %A1%', 'mcn_craftlink_action_reason_text'],
 			'percentages' => ['ban', 'Stole 100% and 50%', null],
 			'a mute made to look like a deportation' => ['mute', 'Deportation: x', 'mcn_craftlink_action_reason_text'],
 			'the same for a ban' => ['ban', 'Deportation: x', null],

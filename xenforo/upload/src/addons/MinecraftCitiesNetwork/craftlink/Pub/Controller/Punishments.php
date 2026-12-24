@@ -2,14 +2,16 @@
 
 namespace MinecraftCitiesNetwork\craftlink\Pub\Controller;
 
+use MinecraftCitiesNetwork\craftlink\ControllerPlugin\PunishmentChangePlugin;
 use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
 use MinecraftCitiesNetwork\craftlink\Helper\MinecraftId;
+use MinecraftCitiesNetwork\craftlink\Repository\ActionRepository;
 use MinecraftCitiesNetwork\craftlink\Repository\LinkRepository;
 use MinecraftCitiesNetwork\craftlink\Repository\PunishmentRepository;
 use XF\Mvc\ParameterBag;
 use XF\Pub\Controller\AbstractController;
 
-/** punishments/ and punishments/player/<uuid>/: every punishment, and one player's. */
+/** punishments/: every punishment, one player's, lifting and changing one, and the log of that. */
 class Punishments extends AbstractController
 {
 	public const PER_PAGE = 25;
@@ -75,6 +77,106 @@ class Punishments extends AbstractController
 			'perPage' => self::PER_PAGE,
 			'total' => $total,
 		]);
+	}
+
+	public function actionLift(ParameterBag $params)
+	{
+		$punishment = $this->assertPunishment($params);
+		if (!$punishment->canLift())
+		{
+			return $this->noPermission();
+		}
+		if ($this->isPost())
+		{
+			$this->getActionRepo()->request(\XF::visitor(), $punishment, 'lift', []);
+			return $this->asked($punishment);
+		}
+		$this->assertNotBlocked($punishment);
+
+		return $this->view('MinecraftCitiesNetwork\craftlink:Punishments\Lift', 'mcn_craftlink_punishment_lift', [
+			'punishment' => $punishment,
+			'redirect' => $this->getDynamicRedirect($this->playerPage($punishment)),
+		]);
+	}
+
+	public function actionChange(ParameterBag $params)
+	{
+		$punishment = $this->assertPunishment($params);
+		if (!$punishment->canChangeReason() && !$punishment->canChangeEnd())
+		{
+			return $this->noPermission();
+		}
+		if ($this->isPost())
+		{
+			/** @var PunishmentChangePlugin $change */
+			$change = $this->plugin('MinecraftCitiesNetwork\craftlink:PunishmentChangePlugin');
+			$this->getActionRepo()->request(\XF::visitor(), $punishment, 'change', $change->input($punishment));
+			return $this->asked($punishment);
+		}
+		$this->assertNotBlocked($punishment);
+
+		return $this->view('MinecraftCitiesNetwork\craftlink:Punishments\Change', 'mcn_craftlink_punishment_change', [
+			'punishment' => $punishment,
+			'redirect' => $this->getDynamicRedirect($this->playerPage($punishment)),
+		]);
+	}
+
+	/** What staff asked game servers to do, for those who may see staff names. */
+	public function actionLog()
+	{
+		if (!\XF::visitor()->canViewCraftLinkPunishmentStaff())
+		{
+			return $this->noPermission();
+		}
+
+		$page = $this->filterPage();
+		$finder = $this->getActionRepo()->findForLog();
+		$total = $finder->total();
+		$this->assertValidPage($page, self::PER_PAGE, $total, 'punishments/log');
+
+		return $this->view('MinecraftCitiesNetwork\craftlink:Punishments\Log', 'mcn_craftlink_punishment_log', [
+			'actions' => $finder->limitByPage($page, self::PER_PAGE)->fetch(),
+			'types' => PunishmentRepository::TYPES,
+			'page' => $page,
+			'perPage' => self::PER_PAGE,
+			'total' => $total,
+		]);
+	}
+
+	protected function assertPunishment(ParameterBag $params): Punishment
+	{
+		/** @var Punishment|null $punishment */
+		$punishment = $this->em()->find('MinecraftCitiesNetwork\craftlink:Punishment', (int) $params->punishment_id);
+		if (!$punishment)
+		{
+			throw $this->exception($this->notFound());
+		}
+		return $punishment;
+	}
+
+	/** Says at once what would be refused anyway, such as when no game server can do it. */
+	protected function assertNotBlocked(Punishment $punishment): void
+	{
+		$problem = $this->getActionRepo()->blocked(\XF::visitor(), $punishment);
+		if ($problem !== null)
+		{
+			throw $this->exception($this->error(\XF::phrase($problem)));
+		}
+	}
+
+	protected function asked(Punishment $punishment)
+	{
+		return $this->redirect($this->getDynamicRedirect($this->playerPage($punishment)), \XF::phrase('mcn_craftlink_action_asked'));
+	}
+
+	protected function playerPage(Punishment $punishment): string
+	{
+		return $this->buildLink('punishments/player', $punishment);
+	}
+
+	protected function getActionRepo(): ActionRepository
+	{
+		return $this->repository('MinecraftCitiesNetwork\craftlink:ActionRepository');
 	}
 
 	public static function getActivityDetails(array $activities)

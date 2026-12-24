@@ -135,6 +135,22 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_resync_all') }}" icon="refresh" />
 	</div>
 </xf:form>]]></template>
+  <template type="public" title="alert_mcn_craftlink_action_refused" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase('mcn_craftlink_alert_refused', {
+	'player': $content.getShownPunishment().getPlayerName(),
+	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
+}) }} {{ phrase_dynamic('mcn_craftlink_refusal_' . $content.refusal) }}
+<a href="{{ link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
+  <template type="public" title="alert_mcn_craftlink_action_unconfirmed" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase('mcn_craftlink_alert_unconfirmed', {
+	'player': $content.getShownPunishment().getPlayerName(),
+	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
+}) }}
+<a href="{{ link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
+  <template type="public" title="alert_mcn_craftlink_action_warning" version_id="30070" version_string="0.3.0"><![CDATA[{{ phrase('mcn_craftlink_alert_warning', {
+	'player': $content.getShownPunishment().getPlayerName(),
+	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
+}) }}
+<xf:foreach loop="$content.getWarnings()" value="$warning"> {{ phrase_dynamic('mcn_craftlink_warning_' . $warning) }}</xf:foreach>
+<a href="{{ link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
   <template type="public" title="mcn_craftlink.less" version_id="30070" version_string="0.3.0"><![CDATA[// A small badge, like the user banners: the head, then the Minecraft name.
 .mcnCraftlinkPlayer
 {
@@ -297,7 +313,8 @@
 }
 
 // XenForo adds a breadcrumb to the portal as soon as a tab or page is chosen, which would move the tabs down.
-[data-template="mcn_craftlink_punishments"] .p-breadcrumbs
+[data-template="mcn_craftlink_punishments"] .p-breadcrumbs,
+[data-template="mcn_craftlink_punishment_log"] .p-breadcrumbs
 {
 	display: none;
 }
@@ -365,8 +382,8 @@
 .mcnCraftlinkPunishment
 {
 	display: grid;
-	grid-template-columns: 200px auto minmax(0, 1fr) auto;
-	grid-template-areas: "player icon what state" "player icon meta state";
+	grid-template-columns: 200px auto minmax(0, 1fr) auto auto;
+	grid-template-areas: "player icon what actions state" "player icon meta actions state";
 	align-items: center;
 	gap: 2px 12px;
 
@@ -377,8 +394,8 @@
 
 	&--onePlayer
 	{
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		grid-template-areas: "icon what state" "icon meta state";
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
+		grid-template-areas: "icon what actions state" "icon meta actions state";
 	}
 
 	// The row's clearfix would take up cells of the grid.
@@ -451,6 +468,13 @@
 	grid-area: state;
 }
 
+.mcnCraftlinkPunishment-actions
+{
+	grid-area: actions;
+	display: flex;
+	gap: 4px;
+}
+
 // A player page's title, with their head before it.
 .mcnCraftlinkPunishmentTitle
 {
@@ -469,8 +493,19 @@
 	.mcnCraftlinkPunishment:not(.mcnCraftlinkPunishment--onePlayer)
 	{
 		grid-template-columns: auto minmax(0, 1fr) auto;
-		grid-template-areas: "player player state" "icon what what" "icon meta meta";
+		grid-template-areas: "player player state" "icon what what" "icon meta meta" "icon actions actions";
 		row-gap: 4px;
+	}
+
+	.mcnCraftlinkPunishment--onePlayer
+	{
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas: "icon what state" "icon meta meta" "icon actions actions";
+	}
+
+	.mcnCraftlinkPunishment-icon
+	{
+		align-self: start;
 	}
 }]]></template>
   <template type="public" title="mcn_craftlink_account" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
@@ -590,8 +625,87 @@
 <xf:macro id="deported_text" arg-until="!">
 	<xf:if is="$until">{{ phrase('mcn_craftlink_deported_until', {'date': date($until)}) }}<xf:else />{{ phrase('mcn_craftlink_deported') }}</xf:if>
 </xf:macro>]]></template>
-  <template type="public" title="mcn_craftlink_punishment_macros" version_id="30070" version_string="0.3.0"><![CDATA[<xf:macro id="list" arg-punishments="!" arg-showStaff="!" arg-showPlayer="{{ true }}" arg-canOpenPlayer="{{ true }}">
+  <template type="public" title="mcn_craftlink_punishment_change" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_change_punishment') }}</xf:title>
+
+<xf:breadcrumb href="{{ link('punishments/player', $punishment) }}">{{ $punishment.getPlayerName() }}</xf:breadcrumb>
+
+<xf:form action="{{ link('punishments/change', $punishment) }}" ajax="true" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{$punishment}" arg-showReason="{{ !$punishment.canChangeReason() }}" />
+			<xf:macro id="mcn_craftlink_punishment_macros::change_fields" arg-punishment="{$punishment}" />
+		</div>
+		<xf:submitrow submit="{{ phrase('save') }}" icon="save" />
+	</div>
+	<xf:hiddenval name="_xfRedirect">{$redirect}</xf:hiddenval>
+</xf:form>]]></template>
+  <template type="public" title="mcn_craftlink_punishment_lift" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_lift_punishment') }}</xf:title>
+
+<xf:breadcrumb href="{{ link('punishments/player', $punishment) }}">{{ $punishment.getPlayerName() }}</xf:breadcrumb>
+
+<xf:form action="{{ link('punishments/lift', $punishment) }}" ajax="true" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{$punishment}" />
+		</div>
+		<xf:submitrow submit="{{ phrase('mcn_craftlink_lift') }}" />
+	</div>
+	<xf:hiddenval name="_xfRedirect">{$redirect}</xf:hiddenval>
+</xf:form>]]></template>
+  <template type="public" title="mcn_craftlink_punishment_log" version_id="30070" version_string="0.3.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_log') }}</xf:title>
+<xf:h1>{{ phrase('nav.mcnCraftlinkPunishments') }}</xf:h1>
+
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:css src="mcn_craftlink.less" />
+
+<div class="block">
+	<div class="block-container">
+		<xf:macro id="mcn_craftlink_punishment_macros::tabs" arg-types="{$types}" arg-selected="log" />
+		<div class="block-body">
+			<xf:foreach loop="$actions" value="$action">
+				<xf:set var="$was" value="{{ $action.getCopiedPunishment() }}" />
+				<xf:set var="$state" value="{{ $action.getState() }}" />
+				<div class="block-row block-row--separated mcnCraftlinkPunishment">
+					<div class="mcnCraftlinkPunishment-player">
+						<img class="mcnCraftlinkPlayer-head" src="{{ $was.getHeadUrl(36) }}" width="36" height="36" alt="" loading="lazy" />
+						<a href="{{ link('punishments/player', $was) }}">{{ $was.getPlayerName() }}</a>
+					</div>
+					<div class="mcnCraftlinkPunishment-icon mcnCraftlinkPunishment-icon--{$was.punishment_type}">
+						<xf:macro id="mcn_craftlink_punishment_macros::type_icon" arg-type="{$was.punishment_type}" />
+					</div>
+					<div class="mcnCraftlinkPunishment-what">
+						<strong>{{ phrase_dynamic('mcn_craftlink_log_' . $action.action . '_' . $was.punishment_type) }}</strong>
+						<xf:if is="$action.new_reason === null">{$was.reason}<xf:else /><s>{$was.reason}</s> {$action.new_reason}</xf:if>
+						<xf:if is="$action.new_end_date !== null">
+							<div>{{ phrase('mcn_craftlink_ends') }}:
+								<s><xf:macro id="end" arg-date="{$was.end_date}" /></s>
+								<xf:macro id="end" arg-date="{$action.new_end_date}" />
+							</div>
+						</xf:if>
+						<xf:if is="$state == 'refused'"><div>{{ phrase_dynamic('mcn_craftlink_refusal_' . $action.refusal) }}</div></xf:if>
+						<xf:foreach loop="$action.getWarnings()" value="$warning"><div>{{ phrase_dynamic('mcn_craftlink_warning_' . $warning) }}</div></xf:foreach>
+					</div>
+					<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
+						<li><xf:date time="{$action.create_date}" /></li>
+						<li>{{ phrase('mcn_craftlink_punishment_by', {'name': username_link($action.User, false, {'defaultname': $action.username})}) }}</li>
+					</ul>
+					<div class="mcnCraftlinkPunishment-state">
+						<span class="label {{ $state == 'pending' ? 'label--orange' : (($state == 'refused' OR $state == 'unconfirmed') ? 'label--red' : 'label--subtle') }}">{{ phrase_dynamic('mcn_craftlink_action_state_' . $state) }}</span>
+					</div>
+				</div>
+			<xf:else />
+				<div class="block-row">{{ phrase('mcn_craftlink_log_empty') }}</div>
+			</xf:foreach>
+		</div>
+	</div>
+	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="punishments/log" wrapperclass="block-outer block-outer--after" />
+</div>
+
+<xf:macro id="end" arg-date="!"><xf:if is="$date">{{ date_time($date) }}<xf:else />{{ phrase('mcn_craftlink_permanent') }}</xf:if></xf:macro>]]></template>
+  <template type="public" title="mcn_craftlink_punishment_macros" version_id="30070" version_string="0.3.0"><![CDATA[<xf:macro id="list" arg-punishments="!" arg-showStaff="!" arg-showPlayer="{{ true }}" arg-canOpenPlayer="{{ true }}"
+	arg-canAct="{{ false }}" arg-redirect="">
 	<xf:css src="mcn_craftlink.less" />
+	<xf:if is="$canAct"><xf:js src="xf/form.js" min="1" /></xf:if>
 	<xf:foreach loop="$punishments" value="$punishment">
 		<xf:set var="$state" value="{{ $punishment.getState() }}" />
 		<div class="block-row block-row--separated mcnCraftlinkPunishment {{ $showPlayer ? '' : 'mcnCraftlinkPunishment--onePlayer' }}">
@@ -616,13 +730,67 @@
 				<li><xf:date time="{$punishment.start_date}" /></li>
 				<xf:if is="$punishment.getLength()"><li>{{ $punishment.getLength() }}</li></xf:if>
 				<xf:if is="$showStaff && $punishment.staff_name"><li>{{ phrase('mcn_craftlink_punishment_by', {'name': $punishment.staff_name}) }}</li></xf:if>
-				<xf:if is="$showStaff && $state == 'lifted' && $punishment.lifted_by_name"><li>{{ phrase('mcn_craftlink_punishment_lifted_by', {'name': $punishment.lifted_by_name}) }}</li></xf:if>
+				<xf:if is="$showStaff && $state == 'lifted' && $punishment.lifted_by_username"><li>{{ phrase('mcn_craftlink_punishment_lifted_by', {'name': username_link($punishment.LiftedBy, false, {'defaultname': $punishment.lifted_by_username})}) }}</li>
+				<xf:elseif is="$showStaff && $state == 'lifted' && $punishment.lifted_by_name" /><li>{{ phrase('mcn_craftlink_punishment_lifted_by', {'name': $punishment.lifted_by_name}) }}</li></xf:if>
 			</ul>
+			<xf:if is="$canAct && $punishment.getPendingAction()">
+				<div class="mcnCraftlinkPunishment-actions"><span class="label label--orange">{{ phrase('mcn_craftlink_action_state_pending') }}</span></div>
+			<xf:elseif is="$canAct" />
+				<div class="mcnCraftlinkPunishment-actions">
+					<xf:if is="$punishment.canLift()">
+						<xf:button href="{{ link('punishments/lift', $punishment, {'_xfRedirect': $redirect ?: null}) }}" class="button--link button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_lift') }}</xf:button>
+					</xf:if>
+					<xf:if is="$punishment.canChangeReason() OR $punishment.canChangeEnd()">
+						<xf:button href="{{ link('punishments/change', $punishment, {'_xfRedirect': $redirect ?: null}) }}" class="button--link button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_change') }}</xf:button>
+					</xf:if>
+				</div>
+			</xf:if>
 			<div class="mcnCraftlinkPunishment-state">
 				<xf:if is="$state"><span class="label {{ $state == 'active' ? 'label--red' : 'label--subtle' }}">{{ phrase_dynamic('mcn_craftlink_punishment_' . $state) }}</span></xf:if>
 			</div>
 		</div>
 	</xf:foreach>
+</xf:macro>
+
+<xf:macro id="tabs" arg-types="!" arg-selected="!" arg-state="" arg-name="">
+	<h2 class="block-tabHeader tabs hScroller" data-xf-init="h-scroller">
+		<span class="hScroller-scroll">
+			<a href="{{ link('punishments', null, {'state': $state ?: null, 'name': $name ?: null}) }}"
+				class="tabs-tab {{ $selected == 'all' ? 'is-active' : '' }}">{{ phrase('all') }}</a>
+			<xf:foreach loop="$types" value="$type">
+				<a href="{{ link('punishments', null, {'type': $type, 'state': $type == 'kick' ? null : ($state ?: null), 'name': $name ?: null}) }}"
+					class="tabs-tab {{ $selected == $type ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_punishments_' . $type) }}</a>
+			</xf:foreach>
+			<xf:if is="$xf.visitor.canViewCraftLinkPunishmentStaff()">
+				<a href="{{ link('punishments/log') }}" class="tabs-tab {{ $selected == 'log' ? 'is-active' : '' }}">{{ phrase('mcn_craftlink_log') }}</a>
+			</xf:if>
+		</span>
+	</h2>
+</xf:macro>
+
+<xf:comment>Which punishment a box is about. The player's name is the server's, so it is never HTML.</xf:comment>
+<xf:macro id="about" arg-punishment="!" arg-showReason="{{ true }}">
+	<xf:formrow label="{{ phrase('mcn_craftlink_player') }}">{{ $punishment.getPlayerName() }}</xf:formrow>
+	<xf:formrow label="{{ phrase('mcn_craftlink_punishment') }}">
+		{{ phrase_dynamic('mcn_craftlink_punishment_' . $punishment.punishment_type) }}<xf:if is="$showReason && $punishment.reason">: {$punishment.reason}</xf:if>
+	</xf:formrow>
+</xf:macro>
+
+<xf:comment>The fields the visitor may change. PunishmentChangePlugin reads them.</xf:comment>
+<xf:macro id="change_fields" arg-punishment="!">
+	<xf:if is="$punishment.canChangeReason()">
+		<xf:hiddenval name="old_reason">{{ $punishment.getReasonHash() }}</xf:hiddenval>
+		<xf:textboxrow name="reason" value="{$punishment.reason}" label="{{ phrase('mcn_craftlink_reason') }}" />
+	</xf:if>
+	<xf:if is="$punishment.canChangeEnd()">
+		<xf:hiddenval name="old_end_date">{$punishment.end_date}</xf:hiddenval>
+		<xf:radiorow name="ends" value="{{ $punishment.end_date ? 'date' : 'permanent' }}" label="{{ phrase('mcn_craftlink_ends') }}">
+			<xf:option value="permanent" label="{{ phrase('mcn_craftlink_permanent') }}" />
+			<xf:option value="date" label="{{ phrase('mcn_craftlink_on_date') }}">
+				<xf:dependent><xf:datetimeinput name="end_date" value="{$punishment.end_date}" aria-label="{{ phrase('mcn_craftlink_ends') }}" /></xf:dependent>
+			</xf:option>
+		</xf:radiorow>
+	</xf:if>
 </xf:macro>
 
 <xf:comment>Each icon is written out, because XenForo only serves icons it finds by name in a template.</xf:comment>
@@ -643,7 +811,8 @@
 	<div class="block-container">
 		<div class="block-body">
 			<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
-				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" />
+				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-canAct="{{ $xf.visitor.user_id != $user.user_id }}"
+				arg-redirect="{{ $page == 1 ? link('members', $user) . '#punishments' : '' }}" />
 		</div>
 	</div>
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="members/punishments" data="{$user}" wrapperclass="block-outer block-outer--after" />
@@ -664,7 +833,7 @@
 	<div class="block-container">
 		<div class="block-body">
 			<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
-				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" />
+				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-canAct="{{ true }}" />
 		</div>
 	</div>
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="punishments/player" data="{$latest}" wrapperclass="block-outer block-outer--after" />
@@ -676,16 +845,8 @@
 
 <div class="block">
 	<div class="block-container">
-		<h2 class="block-tabHeader tabs hScroller" data-xf-init="h-scroller">
-			<span class="hScroller-scroll">
-				<a href="{{ link('punishments', null, {'state': $filters.state, 'name': $filters.name}) }}"
-					class="tabs-tab {{ $filters.type ? '' : 'is-active' }}">{{ phrase('all') }}</a>
-				<xf:foreach loop="$types" value="$type">
-					<a href="{{ link('punishments', null, {'type': $type, 'state': $type == 'kick' ? null : $filters.state, 'name': $filters.name}) }}"
-						class="tabs-tab {{ $filters.type == $type ? 'is-active' : '' }}">{{ phrase_dynamic('mcn_craftlink_punishments_' . $type) }}</a>
-				</xf:foreach>
-			</span>
-		</h2>
+		<xf:macro id="mcn_craftlink_punishment_macros::tabs" arg-types="{$types}" arg-selected="{{ $filters.type ?: 'all' }}"
+			arg-state="{$filters.state}" arg-name="{$filters.name}" />
 		<div class="mcnCraftlinkFilters">
 			<xf:if is="$filters.type != 'kick'">
 				<div class="mcnCraftlinkFilters-states">
@@ -708,7 +869,7 @@
 		<div class="block-body">
 			<xf:if is="$punishments is not empty">
 				<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
-					arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" />
+					arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-canAct="{{ true }}" />
 			<xf:else />
 				<div class="block-row">{{ phrase('mcn_craftlink_no_punishments') }}</div>
 			</xf:if>

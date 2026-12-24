@@ -1,0 +1,13 @@
+<xf:title>{{ phrase('mcn_craftlink_lift_punishment') }}</xf:title>
+
+<xf:breadcrumb href="{{ link('punishments/player', $punishment) }}">{{ $punishment.getPlayerName() }}</xf:breadcrumb>
+
+<xf:form action="{{ link('punishments/lift', $punishment) }}" ajax="true" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{$punishment}" />
+		</div>
+		<xf:submitrow submit="{{ phrase('mcn_craftlink_lift') }}" />
+	</div>
+	<xf:hiddenval name="_xfRedirect">{$redirect}</xf:hiddenval>
+</xf:form>

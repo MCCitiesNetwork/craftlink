@@ -6,8 +6,10 @@ use MinecraftCitiesNetwork\craftlink\Entity\Action;
 use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
 use XF\Db\AbstractAdapter;
 use XF\Entity\User;
+use XF\Mvc\Entity\Finder;
 use XF\Mvc\Entity\Repository;
 use XF\PrintableException;
+use XF\Repository\UserAlertRepository;
 
 /**
  * What staff ask game servers to do to punishments. The punishment itself changes only when a server
@@ -100,6 +102,30 @@ class ActionRepository extends Repository
 		{
 			return 'mcn_craftlink_action_no_permission';
 		}
+		$problem = $this->blocked($by, $punishment);
+		if ($problem !== null)
+		{
+			return $problem;
+		}
+		if ($action !== 'lift' && !$changes)
+		{
+			return 'mcn_craftlink_action_nothing';
+		}
+		$problem = isset($changes['reason']) ? $this->reasonProblem($changes['reason'], $punishment->punishment_type) : null;
+		if ($problem !== null)
+		{
+			return $problem;
+		}
+		if (!empty($changes['end_date']) && ($changes['end_date'] <= \XF::$time || $changes['end_date'] > self::MAX_END))
+		{
+			return 'mcn_craftlink_action_end_past';
+		}
+		return null;
+	}
+
+	/** Why nothing at all can be asked for this punishment now, as a phrase name, or null. */
+	public function blocked(User $by, Punishment $punishment): ?string
+	{
 		if ($this->isOwn($by, $punishment))
 		{
 			return 'mcn_craftlink_action_own';
@@ -115,19 +141,6 @@ class ActionRepository extends Repository
 			|| !$db->fetchOne('SELECT 1 FROM ' . PunishmentRepository::TABLE . ' WHERE punishment_id = ? AND is_lifted = 0', $punishment->punishment_id))
 		{
 			return 'mcn_craftlink_action_not_active';
-		}
-		if ($action !== 'lift' && !$changes)
-		{
-			return 'mcn_craftlink_action_nothing';
-		}
-		$problem = isset($changes['reason']) ? $this->reasonProblem($changes['reason'], $punishment->punishment_type) : null;
-		if ($problem !== null)
-		{
-			return $problem;
-		}
-		if (!empty($changes['end_date']) && ($changes['end_date'] <= \XF::$time || $changes['end_date'] > self::MAX_END))
-		{
-			return 'mcn_craftlink_action_end_past';
 		}
 		/** @var ServerRepository $servers */
 		$servers = $this->repository('MinecraftCitiesNetwork\craftlink:ServerRepository');
@@ -168,6 +181,14 @@ class ActionRepository extends Repository
 			], 'action_id = ?', $row['action_id']);
 			$db->delete(JobRepository::TABLE, 'job_id = ?', $jobId);
 			$this->applyToPunishment($row, $result);
+			if ($result['code'] === 'refused')
+			{
+				$this->alertStaff($row, 'refused');
+			}
+			else if ($result['warnings'])
+			{
+				$this->alertStaff($row, 'warning');
+			}
 
 			return true;
 		}, AbstractAdapter::ALLOW_DEADLOCK_RERUN);
@@ -177,18 +198,44 @@ class ActionRepository extends Repository
 	public function expire(): void
 	{
 		$db = $this->db();
-		$jobs = $db->fetchPairs('SELECT action_id, job_id FROM ' . self::TABLE . " WHERE state = 'pending' AND expiry_date <= ?", \XF::$time);
-		if (!$jobs)
+		$expired = $db->fetchAllKeyed('SELECT * FROM ' . self::TABLE . " WHERE state = 'pending' AND expiry_date <= ?", 'action_id', \XF::$time);
+		if (!$expired)
 		{
 			return;
 		}
-		$db->executeTransaction(function (AbstractAdapter $db) use ($jobs)
+		$db->executeTransaction(function (AbstractAdapter $db) use ($expired)
 		{
 			// The job stays, so a late answer still finds it. Jobs first, in the order finish() locks them.
-			$db->update(JobRepository::TABLE, ['failed' => 1], 'job_id IN (' . $db->quote($jobs) . ')');
-			$db->update(self::TABLE, ['state' => 'unconfirmed', 'finish_date' => \XF::$time],
-				'action_id IN (' . $db->quote(array_keys($jobs)) . ") AND state = 'pending'");
+			$db->update(JobRepository::TABLE, ['failed' => 1], 'job_id IN (' . $db->quote(array_column($expired, 'job_id')) . ')');
+			foreach ($expired AS $id => $row)
+			{
+				// One at a time, so of two servers finding it at once only one sends the alert.
+				if ($db->update(self::TABLE, ['state' => 'unconfirmed', 'finish_date' => \XF::$time], "action_id = ? AND state = 'pending'", $id))
+				{
+					$this->alertStaff($row, 'unconfirmed');
+				}
+			}
 		}, AbstractAdapter::ALLOW_DEADLOCK_RERUN);
+	}
+
+	/** Tells who asked for it. The alert reads the action itself, so it says what is true when it is read. */
+	protected function alertStaff(array $action, string $alert): void
+	{
+		$user = $this->em->find('XF:User', $action['user_id']);
+		if ($user)
+		{
+			/** @var UserAlertRepository $alerts */
+			$alerts = $this->repository('XF:UserAlert');
+			$alerts->alert($user, 0, '', 'mcn_craftlink_action', $action['action_id'], $alert);
+		}
+	}
+
+	/** The newest first, for the log. */
+	public function findForLog(): Finder
+	{
+		return $this->finder('MinecraftCitiesNetwork\craftlink:Action')
+			->with(['User', 'Punishment'])
+			->order([['create_date', 'DESC'], ['action_id', 'DESC']]);
 	}
 
 	/** The punishment's row after an answer. Its report_date is left alone: that is for the servers' own reports. */
@@ -258,7 +305,7 @@ class ActionRepository extends Repository
 			return 'mcn_craftlink_action_reason_long';
 		}
 		// LibertyBans would fill in %VARIABLES%, and a mute with Deportation's wording counts as a deportation for good.
-		return preg_match('/\R|%[A-Za-z_]+%/u', $reason) || $type === 'mute' && str_starts_with($reason, 'Deportation: ')
+		return preg_match('/\R|%[A-Za-z0-9_]+%/u', $reason) || $type === 'mute' && str_starts_with($reason, 'Deportation: ')
 			? 'mcn_craftlink_action_reason_text' : null;
 	}
 

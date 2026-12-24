@@ -5,6 +5,7 @@
   <phrase title="admin_navigation.mcnCraftlinkPunishments" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink punishments]]></phrase>
   <phrase title="api_scope.craftlink_server" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink game server]]></phrase>
   <phrase title="cron_entry.mcnCraftlinkCleanUp" version_id="30070" version_string="0.3.0"><![CDATA[CraftLink: remove expired link codes and old failed jobs]]></phrase>
+  <phrase title="mcn_craftlink_action_asked" version_id="30070" version_string="0.3.0"><![CDATA[A game server will do this within a minute.]]></phrase>
   <phrase title="mcn_craftlink_action_end_past" version_id="30070" version_string="0.3.0"><![CDATA[Choose an end in the future. To end the punishment now, lift it.]]></phrase>
   <phrase title="mcn_craftlink_action_no_permission" version_id="30070" version_string="0.3.0"><![CDATA[You don't have permission to do that to a punishment.]]></phrase>
   <phrase title="mcn_craftlink_action_no_server" version_id="30070" version_string="0.3.0"><![CDATA[No game server can do this right now. Try again later.]]></phrase>
@@ -15,16 +16,27 @@
   <phrase title="mcn_craftlink_action_reason_empty" version_id="30070" version_string="0.3.0"><![CDATA[Enter a reason.]]></phrase>
   <phrase title="mcn_craftlink_action_reason_long" version_id="30070" version_string="0.3.0"><![CDATA[The reason is too long. It can have 256 characters, or 173 for a deportation.]]></phrase>
   <phrase title="mcn_craftlink_action_reason_text" version_id="30070" version_string="0.3.0"><![CDATA[A reason can't have line breaks or names between % signs, and a mute's can't start with "Deportation: ".]]></phrase>
+  <phrase title="mcn_craftlink_action_state_already" version_id="30070" version_string="0.3.0"><![CDATA[Already lifted]]></phrase>
+  <phrase title="mcn_craftlink_action_state_done" version_id="30070" version_string="0.3.0"><![CDATA[Done]]></phrase>
+  <phrase title="mcn_craftlink_action_state_pending" version_id="30070" version_string="0.3.0"><![CDATA[Pending]]></phrase>
+  <phrase title="mcn_craftlink_action_state_refused" version_id="30070" version_string="0.3.0"><![CDATA[Refused]]></phrase>
+  <phrase title="mcn_craftlink_action_state_unconfirmed" version_id="30070" version_string="0.3.0"><![CDATA[Not confirmed]]></phrase>
   <phrase title="mcn_craftlink_add_mapping" version_id="30070" version_string="0.3.0"><![CDATA[Add mapping]]></phrase>
   <phrase title="mcn_craftlink_admin_link_explain" version_id="30070" version_string="0.3.0"><![CDATA[Fill both to link this member, or clear both to unlink.]]></phrase>
+  <phrase title="mcn_craftlink_alert_refused" version_id="30070" version_string="0.3.0"><![CDATA[Your action on {player}'s {punishment} was refused.]]></phrase>
+  <phrase title="mcn_craftlink_alert_unconfirmed" version_id="30070" version_string="0.3.0"><![CDATA[No game server confirmed your action on {player}'s {punishment}. Check it before you try again.]]></phrase>
+  <phrase title="mcn_craftlink_alert_warning" version_id="30070" version_string="0.3.0"><![CDATA[Your action on {player}'s {punishment} was done, but not completely.]]></phrase>
   <phrase title="mcn_craftlink_already_linked" version_id="30070" version_string="0.3.0"><![CDATA[This Minecraft account is already linked to {forum_username}.]]></phrase>
   <phrase title="mcn_craftlink_already_linked_other" version_id="30070" version_string="0.3.0"><![CDATA[That Minecraft account is already linked to another forum account.]]></phrase>
   <phrase title="mcn_craftlink_already_linked_you" version_id="30070" version_string="0.3.0"><![CDATA[Your forum account is already linked to a Minecraft account.]]></phrase>
+  <phrase title="mcn_craftlink_change" version_id="30070" version_string="0.3.0"><![CDATA[Change]]></phrase>
+  <phrase title="mcn_craftlink_change_punishment" version_id="30070" version_string="0.3.0"><![CDATA[Change punishment]]></phrase>
   <phrase title="mcn_craftlink_code_invalid" version_id="30070" version_string="0.3.0"><![CDATA[This link has expired or was already used. Type /link in game for a new one.]]></phrase>
   <phrase title="mcn_craftlink_delete_mapping_question" version_id="30070" version_string="0.3.0"><![CDATA[Delete the mapping for <b>{name}</b>? Linked members lose the forum groups it gave them.]]></phrase>
   <phrase title="mcn_craftlink_deported" version_id="30070" version_string="0.3.0"><![CDATA[Deported]]></phrase>
   <phrase title="mcn_craftlink_deported_until" version_id="30070" version_string="0.3.0"><![CDATA[Deported until {date}]]></phrase>
   <phrase title="mcn_craftlink_edit_mapping" version_id="30070" version_string="0.3.0"><![CDATA[Edit mapping]]></phrase>
+  <phrase title="mcn_craftlink_ends" version_id="30070" version_string="0.3.0"><![CDATA[Ends]]></phrase>
   <phrase title="mcn_craftlink_forum_groups" version_id="30070" version_string="0.3.0"><![CDATA[Forum groups]]></phrase>
   <phrase title="mcn_craftlink_forum_groups_explain" version_id="30070" version_string="0.3.0"><![CDATA[Linked members who hold the LuckPerms group, or are on the track, get these as secondary groups. Members who don't, lose them.]]></phrase>
   <phrase title="mcn_craftlink_forum_profile" version_id="30070" version_string="0.3.0"><![CDATA[Forum profile]]></phrase>
@@ -64,12 +76,24 @@
   <phrase title="mcn_craftlink_length_hours" version_id="30070" version_string="0.3.0"><![CDATA[{count} hours]]></phrase>
   <phrase title="mcn_craftlink_length_minute" version_id="30070" version_string="0.3.0"><![CDATA[1 minute]]></phrase>
   <phrase title="mcn_craftlink_length_minutes" version_id="30070" version_string="0.3.0"><![CDATA[{count} minutes]]></phrase>
+  <phrase title="mcn_craftlink_lift" version_id="30070" version_string="0.3.0"><![CDATA[Lift]]></phrase>
+  <phrase title="mcn_craftlink_lift_punishment" version_id="30070" version_string="0.3.0"><![CDATA[Lift punishment]]></phrase>
   <phrase title="mcn_craftlink_link_account" version_id="30070" version_string="0.3.0"><![CDATA[Link account]]></phrase>
   <phrase title="mcn_craftlink_link_guest_question" version_id="30070" version_string="0.3.0"><![CDATA[Link Minecraft account <b>{name}</b> to a forum account.]]></phrase>
   <phrase title="mcn_craftlink_link_question" version_id="30070" version_string="0.3.0"><![CDATA[Link Minecraft account <b>{name}</b> to <b>{username}</b>?]]></phrase>
   <phrase title="mcn_craftlink_link_title" version_id="30070" version_string="0.3.0"><![CDATA[Link your Minecraft account]]></phrase>
   <phrase title="mcn_craftlink_linked_message" version_id="30070" version_string="0.3.0"><![CDATA[Your Minecraft account is linked.]]></phrase>
   <phrase title="mcn_craftlink_linked_on" version_id="30070" version_string="0.3.0"><![CDATA[Linked {date}]]></phrase>
+  <phrase title="mcn_craftlink_log" version_id="30070" version_string="0.3.0"><![CDATA[Log]]></phrase>
+  <phrase title="mcn_craftlink_log_change_ban" version_id="30070" version_string="0.3.0"><![CDATA[Change ban]]></phrase>
+  <phrase title="mcn_craftlink_log_change_deportation" version_id="30070" version_string="0.3.0"><![CDATA[Change deportation]]></phrase>
+  <phrase title="mcn_craftlink_log_change_mute" version_id="30070" version_string="0.3.0"><![CDATA[Change mute]]></phrase>
+  <phrase title="mcn_craftlink_log_change_warn" version_id="30070" version_string="0.3.0"><![CDATA[Change warning]]></phrase>
+  <phrase title="mcn_craftlink_log_empty" version_id="30070" version_string="0.3.0"><![CDATA[Nothing has been lifted or changed from the forum yet.]]></phrase>
+  <phrase title="mcn_craftlink_log_lift_ban" version_id="30070" version_string="0.3.0"><![CDATA[Lift ban]]></phrase>
+  <phrase title="mcn_craftlink_log_lift_deportation" version_id="30070" version_string="0.3.0"><![CDATA[Lift deportation]]></phrase>
+  <phrase title="mcn_craftlink_log_lift_mute" version_id="30070" version_string="0.3.0"><![CDATA[Lift mute]]></phrase>
+  <phrase title="mcn_craftlink_log_lift_warn" version_id="30070" version_string="0.3.0"><![CDATA[Lift warning]]></phrase>
   <phrase title="mcn_craftlink_mapping_needs_group" version_id="30070" version_string="0.3.0"><![CDATA[Choose at least one forum group.]]></phrase>
   <phrase title="mcn_craftlink_mapping_needs_name" version_id="30070" version_string="0.3.0"><![CDATA[Enter the LuckPerms group or track name.]]></phrase>
   <phrase title="mcn_craftlink_minecraft_account" version_id="30070" version_string="0.3.0"><![CDATA[Minecraft account]]></phrase>
@@ -79,9 +103,12 @@
   <phrase title="mcn_craftlink_no_punishments" version_id="30070" version_string="0.3.0"><![CDATA[No punishments found.]]></phrase>
   <phrase title="mcn_craftlink_not_linked" version_id="30070" version_string="0.3.0"><![CDATA[Not linked. Type /link in game to link your account.]]></phrase>
   <phrase title="mcn_craftlink_not_linked_api" version_id="30070" version_string="0.3.0"><![CDATA[This Minecraft account is not linked to a forum account.]]></phrase>
+  <phrase title="mcn_craftlink_on_date" version_id="30070" version_string="0.3.0"><![CDATA[On a date]]></phrase>
   <phrase title="mcn_craftlink_permanent" version_id="30070" version_string="0.3.0"><![CDATA[Permanent]]></phrase>
+  <phrase title="mcn_craftlink_player" version_id="30070" version_string="0.3.0"><![CDATA[Player]]></phrase>
   <phrase title="mcn_craftlink_players_count" version_id="30070" version_string="0.3.0"><![CDATA[{online} / {max} players]]></phrase>
   <phrase title="mcn_craftlink_players_total" version_id="30070" version_string="0.3.0"><![CDATA[{count} players online]]></phrase>
+  <phrase title="mcn_craftlink_punishment" version_id="30070" version_string="0.3.0"><![CDATA[Punishment]]></phrase>
   <phrase title="mcn_craftlink_punishment_active" version_id="30070" version_string="0.3.0"><![CDATA[Active]]></phrase>
   <phrase title="mcn_craftlink_punishment_ban" version_id="30070" version_string="0.3.0"><![CDATA[Ban]]></phrase>
   <phrase title="mcn_craftlink_punishment_by" version_id="30070" version_string="0.3.0"><![CDATA[By {name}]]></phrase>
@@ -104,7 +131,17 @@
   <phrase title="mcn_craftlink_punishments_synced_by" version_id="30070" version_string="0.3.0"><![CDATA[Synced by]]></phrase>
   <phrase title="mcn_craftlink_punishments_warn" version_id="30070" version_string="0.3.0"><![CDATA[Warnings]]></phrase>
   <phrase title="mcn_craftlink_read_punishments_again" version_id="30070" version_string="0.3.0"><![CDATA[Read all punishments again]]></phrase>
+  <phrase title="mcn_craftlink_reason" version_id="30070" version_string="0.3.0"><![CDATA[Reason]]></phrase>
   <phrase title="mcn_craftlink_recomputing_groups" version_id="30070" version_string="0.3.0"><![CDATA[Updating CraftLink forum groups]]></phrase>
+  <phrase title="mcn_craftlink_refusal_changed_since" version_id="30070" version_string="0.3.0"><![CDATA[Someone changed it in the meantime. Look at it again before you try once more.]]></phrase>
+  <phrase title="mcn_craftlink_refusal_expired" version_id="30070" version_string="0.3.0"><![CDATA[It had already run out.]]></phrase>
+  <phrase title="mcn_craftlink_refusal_failed" version_id="30070" version_string="0.3.0"><![CDATA[The game server couldn't do it. Its log says why.]]></phrase>
+  <phrase title="mcn_craftlink_refusal_invalid" version_id="30070" version_string="0.3.0"><![CDATA[The game server didn't accept the new reason or end.]]></phrase>
+  <phrase title="mcn_craftlink_refusal_is_deportation" version_id="30070" version_string="0.3.0"><![CDATA[It is a deportation, and that game server can't change those.]]></phrase>
+  <phrase title="mcn_craftlink_refusal_mute_not_active" version_id="30070" version_string="0.3.0"><![CDATA[The deportation's mute was ended in game.]]></phrase>
+  <phrase title="mcn_craftlink_refusal_mute_unknown" version_id="30070" version_string="0.3.0"><![CDATA[Deportation doesn't know which mute belongs to it. Use its commands in game.]]></phrase>
+  <phrase title="mcn_craftlink_refusal_not_deported" version_id="30070" version_string="0.3.0"><![CDATA[The player is no longer deported.]]></phrase>
+  <phrase title="mcn_craftlink_refusal_not_found" version_id="30070" version_string="0.3.0"><![CDATA[LibertyBans no longer has it.]]></phrase>
   <phrase title="mcn_craftlink_register_will_link" version_id="30070" version_string="0.3.0"><![CDATA[Your Minecraft account <b>{name}</b> will be linked to this forum account.]]></phrase>
   <phrase title="mcn_craftlink_resync_all" version_id="30070" version_string="0.3.0"><![CDATA[Resync all linked players]]></phrase>
   <phrase title="mcn_craftlink_resync_groups" version_id="30070" version_string="0.3.0"><![CDATA[Resync groups]]></phrase>
@@ -121,6 +158,10 @@
   <phrase title="mcn_craftlink_unknown_player" version_id="30070" version_string="0.3.0"><![CDATA[Unknown player]]></phrase>
   <phrase title="mcn_craftlink_unlink_question" version_id="30070" version_string="0.3.0"><![CDATA[Unlink Minecraft account <b>{name}</b> from your forum account?]]></phrase>
   <phrase title="mcn_craftlink_viewing_punishments" version_id="30070" version_string="0.3.0"><![CDATA[Viewing punishments]]></phrase>
+  <phrase title="mcn_craftlink_warning_group_not_removed" version_id="30070" version_string="0.3.0"><![CDATA[The player may still be in the deported group.]]></phrase>
+  <phrase title="mcn_craftlink_warning_mute_not_ended" version_id="30070" version_string="0.3.0"><![CDATA[The deportation's mute may still be active.]]></phrase>
+  <phrase title="mcn_craftlink_warning_mute_not_updated" version_id="30070" version_string="0.3.0"><![CDATA[The deportation's mute may still show the old reason or end. Making the same change again repairs it.]]></phrase>
+  <phrase title="mcn_craftlink_warning_other" version_id="30070" version_string="0.3.0"><![CDATA[Something was left over. The game server's log says what.]]></phrase>
   <phrase title="nav.mcnCraftlinkPunishments" version_id="30070" version_string="0.3.0"><![CDATA[Punishments]]></phrase>
   <phrase title="option.mcnCraftlinkAllowUnlink" version_id="30070" version_string="0.3.0"><![CDATA[Members can unlink their Minecraft account]]></phrase>
   <phrase title="option.mcnCraftlinkAppealCooldown" version_id="30070" version_string="0.3.0"><![CDATA[Days before appealing again]]></phrase>

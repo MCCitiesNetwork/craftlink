@@ -38,6 +38,26 @@ use XF\Mvc\Entity\Structure;
  */
 class Action extends Entity
 {
+	use PunishmentCopyTrait;
+
+	/** Its state, 'unconfirmed' as soon as its time is over. */
+	public function getState(): string
+	{
+		return $this->state === 'pending' && $this->expiry_date <= \XF::$time ? 'unconfirmed' : $this->state;
+	}
+
+	/** @return string[] what was left over after it was done */
+	public function getWarnings(): array
+	{
+		return $this->warnings === '' ? [] : explode(',', $this->warnings);
+	}
+
+	/** For the alert about it, which goes only to who asked. */
+	public function canView(&$error = null): bool
+	{
+		return $this->user_id && $this->user_id === \XF::visitor()->user_id;
+	}
+
 	public static function getStructure(Structure $structure)
 	{
 		$structure->table = 'xf_mcn_craftlink_action';
