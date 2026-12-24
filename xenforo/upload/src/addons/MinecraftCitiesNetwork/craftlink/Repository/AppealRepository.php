@@ -1,0 +1,77 @@
+<?php
+
+namespace MinecraftCitiesNetwork\craftlink\Repository;
+
+use MinecraftCitiesNetwork\craftlink\Entity\Appeal;
+use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
+use XF\Entity\User;
+use XF\Mvc\Entity\Finder;
+use XF\Mvc\Entity\Repository;
+use XF\Phrase;
+
+/** Appeals, and the rules for who may open one and when. */
+class AppealRepository extends Repository
+{
+	public const TABLE = 'xf_mcn_craftlink_appeal';
+
+	/**
+	 * Why this member can't appeal this punishment now, or null when they can. Never checks forum
+	 * permissions, because an account waiting for confirmation has only a guest's.
+	 */
+	public function problem(User $user, Punishment $punishment): ?Phrase
+	{
+		if (!$this->options()->mcnCraftlinkAppeals)
+		{
+			return \XF::phrase('mcn_craftlink_appeals_off');
+		}
+		/** @var ActionRepository $actions */
+		$actions = $this->repository('MinecraftCitiesNetwork\craftlink:ActionRepository');
+		if (!$user->user_id || !$actions->isOwn($user, $punishment))
+		{
+			return \XF::phrase('mcn_craftlink_appeal_not_yours');
+		}
+		if (!$punishment->punishment_id || $punishment->getState() !== 'active')
+		{
+			return \XF::phrase('mcn_craftlink_action_not_active');
+		}
+		if ($this->openFor($punishment->source, $punishment->source_id))
+		{
+			return \XF::phrase('mcn_craftlink_appeal_already_open');
+		}
+		$next = $this->nextDate($punishment->source, $punishment->source_id);
+		return $next ? \XF::phrase('mcn_craftlink_appeal_again_from', ['date' => \XF::language()->dateTime($next)]) : null;
+	}
+
+	/** When the punishment can be appealed again after a decision, by whichever account, or 0 when it can be now. */
+	public function nextDate(string $source, int $sourceId): int
+	{
+		$decided = (int) $this->db()->fetchOne('SELECT MAX(decide_date) FROM ' . self::TABLE . " WHERE source = ? AND source_id = ? AND state <> 'open'",
+			[$source, $sourceId]);
+		$next = $decided + $this->options()->mcnCraftlinkAppealCooldown * 86400;
+		return $decided && $next > \XF::$time ? $next : 0;
+	}
+
+	public function openFor(string $source, int $sourceId): ?Appeal
+	{
+		return $this->finder('MinecraftCitiesNetwork\craftlink:Appeal')
+			->where(['source' => $source, 'source_id' => $sourceId, 'state' => 'open'])
+			->fetchOne();
+	}
+
+	/** The member's own, newest first. */
+	public function findForUser(User $user): Finder
+	{
+		return $this->finder('MinecraftCitiesNetwork\craftlink:Appeal')
+			->with('Punishment')
+			->where('user_id', $user->user_id)
+			->order('appeal_id', 'DESC');
+	}
+
+	public function findMessages(Appeal $appeal): Finder
+	{
+		return $this->finder('MinecraftCitiesNetwork\craftlink:AppealMessage')
+			->with('User')
+			->where('appeal_id', $appeal->appeal_id)
+			->order('message_id');
+	}
+}

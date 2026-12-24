@@ -104,6 +104,12 @@ class PunishmentRepository extends Repository
 			->order([['start_date', 'DESC'], ['source_id', 'DESC']]);
 	}
 
+	/** The player's own that still apply, newest first. */
+	public function findActive(string $uuid): Finder
+	{
+		return $this->applyFilters($this->findForList()->where('minecraft_uuid', $uuid), ['state' => 'active']);
+	}
+
 	/** @param array{name?: string, type?: string, state?: string} $filters unknown values are ignored */
 	public function applyFilters(Finder $finder, array $filters): Finder
 	{

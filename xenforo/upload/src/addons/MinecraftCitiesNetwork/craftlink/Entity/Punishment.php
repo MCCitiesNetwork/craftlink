@@ -4,6 +4,7 @@ namespace MinecraftCitiesNetwork\craftlink\Entity;
 
 use MinecraftCitiesNetwork\craftlink\Helper\MinecraftHead;
 use MinecraftCitiesNetwork\craftlink\Repository\ActionRepository;
+use MinecraftCitiesNetwork\craftlink\Repository\AppealRepository;
 use XF\Mvc\Entity\Entity;
 use XF\Mvc\Entity\Structure;
 
@@ -70,7 +71,29 @@ class Punishment extends Entity
 		$visitor = \XF::visitor();
 		/** @var ActionRepository $actions */
 		$actions = $this->repository('MinecraftCitiesNetwork\craftlink:ActionRepository');
-		return $visitor->hasPermission('mcnCraftlink', $permission) && $this->getState() === 'active' && !$actions->isOwn($visitor, $this);
+		return $this->punishment_id && $visitor->hasPermission('mcnCraftlink', $permission) && $this->getState() === 'active' && !$actions->isOwn($visitor, $this);
+	}
+
+	/** Whether the visitor, whose punishment this is, can appeal it now. */
+	public function canAppeal(): bool
+	{
+		return $this->getAppealRepo()->problem(\XF::visitor(), $this) === null;
+	}
+
+	public function getOpenAppeal(): ?Appeal
+	{
+		return $this->getAppealRepo()->openFor($this->source, $this->source_id);
+	}
+
+	/** When it can be appealed again after a decision, 0 when it isn't waiting for that. */
+	public function getNextAppealDate(): int
+	{
+		return $this->getAppealRepo()->nextDate($this->source, $this->source_id);
+	}
+
+	protected function getAppealRepo(): AppealRepository
+	{
+		return $this->repository('MinecraftCitiesNetwork\craftlink:AppealRepository');
 	}
 
 	/** What staff asked for that no server has answered yet, or null. */

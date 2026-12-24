@@ -319,7 +319,10 @@
 {
 	grid-area: actions;
 	display: flex;
+	flex-wrap: wrap;
 	gap: 4px;
+	color: @xf-textColorMuted;
+	font-size: @xf-fontSizeSmall;
 }
 
 // A player page's title, with their head before it.
@@ -332,6 +335,11 @@
 	> .mcnCraftlinkPlayer-head
 	{
 		border-radius: @xf-borderRadiusMedium;
+	}
+
+	> .label
+	{
+		font-size: @xf-fontSizeSmall;
 	}
 }
 
@@ -353,5 +361,98 @@
 	.mcnCraftlinkPunishment-icon
 	{
 		align-self: start;
+	}
+}
+
+// An appeal: who wrote each message, and the text beside their head.
+.mcnCraftlinkAppealMessage
+{
+	display: flex;
+	gap: 12px;
+	padding-top: @xf-paddingLarge;
+	padding-bottom: @xf-paddingLarge;
+
+	// The row's clearfix would take up a gap.
+	&:before,
+	&:after
+	{
+		display: none;
+	}
+
+	&--staff
+	{
+		background: @xf-contentAltBg;
+	}
+}
+
+.mcnCraftlinkAppealMessage-head
+{
+	flex: none;
+	width: 36px;
+
+	> .mcnCraftlinkPlayer-head
+	{
+		border-radius: @xf-borderRadiusMedium;
+	}
+}
+
+.mcnCraftlinkAppealMessage-staffIcon
+{
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: @xf-borderRadiusMedium;
+	background: @xf-contentHighlightBg;
+	color: @xf-linkColor;
+}
+
+.mcnCraftlinkAppealMessage-main
+{
+	flex: 1;
+	min-width: 0;
+}
+
+.mcnCraftlinkAppealMessage-by
+{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 8px;
+	font-weight: @xf-fontWeightHeavy;
+
+	> span
+	{
+		color: @xf-textColorMuted;
+		font-size: @xf-fontSizeSmall;
+		font-weight: @xf-fontWeightNormal;
+	}
+}
+
+.mcnCraftlinkAppealMessage-text
+{
+	margin-top: 2px;
+	overflow-wrap: anywhere;
+}
+
+.mcnCraftlinkAppealEnd
+{
+	color: @xf-textColorMuted;
+	text-align: center;
+}
+
+.mcnCraftlinkAppealReply
+{
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+	padding: @xf-paddingLarge;
+	border-top: 1px solid @xf-borderColorLight;
+
+	.input
+	{
+		flex: 1;
+		min-width: 0;
 	}
 }

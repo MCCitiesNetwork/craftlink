@@ -1,0 +1,14 @@
+<xf:title>{{ phrase('mcn_craftlink_appeal') }}</xf:title>
+
+<xf:breadcrumb href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
+
+<xf:form action="{{ link('appeals/create') }}" ajax="true" class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::about" arg-punishment="{$punishment}" />
+			<xf:textarearow name="message" rows="6" autosize="true" maxlength="2000" autofocus="autofocus" label="{{ phrase('mcn_craftlink_appeal_message') }}" />
+		</div>
+		<xf:submitrow submit="{{ phrase('mcn_craftlink_appeal_send') }}" />
+	</div>
+	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
+</xf:form>

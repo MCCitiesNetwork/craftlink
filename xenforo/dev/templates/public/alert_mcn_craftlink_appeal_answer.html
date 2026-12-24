@@ -1,0 +1,5 @@
+{{ phrase('mcn_craftlink_alert_appeal_answer', {
+	'user': username_link($user, false, {'defaultname': $alert.username}),
+	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
+}) }}
+<a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>

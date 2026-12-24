@@ -1,0 +1,31 @@
+<xf:comment>Appeals as rows, each opening its page.</xf:comment>
+<xf:macro id="list" arg-appeals="!" arg-showPlayer="{{ false }}">
+	<xf:css src="mcn_craftlink.less" />
+	<xf:foreach loop="$appeals" value="$appeal">
+		<xf:set var="$punishment" value="{{ $appeal.getShownPunishment() }}" />
+		<div class="block-row block-row--separated fauxBlockLink mcnCraftlinkPunishment {{ $showPlayer ? '' : 'mcnCraftlinkPunishment--onePlayer' }}">
+			<xf:if is="$showPlayer">
+				<div class="mcnCraftlinkPunishment-player">
+					<img class="mcnCraftlinkPlayer-head" src="{{ $punishment.getHeadUrl(36) }}" width="36" height="36" alt="" loading="lazy" />
+					{{ $punishment.getPlayerName() }}
+				</div>
+			</xf:if>
+			<div class="mcnCraftlinkPunishment-icon mcnCraftlinkPunishment-icon--{$punishment.punishment_type}">
+				<xf:macro id="mcn_craftlink_punishment_macros::type_icon" arg-type="{$punishment.punishment_type}" />
+			</div>
+			<div class="mcnCraftlinkPunishment-what">
+				<a href="{{ link('appeals', $appeal) }}" class="fauxBlockLink-blockLink"><strong>{{ phrase_dynamic('mcn_craftlink_punishment_' . $punishment.punishment_type) }}</strong></a>
+				<xf:if is="$punishment.reason">{$punishment.reason}</xf:if>
+			</div>
+			<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
+				<li><xf:date time="{$appeal.create_date}" /></li>
+			</ul>
+			<div class="mcnCraftlinkPunishment-state"><xf:macro id="state" arg-appeal="{$appeal}" /></div>
+		</div>
+	</xf:foreach>
+</xf:macro>
+
+<xf:macro id="state" arg-appeal="!">
+	<xf:set var="$state" value="{{ $appeal.getState() }}" />
+	<span class="label {{ $state == 'open' ? 'label--orange' : ($state == 'accepted' ? 'label--green' : 'label--subtle') }}">{{ phrase_dynamic('mcn_craftlink_appeal_' . $state) }}</span>
+</xf:macro>

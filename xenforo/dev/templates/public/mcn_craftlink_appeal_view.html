@@ -1,0 +1,65 @@
+<xf:set var="$punishment" value="{{ $appeal.getShownPunishment() }}" />
+<xf:set var="$state" value="{{ $appeal.getState() }}" />
+<xf:title>{{ phrase('mcn_craftlink_appeal_of', {'name': $punishment.getPlayerName()}) }}</xf:title>
+<xf:css src="mcn_craftlink.less" />
+<xf:h1><span class="mcnCraftlinkPunishmentTitle"><img class="mcnCraftlinkPlayer-head" src="{{ $punishment.getHeadUrl(40) }}" width="40" height="40" alt="" />{{ phrase('mcn_craftlink_appeal_of', {'name': $punishment.getPlayerName()}) }}<xf:macro id="mcn_craftlink_appeal_macros::state" arg-appeal="{$appeal}" /></span></xf:h1>
+
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:breadcrumb href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
+
+<div class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{{ [$punishment] }}"
+				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" />
+		</div>
+	</div>
+</div>
+
+<div class="block">
+	<div class="block-container">
+		<div class="block-body">
+			<xf:foreach loop="$messages" value="$message">
+				<div class="block-row block-row--separated mcnCraftlinkAppealMessage {{ $message.is_staff ? 'mcnCraftlinkAppealMessage--staff' : '' }}">
+					<div class="mcnCraftlinkAppealMessage-head">
+						<xf:if is="!$message.is_staff">
+							<img class="mcnCraftlinkPlayer-head" src="{{ $punishment.getHeadUrl(36) }}" width="36" height="36" alt="" />
+						<xf:elseif is="$appeal.canViewAuthor($message)" />
+							<xf:avatar user="$message.User" size="xs" defaultname="{$message.username}" />
+						<xf:else />
+							<span class="mcnCraftlinkAppealMessage-staffIcon"><xf:fa icon="fas fa-shield-alt" /></span>
+						</xf:if>
+					</div>
+					<div class="mcnCraftlinkAppealMessage-main">
+						<div class="mcnCraftlinkAppealMessage-by">
+							<xf:if is="$appeal.canViewAuthor($message)"><xf:username user="$message.User" defaultname="{$message.username}" /><xf:else /><strong>{{ $appeal.getAuthorName($message) }}</strong></xf:if>
+							<span><xf:date time="{$message.message_date}" /></span>
+						</div>
+						<div class="mcnCraftlinkAppealMessage-text">{{ structured_text($message.message) }}</div>
+					</div>
+				</div>
+			</xf:foreach>
+			<xf:if is="$state != 'open'">
+				<div class="block-row block-row--separated mcnCraftlinkAppealEnd">
+					<xf:macro id="end" arg-appeal="{$appeal}" arg-state="{$state}" arg-nextDate="{$nextDate}" />
+				</div>
+			</xf:if>
+		</div>
+		<xf:if is="$appeal.canReply()">
+			<xf:form action="{{ link('appeals/reply', $appeal) }}" ajax="true" class="mcnCraftlinkAppealReply">
+				<xf:textarea name="message" rows="3" autosize="true" maxlength="2000" placeholder="{{ phrase('mcn_craftlink_appeal_write_reply') }}" aria-label="{{ phrase('mcn_craftlink_appeal_write_reply') }}" />
+				<xf:button type="submit" class="button--primary" icon="reply">{{ phrase('reply') }}</xf:button>
+			</xf:form>
+		</xf:if>
+	</div>
+</div>
+
+<xf:comment>What became of it, under the messages.</xf:comment>
+<xf:macro id="end" arg-appeal="!" arg-state="!" arg-nextDate="!">
+	<xf:if is="$state == 'ended'">
+		{{ phrase('mcn_craftlink_appeal_ended_explain') }}
+	<xf:else />
+		{{ phrase_dynamic('mcn_craftlink_appeal_result_' . ($appeal.outcome ?: 'denied')) }} <xf:date time="{$appeal.decide_date}" />
+		<xf:if is="$nextDate">{{ phrase('mcn_craftlink_appeal_again_from', {'date': date_time($nextDate)}) }}</xf:if>
+	</xf:if>
+</xf:macro>

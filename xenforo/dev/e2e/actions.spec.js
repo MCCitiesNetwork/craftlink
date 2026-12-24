@@ -51,7 +51,7 @@ test('Lifting and changing punishments from the forum', async () => {
     await login(member, 'cl_other');
     await login(own, 'cl_player');
 
-    await mod.goto(portal);
+    check('the moderator can open the list', [(await mod.goto(portal)).status(), await mod.locator('.mcnCraftlinkPunishment').count()], [200, 5]);
     check('only active punishments have buttons', [await buttons(mod, 'ban'), await buttons(mod, 'kick'), await buttons(mod, 'warn')], [['Lift', 'Change'], [], []]);
     await mod2.goto(portal);
     check('with one permission there is one button', await buttons(mod2, 'ban'), ['Change']);
@@ -128,7 +128,7 @@ test('Lifting and changing punishments from the forum', async () => {
     check('the refusal is told', alerts.includes("Your action on jeb_'s Deportation was refused. Deportation doesn't know which mute belongs to it."), true);
     check('the silence is told', alerts.includes("No game server confirmed your action on jeb_'s Deportation."), true);
     check('what was left over is told', alerts.includes('The player may still be in the deported group.'), true);
-    check('nothing else is told', sql("SELECT COUNT(*) FROM xf_user_alert WHERE content_type='mcn_craftlink_action'"), '3');
+    check('nothing else is told', sql("SELECT GROUP_CONCAT(a.action, ' ', x.action_id - (SELECT MIN(action_id) FROM xf_mcn_craftlink_action) ORDER BY a.alert_id) FROM xf_user_alert a LEFT JOIN xf_mcn_craftlink_action x ON x.action_id = a.content_id WHERE a.content_type='mcn_craftlink_action'"), 'refused 4,unconfirmed 5,warning 6');
 
     await mod.goto(`${pub}punishments/log`);
     const log = await mod.locator('.mcnCraftlinkPunishment').allTextContents();
