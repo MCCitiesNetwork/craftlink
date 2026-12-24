@@ -2,9 +2,11 @@ package com.minecraftcitiesnetwork.craftlink.deportation;
 
 import com.minecraftcitiesnetwork.craftlink.paper.CraftLinkPlugin;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRegistry;
+import com.minecraftcitiesnetwork.deportation.api.Deportation;
 import com.minecraftcitiesnetwork.deportation.api.DeportationApi;
 import com.minecraftcitiesnetwork.deportation.api.event.PlayerDeportedEvent;
 import com.minecraftcitiesnetwork.deportation.api.event.PlayerUndeportedEvent;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 import org.bukkit.event.EventHandler;
@@ -28,7 +30,7 @@ final class DeportationBinding {
             throw new IllegalStateException("Deportation is enabled but doesn't offer its API; update it to 2.2.2 or later");
         }
         PunishmentRegistry registry = plugin.punishments();
-        DeportationLabeller labeller = new DeportationLabeller(deportations);
+        DeportationLabeller labeller = new DeportationLabeller(deportations, Clock.systemUTC());
         Listener events = new DeportationListener(registry);
         plugin.getServer().getPluginManager().registerEvents(events, plugin);
         // Last, so that a failure above leaves nothing behind that the sync would call.
@@ -58,7 +60,8 @@ final class DeportationBinding {
             UUID operator = event.operator();
             // Null for the console and for one that ran out. The regular sync brings those, without a name.
             if (operator != null) {
-                this.registry.released(event.previous().player(), operator, Instant.now());
+                Deportation ended = event.previous();
+                this.registry.released(ended.player(), operator, Instant.now(), ended.reason(), ended.releaseAt());
             }
         }
     }

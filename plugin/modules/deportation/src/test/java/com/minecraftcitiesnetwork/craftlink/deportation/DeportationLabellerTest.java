@@ -4,7 +4,9 @@ import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentRecord;
 import com.minecraftcitiesnetwork.craftlink.punishment.PunishmentType;
 import com.minecraftcitiesnetwork.deportation.api.Deportation;
 import com.minecraftcitiesnetwork.deportation.api.DeportationApi;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +25,8 @@ class DeportationLabellerTest {
     private static final String WORDING = "Deportation: Alt account (Expiry: 2027-01-30 12:00:00 UTC)";
 
     private final FakeDeportations deportations = new FakeDeportations();
-    private final DeportationLabeller labeller = new DeportationLabeller(this.deportations);
+    private final DeportationLabeller labeller = new DeportationLabeller(this.deportations,
+            Clock.fixed(STARTED.plusSeconds(61), ZoneOffset.UTC));
 
     @Test
     void theLabelIsTheOneInTheContract() {
@@ -84,6 +87,16 @@ class DeportationLabellerTest {
         Assertions.assertEquals(mute, this.labeller.label(mute, true));
         this.deportations.deport(NOTCH, "Alt account", null);
         Assertions.assertEquals(mute, this.labeller.label(mute, true));
+    }
+
+    @Test
+    void aMuteWithOtherWordingLessThanAMinuteOldStaysAMute() {
+        // This server may not have heard yet that a permanent deportation was released just before it.
+        this.deportations.deport(NOTCH, "Alt account", MUTE_END);
+        DeportationLabeller early = new DeportationLabeller(this.deportations, Clock.fixed(STARTED.plusSeconds(59), ZoneOffset.UTC));
+
+        Assertions.assertEquals(mute("Spam"), early.label(mute("Spam"), true));
+        Assertions.assertEquals(PunishmentType.DEPORTATION, early.label(mute(WORDING), true).type());
     }
 
     @Test

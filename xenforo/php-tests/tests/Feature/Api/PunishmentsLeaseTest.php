@@ -212,6 +212,19 @@ class PunishmentsLeaseTest extends TestCase
 		$this->assertSame(1, (int) $this->dbValue('SELECT is_lifted FROM xf_mcn_craftlink_punishment'));
 	}
 
+	public function test_the_holder_can_reopen_a_punishment_lifted_long_ago(): void
+	{
+		// Such as when the lift failed in game, or LibertyBans' database was restored from a backup.
+		$this->apiBody($this->batch(['punishments' => [self::punishment(1, ['lifted' => true, 'lifted_at' => \XF::$time - 3600, 'lifted_by_name' => 'Alex'])]]));
+		$this->lease();
+		$this->apiBody($this->batch(['punishments' => [self::punishment(1)]]));
+		$this->assertSame(0, (int) $this->dbValue('SELECT is_lifted FROM xf_mcn_craftlink_punishment'));
+		// A later lift that nobody is named for isn't Alex's.
+		$this->apiBody($this->batch(['punishments' => [self::punishment(1, ['lifted' => true])]]));
+		$this->assertSame(['1', '0', ''], array_map('strval', array_values(
+			\XF::db()->fetchRow('SELECT is_lifted, lifted_date, lifted_by_name FROM xf_mcn_craftlink_punishment'))));
+	}
+
 	public function test_a_later_report_does_not_replace_who_lifted_a_punishment_or_when(): void
 	{
 		$this->lease();

@@ -95,7 +95,9 @@ public final class PunishmentSync {
     private final Set<Long> refused = new HashSet<>();
     private final Set<Long> givenUp = new HashSet<>();
     // Given up on and logged, until the forum has answered for them. A full read doesn't end before that.
-    private final Set<Long> unstored = new LinkedHashSet<>();
+    private final Map<Long, PunishmentRecord> unstored = new LinkedHashMap<>();
+    // Whether this server began the full read itself. The last holder can't tell the next what it gave up on.
+    private boolean readFromStart;
     // The last run met an outage of the source.
     private boolean sourceDown;
     private boolean stopped;
@@ -249,6 +251,7 @@ public final class PunishmentSync {
         this.lastCheck = null;
         this.removalsHeld = false;
         this.knownGone.clear();
+        this.readFromStart = false;
     }
 
     /** The working copy may no longer match the forum, so the next check fetches it again. */
@@ -271,7 +274,8 @@ public final class PunishmentSync {
         if (this.activeReadAt == null || this.activeReadAt.plus(ACTIVE_LIST_AGE).isBefore(this.clock.instant())) {
             readActive(cycle);
         }
-        HistoryPage page = cycle.source().historyAfter(lease.cursor(), ForumApi.BATCH_LIMIT);
+        HistoryCursor from = lease.fullRead() && !this.readFromStart ? null : lease.cursor();
+        HistoryPage page = cycle.source().historyAfter(from, ForumApi.BATCH_LIMIT);
         if (cycle.stop()) {
             return false;
         }
@@ -285,6 +289,10 @@ public final class PunishmentSync {
         boolean historyEnd = lease.fullRead() && page.end() && this.outbox.isEmpty() && this.unstored.isEmpty();
         if (!send(cycle, ready(cycle, records), page.last(), historyEnd)) {
             return !this.outbox.isEmpty();
+        }
+        // The forum's cursor stays where it was when one of them failed to store. Then this page is read again.
+        if (from == null && records.stream().noneMatch(record -> this.outbox.containsKey(record.id()))) {
+            this.readFromStart = true;
         }
         boolean checkDue = this.lastCheck == null || !this.clock.instant().isBefore(this.lastCheck.plus(CHECK_EVERY));
         // Not while something still waits, or a punishment that just failed would use up its tries at once.
@@ -331,17 +339,23 @@ public final class PunishmentSync {
                         .filter(record -> this.active.containsKey(record.id()))
                         .ifPresent(this::queue);
             }
-            // Only the newest that could still run. When that isn't a deportation, or none is left, this deportation's
+            // Only the newest that could still run, and only with this deportation's reason and end. Otherwise its
             // mute can't be told, and an older one must not get the release.
             case PunishmentRegistry.Released release -> mutes.stream()
                     .filter(mute -> !mute.startedAt().isAfter(release.at()))
                     .filter(mute -> mute.endsAt() == null || mute.endsAt().isAfter(release.at()))
                     .findFirst().map(mute -> labelled(cycle, mute))
-                    .filter(record -> record.type() == PunishmentType.DEPORTATION).ifPresent(record -> {
+                    .filter(record -> record.type() == PunishmentType.DEPORTATION && record.reason().equals(release.reason())
+                            && closeEnd(record.endsAt(), release.endsAt())).ifPresent(record -> {
                         reportedLifted(record.id());
                         queue(record.asLifted(release.at(), release.by(), null));
                     });
         }
+    }
+
+    private static boolean closeEnd(@Nullable Instant one, @Nullable Instant other) {
+        return one == null || other == null ? one == other
+                : Duration.between(one, other).abs().compareTo(Duration.ofSeconds(2)) <= 0;
     }
 
     private void reportedLifted(long id) {
@@ -351,8 +365,11 @@ public final class PunishmentSync {
 
     /** Puts a punishment in the outbox. Lifting is final, and only an event knows who did it, so that is never replaced. */
     private void queue(@NotNull PunishmentRecord record) {
-        this.outbox.merge(record.id(), record, (waiting, newer) -> waiting.lifted()
-                && newer.liftedBy() == null && newer.liftedByName() == null ? waiting : newer);
+        this.outbox.merge(record.id(), record, PunishmentSync::better);
+    }
+
+    private static @NotNull PunishmentRecord better(@NotNull PunishmentRecord waiting, @NotNull PunishmentRecord newer) {
+        return waiting.lifted() && newer.liftedBy() == null && newer.liftedByName() == null ? waiting : newer;
     }
 
     // Reading the source
@@ -462,11 +479,15 @@ public final class PunishmentSync {
         if (this.unstored.isEmpty()) {
             return;
         }
-        Map<Long, PunishmentRecord> found = find(cycle, List.copyOf(this.unstored));
+        Map<Long, PunishmentRecord> found = find(cycle, List.copyOf(this.unstored.keySet()));
         if (!cycle.stop()) {
-            this.unstored.retainAll(found.keySet());
+            this.unstored.keySet().retainAll(found.keySet());
         }
-        found.values().forEach(record -> queue(labelled(cycle, fromHistory(record))));
+        found.values().forEach(record -> {
+            // First as it was given up on: only that may name who lifted it.
+            queue(this.unstored.getOrDefault(record.id(), record));
+            queue(labelled(cycle, fromHistory(record)));
+        });
     }
 
     /** Looks punishments up a batch at a time. When CraftLink is stopping, some may be left out. */
@@ -629,7 +650,7 @@ public final class PunishmentSync {
             }
             if (othersArrive) {
                 // At once, so that an outage before the last part doesn't make the next cycle look for them again.
-                blocked.forEach(record -> giveUpBlocked(record.id(), turnedDown));
+                blocked.forEach(record -> giveUpBlocked(record, turnedDown));
                 blocked.clear();
             }
         }
@@ -647,8 +668,8 @@ public final class PunishmentSync {
         boolean keepTrying = false;
         for (PunishmentRecord record : blocked) {
             long id = record.id();
-            if (othersArrive || this.unstored.contains(id) || this.storeFailures.merge(id, 1, Integer::sum) >= TRIES) {
-                giveUpBlocked(id, turnedDown);
+            if (othersArrive || this.unstored.containsKey(id) || this.storeFailures.merge(id, 1, Integer::sum) >= TRIES) {
+                giveUpBlocked(record, turnedDown);
             } else {
                 keepTrying = true;
             }
@@ -666,9 +687,9 @@ public final class PunishmentSync {
         parts.addFirst(records.subList(0, half));
     }
 
-    private void giveUpBlocked(long id, @NotNull ForumException why) {
-        giveUp(id, "Punishment " + id + " can't be sent: " + why.getMessage() + ". It is tried again every "
-                + REFETCH_EVERY.toMinutes() + " minutes.");
+    private void giveUpBlocked(@NotNull PunishmentRecord record, @NotNull ForumException why) {
+        giveUp(record, "Punishment " + record.id() + " can't be sent: " + why.getMessage()
+                + ". The server that syncs punishments tries again every " + REFETCH_EVERY.toMinutes() + " minutes.");
     }
 
     private boolean send(@NotNull Cycle cycle, @NotNull PunishmentBatch batch) {
@@ -698,6 +719,7 @@ public final class PunishmentSync {
             case PunishmentResult.Stored ignored -> {
                 done(id);
                 this.unstored.remove(id);
+                this.givenUp.remove(id);
                 storedOnForum(record);
             }
             case PunishmentResult.StoreFailed ignored -> {
@@ -705,19 +727,20 @@ public final class PunishmentSync {
                     queue(record);
                     return;
                 }
-                giveUp(id, "The forum couldn't store punishment " + id + ". See the forum's error log.");
+                giveUp(record, "The forum couldn't store punishment " + id + ". See the forum's error log.");
             }
             case PunishmentResult.Refused refused -> refused(id, refused.code());
         }
     }
 
     /** Leaves a punishment until the open list is fetched again. The warning is logged the first time. */
-    private void giveUp(long id, @NotNull String warning) {
-        done(id);
-        this.givenUp.add(id);
-        if (this.unstored.add(id)) {
+    private void giveUp(@NotNull PunishmentRecord record, @NotNull String warning) {
+        done(record.id());
+        this.givenUp.add(record.id());
+        if (!this.unstored.containsKey(record.id())) {
             this.logger.warning(warning);
         }
+        this.unstored.merge(record.id(), record, PunishmentSync::better);
     }
 
     /** The forum will never take this one. */

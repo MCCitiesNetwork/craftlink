@@ -26,11 +26,11 @@ class PunishmentRegistryTest {
 
     @Test
     void eventsAreTakenOnceInTheOrderTheyHappened() {
-        this.registry.released(PLAYER, STAFF, NOW);
+        this.registry.released(PLAYER, STAFF, NOW, "Alt", null);
         this.registry.deported(PLAYER);
         this.registry.changed(FakePunishmentSource.ban(1));
 
-        Assertions.assertEquals(List.of(new PunishmentRegistry.Released(PLAYER, STAFF, NOW), new PunishmentRegistry.Deported(PLAYER)),
+        Assertions.assertEquals(List.of(new PunishmentRegistry.Released(PLAYER, STAFF, NOW, "Alt", null), new PunishmentRegistry.Deported(PLAYER)),
                 this.registry.takeDeportationEvents());
         Assertions.assertEquals(1, this.registry.takeChanged().size());
         Assertions.assertEquals(List.of(), this.registry.takeDeportationEvents());

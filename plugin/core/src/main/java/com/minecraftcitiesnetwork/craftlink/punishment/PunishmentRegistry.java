@@ -36,9 +36,14 @@ public final class PunishmentRegistry {
         this.deportationEvents.add(new Deported(player));
     }
 
-    /** @param by who ended the player's deportation */
-    public synchronized void released(@NotNull UUID player, @NotNull UUID by, @NotNull Instant at) {
-        this.deportationEvents.add(new Released(player, by, at));
+    /**
+     * @param by who ended the player's deportation
+     * @param reason the deportation's, as staff typed it
+     * @param endsAt when it would have ended, or null when it was permanent
+     */
+    public synchronized void released(@NotNull UUID player, @NotNull UUID by, @NotNull Instant at, @NotNull String reason,
+                                      @Nullable Instant endsAt) {
+        this.deportationEvents.add(new Released(player, by, at, reason, endsAt));
     }
 
     /** Whether something recognises punishments that nothing supplies. */
@@ -77,6 +82,7 @@ public final class PunishmentRegistry {
     record Deported(@NotNull UUID player) implements DeportationEvent {
     }
 
-    record Released(@NotNull UUID player, @NotNull UUID by, @NotNull Instant at) implements DeportationEvent {
+    record Released(@NotNull UUID player, @NotNull UUID by, @NotNull Instant at, @NotNull String reason,
+                    @Nullable Instant endsAt) implements DeportationEvent {
     }
 }

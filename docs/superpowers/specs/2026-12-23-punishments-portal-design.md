@@ -118,7 +118,7 @@ An event only makes an update quicker or adds a name. If one is lost, for exampl
 A LibertyBans mute is shown as a deportation, once, and never as both. The Deportation module recognises a mute as one when:
 
 - its reason starts with `Deportation: `, or
-- it is active, given to the player alone, Deportation says the player is currently deported, and both end at the same time (within 2 seconds). "Active" here means on an active list read in the same cycle, because the label can't be undone. A mute on a player and their address is one that staff gave.
+- it is active, given to the player alone, Deportation says the player is currently deported, both end at the same time (within 2 seconds), and the mute is over a minute old, so that every server has heard of a release just before it. "Active" here means on an active list read in the same cycle, because the label can't be undone. A mute on a player and their address is one that staff gave.
 
 The added text is removed from the reason, and for an active deportation the reason and end date come from Deportation. A past one keeps its own, even when the player is deported again now. Once the forum has a punishment as a deportation, a later report calling it a mute can change only its end date and whether it is lifted, not its type or reason. A server without the Deportation module therefore can't undo the label. Install the same modules on every server all the same.
 
@@ -136,7 +136,7 @@ When a server first reports that it recognises deportations, the forum resets th
 |---|---|
 | The forum can't be reached | The cycle backs off as it does today. The cursor doesn't move, so nothing is skipped. |
 | The forum can be reached, but fails a request about punishments | Only the punishment sync waits, and tries again every minute. Linking, groups and status carry on. |
-| A firewall in front of the forum turns a batch down | They are sent in ever smaller parts. One that is still turned down by itself is left out, logged and tried again every 10 minutes. A full read doesn't end before that. |
+| A firewall in front of the forum turns a batch down | They are sent in ever smaller parts. One that is still turned down by itself is left out, logged and tried again every 10 minutes. A full read doesn't end before that, and a server that takes over part-way starts the read again, because it can't know what was left out. |
 | The forum can't store a punishment | The cursor stays until it is stored or given up on after three tries. What was given up on is tried again every 10 minutes, and a full read doesn't end before that. |
 | LibertyBans doesn't answer within 10 seconds | Handled as an `Outage`, like LuckPerms today: the sync is held up, shown in `/craftlink status`, and tried again. Linking, groups and status carry on. Until LibertyBans answers, this server doesn't ask for the lease, so another can take over. |
 | One punishment is refused | The forum's answer names it. The server logs it and carries on with the rest. |

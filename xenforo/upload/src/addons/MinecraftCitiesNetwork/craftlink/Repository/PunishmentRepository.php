@@ -175,9 +175,10 @@ class PunishmentRepository extends Repository
 		$row['minecraft_name'] = $report['minecraft_name'] !== '' ? $report['minecraft_name'] : $known['minecraft_name'];
 		// It is lifted once: a later report can't change when or by whom.
 		$row['lifted_date'] = $known['is_lifted'] && $known['lifted_date'] ? $known['lifted_date'] : ($report['lifted_date'] ?: $known['lifted_date']);
-		if ($known['is_lifted'] && ($known['lifted_date'] || $report['end_date'] && $report['end_date'] <= \XF::$time + 60))
+		if ($known['is_lifted'] && ($known['lifted_date'] > \XF::$time - 300 || $report['end_date'] && $report['end_date'] <= \XF::$time + 60))
 		{
-			// Only the event of the lift itself brings a date, and the list the server read may be older.
+			// Only the event of the lift itself brings a date, and the list the server read may be a little older.
+			// After a few minutes the server is right: the lift may have failed in game.
 			// Once the end has passed, the server can't tell a lifted punishment from one that ran out.
 			// It already stops trying in the last minute.
 			$row['is_lifted'] = 1;
@@ -190,6 +191,11 @@ class PunishmentRepository extends Repository
 		else
 		{
 			$row = ['lifted_by_uuid' => $known['lifted_by_uuid'], 'lifted_by_name' => $known['lifted_by_name']] + $row;
+		}
+		if ($known['is_lifted'] && !$row['is_lifted'])
+		{
+			// Reopened, so who lifted it before must not be named for a later lift.
+			$row = ['lifted_date' => 0, 'lifted_by_uuid' => '', 'lifted_by_name' => ''] + $row;
 		}
 		if ($known['punishment_type'] === 'deportation' && $report['punishment_type'] === 'mute')
 		{

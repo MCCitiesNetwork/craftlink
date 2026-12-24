@@ -373,7 +373,7 @@ class PunishmentSyncTest {
         this.forum.lease = PunishmentLease.Refused::new;
         this.source.addHistory(List.of(deportationMute(1, NOW.minusSeconds(300)), deportationMute(2, NOW.minusSeconds(100)),
                 record(3, PunishmentType.MUTE, "Spam", NOW.minusSeconds(50), null)));
-        this.registry.released(PLAYER, STAFF, NOW.minusSeconds(100));
+        this.registry.released(PLAYER, STAFF, NOW.minusSeconds(100), "Alt", null);
 
         this.sync.run(() -> false);
 
@@ -388,7 +388,7 @@ class PunishmentSyncTest {
         this.forum.lease = PunishmentLease.Refused::new;
         this.source.addHistory(List.of(deportationMute(1, NOW.minusSeconds(300))));
         this.source.addActive(List.of(deportationMute(2, NOW.minusSeconds(5))));
-        this.registry.released(PLAYER, STAFF, NOW.minusSeconds(10));
+        this.registry.released(PLAYER, STAFF, NOW.minusSeconds(10), "Alt", null);
         this.registry.deported(PLAYER);
 
         this.sync.run(() -> false);
@@ -561,7 +561,7 @@ class PunishmentSyncTest {
         this.forum.lease = PunishmentLease.Refused::new;
         this.source.addHistory(List.of(deportationMute(2, NOW.minusSeconds(300))));
         this.registry.changed(FakePunishmentSource.ban(1));
-        this.registry.released(PLAYER, STAFF, NOW);
+        this.registry.released(PLAYER, STAFF, NOW, "Alt", null);
         this.source.failure = unavailable();
 
         Assertions.assertThrows(PunishmentSource.Unavailable.class, () -> this.sync.run(() -> false));
@@ -1253,6 +1253,78 @@ class PunishmentSyncTest {
     }
 
     @Test
+    void anotherServerThatTakesOverAFullReadDoesNotDeleteWhatWasBlocked() {
+        this.source.addActive(bans(1, 60));
+        blockBatchesWith(3);
+        for (int i = 0; i < 4; i++) {
+            cycle();
+        }
+        PunishmentSync next = new PunishmentSync(this.forum, this.registry, INSTANCE, this.clock, this.log.logger);
+
+        for (int i = 0; i < 5; i++) {
+            this.forum.lease = this.forum::leaseFromBatches;
+            next.run(() -> false);
+        }
+        Assertions.assertFalse(readEnded(), "it can't know what the last holder gave up on");
+
+        this.forum.punishmentGate = batch -> { };
+        this.clock.advance(Duration.ofMinutes(10));
+        next.run(() -> false);
+        next.run(() -> false);
+        Assertions.assertTrue(readEnded());
+    }
+
+    @Test
+    void aPunishmentStoredAfterBeingGivenUpOnIsPartOfTheNextFullRead() {
+        this.source.addHistory(bans(1, 3));
+        blockBatchesWith(3);
+        cycle();
+        this.forum.punishmentGate = batch -> { };
+        this.registry.changed(ban(3).asLifted(NOW, null, "Steve"));
+        cycle();
+        this.forum.punishmentBatches.clear();
+
+        this.forum.lease = () -> new PunishmentLease.Granted(null, true);
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(1L, 2L, 3L), sentIds());
+    }
+
+    @Test
+    void aLiftThatWasGivenUpOnKeepsWhoLiftedIt() {
+        this.source.addHistory(bans(1, 3));
+        this.registry.changed(ban(3).asLifted(NOW, null, "Steve"));
+        blockBatchesWith(3);
+        for (int i = 0; i < 4; i++) {
+            cycle();
+            this.clock.advance(Duration.ofMinutes(1));
+        }
+        this.forum.punishmentGate = batch -> { };
+        this.forum.punishmentBatches.clear();
+
+        this.clock.advance(Duration.ofMinutes(10));
+        cycle();
+        cycle();
+
+        Assertions.assertEquals(List.of("Steve"), sent().stream().filter(record -> record.id() == 3)
+                .map(PunishmentRecord::liftedByName).distinct().toList());
+    }
+
+    @Test
+    void aReleaseIsNotRecordedOnADeportationWithAnotherReasonOrEnd() {
+        this.registry.labeller(this.labeller);
+        this.source.names.put(STAFF, "Steve");
+        this.forum.lease = PunishmentLease.Refused::new;
+        this.source.addHistory(List.of(deportationMute(1, NOW.minusSeconds(900))));
+        this.registry.released(PLAYER, STAFF, NOW, "Another reason", null);
+        this.registry.released(PLAYER, STAFF, NOW, "Alt", NOW.plusSeconds(500));
+
+        this.sync.run(() -> false);
+
+        Assertions.assertEquals(List.of(), sentIds());
+    }
+
+    @Test
     void aSingleBlockedPunishmentIsGivenUpAfterThreeTries() {
         this.forum.lease = PunishmentLease.Refused::new;
         this.registry.changed(ban(3));
@@ -1310,7 +1382,7 @@ class PunishmentSyncTest {
         this.forum.lease = PunishmentLease.Refused::new;
         this.source.addHistory(List.of(record(1, PunishmentType.MUTE, FakeLabeller.PREFIX + "Alt",
                 NOW.minusSeconds(900), NOW.minusSeconds(300))));
-        this.registry.released(PLAYER, STAFF, NOW);
+        this.registry.released(PLAYER, STAFF, NOW, "Alt", null);
 
         this.sync.run(() -> false);
 
@@ -1324,7 +1396,7 @@ class PunishmentSyncTest {
         this.forum.lease = PunishmentLease.Refused::new;
         this.source.addHistory(List.of(deportationMute(1, NOW.minusSeconds(900)),
                 record(2, PunishmentType.MUTE, "Reworded by staff", NOW.minusSeconds(100), null)));
-        this.registry.released(PLAYER, STAFF, NOW);
+        this.registry.released(PLAYER, STAFF, NOW, "Alt", null);
 
         this.sync.run(() -> false);
 
