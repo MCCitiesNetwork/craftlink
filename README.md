@@ -2,7 +2,7 @@
 
 CraftLink links Minecraft accounts to XenForo forum accounts. A player types `/link` in game, opens the link it gives them, and confirms on the forum. The game servers and the forum then keep in touch through a small API: the forum queues work, and each game server picks it up.
 
-CraftLink covers account linking, group sync, signing up from the game, members' Minecraft names and heads, and a server status widget.
+CraftLink covers account linking, group sync, signing up from the game, members' Minecraft names and heads, a server status widget, and a punishments portal for LibertyBans and Deportation.
 
 **Requires:** XenForo 2.3, and Paper 26.3 with Java 25 and [LuckPerms](https://luckperms.net) 5.5.
 
@@ -53,6 +53,46 @@ Linked members' forum groups follow their LuckPerms groups.
 The servers report a player's groups when they join, when their groups change in LuckPerms (even while offline), and right after they link. Editing a mapping re-applies everyone's forum groups straight away. To fix one member's groups, the member can press **Resync groups** on their Minecraft account page (once a minute), and anyone who can edit the member can use **Resync groups** in the moderator tools on their profile. After a change LuckPerms doesn't report per player, such as changing a group's parents, use **Resync all linked players** on the same page. A game server works through it 50 players at a time, about 70 requests a minute, so 10,000 players take about 10 minutes. If a rate limit in front of the forum is tighter than that, let the game servers through it.
 
 Only groups that apply on every server count. Groups given only on one server or world are ignored.
+
+## Punishments
+
+CraftLink can show [LibertyBans](https://github.com/A248/LibertyBans) punishments on the forum: bans, mutes, warnings and kicks. With the Deportation plugin, it shows deportations too. The forum only shows them; giving and lifting punishments stays in game.
+
+### Set it up
+
+1. Update or install the add-on on the forum first.
+2. Put the modules you need in `plugins/CraftLink/modules/` on each game server, then restart it:
+   - `craftlink-libertybans-<version>.jar` for LibertyBans. Tested with LibertyBans 1.2.0-M1.
+   - `craftlink-deportation-<version>.jar` for Deportation. It needs the LibertyBans module too. Tested with Deportation 2.2.2.
+3. Run `/craftlink status`. It says whether this server is the one syncing punishments. One server at a time does, and another takes over within about 90 seconds if it stops.
+
+All game servers of one forum must share one LibertyBans database. Install the same modules on every server.
+
+If you updated the forum after the game servers, run `/craftlink reload` on each server.
+
+When you update CraftLink, delete the old module jars first. "Duplicate module name" in the server log means an old one is still there.
+
+### Who sees what
+
+| Permission | On install | Lets someone |
+|---|---|---|
+| **View punishments** | moderators who can view warnings | open the portal, and any player's page |
+| **View who gave punishments** | moderators who can view warnings | see which staff member gave or lifted a punishment |
+| **View Deported notices** | everyone, guests included | see "Deported" beside a deported member's posts, on their profile and in their hover card |
+
+- **Your own punishments:** linked members see theirs in the **Punishments** tab on their profile, without staff names.
+- **To make the portal public,** give **View punishments** to the Registered or Unregistered group.
+- **To hide the Deported notice from a group,** take **View Deported notices** away from it.
+
+### Privacy
+
+- IP addresses never leave the game server. A punishment on an address alone isn't sent. One on a player and their address is sent as the player's only.
+- Reasons show exactly as staff typed them. Don't put addresses or private details in a reason.
+
+### Good to know
+
+- End a deportation with `/undeport`. After a LibertyBans `/unmute`, the forum shows it as lifted although the player is still deported.
+- To send every punishment again, for example after deleting old ones from LibertyBans, use **ACP > Tools > Data maintenance > CraftLink punishments > Read all punishments again**.
 
 ## Config
 

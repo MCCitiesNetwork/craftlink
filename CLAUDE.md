@@ -6,8 +6,9 @@ One repo, two halves that ship together under one version number. The design is 
 
 - `plugin/`: the Paper plugin. Multi-module Gradle build, run from this folder:
   - `api`: `PlayerLinkedEvent`, `PlayerUnlinkedEvent` (compiles against Paper)
-  - `core`: the forum client, contract records, job dispatcher, poller, poll loop, backoff, main-thread handoff, group and status reporters, link service (no Paper, no `api`)
-  - `platform/paper-plugin`: the plugin itself: commands, config, messages, job handlers, wiring
+  - `core`: the forum client, contract records, job dispatcher, poller, poll loop, backoff, main-thread handoff, group and status reporters, link service, punishment sync (no Paper, no `api`)
+  - `platform/paper-plugin`: the plugin itself: commands, config, messages, job handlers, wiring. It loads feature modules from `plugins/CraftLink/modules/` and stops them after its own threads.
+  - `modules/libertybans` and `modules/deportation`: feature modules, a jar each. They register with `PunishmentRegistry` in `core`. Only a module's binding class may name the other plugin's types.
 - `xenforo/`: the XenForo add-on `MinecraftCitiesNetwork/craftlink`. Its PHP is in `xenforo/upload/src/addons/MinecraftCitiesNetwork/craftlink/`, linked into the test forum.
 - `contract/`: the API. Both halves test against `contract/v1/*.json`.
 - `scripts/scrub-check.sh`: run before every commit.
@@ -31,8 +32,8 @@ One repo, two halves that ship together under one version number. The design is 
 
 The add-on has two kinds of test:
 
-- **PHPUnit** (`xenforo/php-tests`): the API endpoints, the job queue, group sync, the recompute job and user deletion. They boot the forum in-process through `hampel/xenforo-test-framework`, run each test in a transaction that is rolled back, and clear CraftLink's tables first. Assert API error codes, not phrase text: the plugin branches on the codes. Never save an `XF:UserGroup` in a test; it rebuilds permissions and commits the transaction, so insert the row instead.
-- **Playwright tests** (`xenforo/dev/e2e/*.spec.js`, run by `@playwright/test`, one at a time), for what needs a real request or a browser: `install`, `api_http` (the JSON wire format against `contract/v1`, keys on a private or closed forum, two servers claiming at once), `link_page`, `register`, `account`, `resync`, `acp`, `acp_groups`, `display`, `widget` and `import`. Each resets its own data, so a retry starts clean. `check(name, actual, expected)` is a soft assertion: a test reports every broken check, not only the first. Minecraft head images are answered locally, so the tests don't reach mc-heads.net. `uninstall_check.sh` runs after an uninstall.
+- **PHPUnit** (`xenforo/php-tests`): the API endpoints, the job queue, group sync, the recompute job, storing punishments and their sync, and user deletion. They boot the forum in-process through `hampel/xenforo-test-framework`, run each test in a transaction that is rolled back, and clear CraftLink's tables first. Assert API error codes, not phrase text: the plugin branches on the codes. Never save an `XF:UserGroup` in a test; it rebuilds permissions and commits the transaction, so insert the row instead.
+- **Playwright tests** (`xenforo/dev/e2e/*.spec.js`, run by `@playwright/test`, one at a time), for what needs a real request or a browser: `install`, `api_http` (the JSON wire format against `contract/v1`, keys on a private or closed forum, two servers claiming at once), `link_page`, `register`, `account`, `resync`, `acp`, `acp_groups`, `acp_punishments`, `punishments`, `display`, `widget` and `import`. Each resets its own data, so a retry starts clean. `check(name, actual, expected)` is a soft assertion: a test reports every broken check, not only the first. Minecraft head images are answered locally, so the tests don't reach mc-heads.net. `uninstall_check.sh` runs after an uninstall.
 
 ## Rules
 
@@ -44,8 +45,11 @@ The add-on has two kinds of test:
 - **CI** (`.github/workflows/ci.yml`) runs the plugin build, the static checks, and the add-on tests on a fresh forum. The XenForo package comes from the private `MCCitiesNetwork/xenforo-release` repo through the `XF_PACKAGE_DEPLOY_KEY` secret. Pull requests from forks never get secrets, so run the add-on tests locally before merging one.
 - **Releases** include `hashes.json`, as XenForo's own release builder writes it, so the forum's file health check covers the add-on.
 - **Versions.** `plugin/gradle.properties` holds the version. `build.py` writes it into the add-on's `addon.json` (without `-SNAPSHOT`, with XenForo's version_id), so there is one place to bump.
-- **Released since 0.1.0.** Forums run it, so a change to the add-on's tables needs an upgrade step in `Setup.php` (`upgrade<version_id>Step1`), never an edit to `installStep1` alone. Releases are tagged with the bare version (`0.1.0`), published as GitHub releases with the zip and the jar, and followed by a commit opening the next `-SNAPSHOT`.
+- **Released since 0.1.0.** Forums run it, so a change to the add-on's tables needs an upgrade step in `Setup.php` (`upgrade<version_id>Step1`), never an edit to `installStep1` alone. Releases are tagged with the bare version (`0.1.0`), published as GitHub releases with four files (the zip, `craftlink-paper`, `craftlink-libertybans` and `craftlink-deportation`), and followed by a commit opening the next `-SNAPSHOT`.
 - **XenForo template pitfalls found here:**
   - `ajax="false"` on `<xf:form>` still makes an AJAX form. Leave the attribute out for a plain form.
   - `<xf:inforow>` ignores `label`. Use `<xf:formrow>` for a labelled row.
   - In the ACP user editor, only the first tab has a Save button. Fields that save with the user go in that tab.
+  - Member addresses carry the page number in the route (`page-2`), so a member action reads it with `filterPage($params->page)`.
+  - Write each icon's name out in a template. XenForo only serves icons it finds that way.
+- **Swapping the add-on's link in the forum** (upgrade and clean install checks): PHP remembers a folder's real place for two minutes. Wait that long before testing, or the web server uses the old files.

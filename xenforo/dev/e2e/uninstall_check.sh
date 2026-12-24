@@ -7,6 +7,8 @@ left=$(q "SELECT CONCAT('table ', table_name) FROM information_schema.tables WHE
 UNION ALL SELECT CONCAT('option ', option_id) FROM xf_option WHERE option_id LIKE 'mcnCraftlink%'
 UNION ALL SELECT CONCAT('phrase ', title) FROM xf_phrase WHERE title LIKE 'mcn\_craftlink\_%' OR title LIKE 'api\_scope.craftlink%' OR title LIKE '%mcnCraftlink%'
 UNION ALL SELECT CONCAT('scope ', api_scope_id) FROM xf_api_scope WHERE api_scope_id LIKE 'craftlink:%'
-UNION ALL SELECT CONCAT('permission ', permission_id) FROM xf_permission_entry WHERE permission_group_id='mcnCraftlink'")
+UNION ALL SELECT CONCAT('permission ', permission_id) FROM xf_permission_entry WHERE permission_group_id='mcnCraftlink'
+UNION ALL SELECT CONCAT('navigation ', navigation_id) FROM xf_navigation WHERE navigation_id LIKE 'mcnCraftlink%'
+UNION ALL SELECT CONCAT('permission heading ', interface_group_id) FROM xf_permission_interface_group WHERE interface_group_id LIKE 'mcnCraftlink%'")
 if [[ -n $left ]]; then echo "FAIL left behind:\n$left"; exit 1; fi
 echo "ok   nothing left behind"
