@@ -1,6 +1,6 @@
 # Staff actions and appeals
 
-**Status:** approved 2026-12-24, with a cooldown between appeals and accepting by adjusting added
+**Status:** approved 2026-12-24, with a cooldown between appeals and accepting by adjusting added; appeal forms added the same day
 **Release 2 of 3**, planned as 0.3.0, with a small Deportation 2.3.0 before it. Release 1 was the [punishments portal](2026-12-23-punishments-portal-design.md) (0.2.0). Release 3 is votes through NuVotifier.
 
 ## Goal
@@ -42,7 +42,8 @@ Several game servers share one LibertyBans database and one Deportation database
 - **Direct messages.** A player who has just signed up may not be able to reply. Staff who join later can't see earlier ones.
 - **A thread in a private forum.** Guests would need posting rights in it, and one wrong permission would make appeals public.
 - **The report centre.** The player can't take part.
-- **A form from Advanced Forms.** It is an optional add-on, can't tie an answer to a punishment, and has no conversation.
+- **Advanced Forms on its own.** It can't tie an answer to a punishment, and has no conversation. CraftLink uses its questions instead, and keeps the appeal itself.
+- **A question editor in CraftLink.** Owners would have two form editors to learn.
 
 **Rejected for actions:** the forum running console commands on a server. The answer is only text, and a typed reason would become part of a command.
 
@@ -159,9 +160,22 @@ The option **Punishment appeals** is **off** after the update, so that no one ap
 
 A second option, **Days before appealing again**, is 14 by default. 0 means at once.
 
+A third option, **Appeal form**, names a form from Advanced Forms. It is empty by default, and is there only while Advanced Forms is on.
+
+### The appeal form
+
+- **Any existing form can be picked,** also one that is turned off in Advanced Forms. One form serves every punishment type.
+- **CraftLink uses the form's questions and nothing else:** their text, order, choices, required answers, limits, and follow-up questions. The form's own posting, messages, email, cooldown, criteria, price and permissions are ignored, so an appeal never leaves CraftLink. Only CraftLink's rules decide who may appeal.
+- **The form's own address is not changed.** It goes on posting where it did until the owner turns the form off.
+- **Four question types have no meaning here:** forum, thread prefix, and the two for prices. A form with one can't be picked, and the option names the question. If one is added later, it is left out.
+- **Answers are copied into the appeal** as text, each with its question as it was worded then. Editing or deleting the form doesn't change old appeals. Headings and questions that weren't shown are left out.
+- **Answers are checked on the forum,** with Advanced Forms' own rules, also for follow-up questions. A follow-up question that wasn't due is ignored, whatever was sent.
+- **Without a form,** because none is picked, it was deleted, it has no questions, or Advanced Forms is off, the box has one text field.
+- **Files** can be added when the form has an upload question. The forum's own limits on type and size apply. Only the player and staff who may read the appeal can open them. Replies take no files.
+
 ### What a player can do
 
-- **Appeal button.** On their own active punishments, in the profile's Punishments tab and on the new **Appeals** page. It opens a box with one text field. Any active punishment can be appealed: a ban, mute, warning or deportation.
+- **Appeal button.** On their own active punishments, in the profile's Punishments tab and on the new **Appeals** page. It opens the appeal form, with the punishment above it. Any active punishment can be appealed: a ban, mute, warning or deportation.
 - **Appeal page.** The punishment's row at the top, the messages under it, and a reply box. Messages are plain text, up to 2,000 characters, at most one every 30 seconds.
 - **Appealing again.** Once an appeal is decided, the player can read it but not write. If the punishment is still active, they can appeal it again after the cooldown, counted from the decision. Until then, the button's place says **Appeal again from** and the date. Each appeal is separate, and only one per punishment can be open. The cooldown belongs to the punishment, so another forum account linked to the same Minecraft account waits too.
 
@@ -276,7 +290,7 @@ New tables, added to the install step and to `upgrade30070Step1`, and dropped on
 |---|---|
 | `xf_mcn_craftlink_action` | One row per action: the punishment's source and ID, a copy of it, what was asked, old and new values, who, when, state, answer, server, and the appeal if any |
 | `xf_mcn_craftlink_appeal` | The punishment's source and ID, a copy of it, the forum account, state, whether it was lifted or changed, who decided and when, last message. A punishment can have several. |
-| `xf_mcn_craftlink_appeal_message` | Appeal, author, whether staff, text, date |
+| `xf_mcn_craftlink_appeal_message` | Appeal, author, whether staff, text or the form's questions and answers, number of files, date |
 | `xf_mcn_craftlink_appeal_code` | Code, Minecraft account, server, expiry |
 | `xf_mcn_craftlink_code_attempt` | Address and time of each wrong code, kept for a day |
 
@@ -291,7 +305,8 @@ Rules:
 - **The punishment changes only when the answer arrives,** never when staff press the button. A lift stores the time, so that a slightly older report can't open it again. Opening it again clears who lifted it, as today.
 - **Actions and appeals point to the source and its ID,** not to the forum's row, because a full read can delete a row and store it again. While the row exists, pages show it. Otherwise they show the copy.
 - **Merging members** moves their appeals, messages and actions. **Deleting** one keeps them under the old name. An appeal whose member is gone can be read only by staff.
-- **Uninstalling** also removes alerts for appeals and actions.
+- **Files** belong to the message they came with, through XenForo's attachment system.
+- **Uninstalling** also removes alerts for appeals and actions, and appeals' files.
 
 ## Plugin
 
@@ -336,6 +351,7 @@ Each item is written test-first.
 - **`core` and module unit tests:** each answer and refusal; a repeat after a lost answer; LibertyBans slow, failing or refusing; a change that is already made; a mute that is a deportation; Deportation 2.2.2; the setting turned on mid-way; the code's time limit, memory and limit of four; a ban on an address, on a shared address, and two bans at once.
 - **Deportation:** its own tests for lift and change, including an offline player, a wrong mute ID, a long reason, a failed mute edit, the same change twice and a release on another server. In CraftLink: every outcome, and the mute left alone after `FAILED` or no answer.
 - **Contract:** samples for the new calls and fields, tested by both halves, and a claim without `types`.
+- **PHPUnit, the form:** each question type; required and follow-up answers, also when one that wasn't due is sent; a form that is off, empty, deleted or edited later; Advanced Forms off; nothing posted anywhere else; files opened by the player, staff, another member and a guest.
 - **PHPUnit:** permissions, and nobody acting on their own punishment; one pending action; answers late, twice and from the wrong server; what the regular sync does before and after an answer; the 15 minutes; appeals by an unconfirmed member; a deleted member's appeal hidden from guests; the cooldown, at 0 days, after a reopened appeal and from another forum account; accepting without each permission; merging; code limits; short codes refused by the link page.
 - **Playwright:** lift and change with an answer sent as a game server would; the log; an appeal from the code through sign-up, message, reply, deny, accept by lifting and accept by changing; the same for a member who logs in, and for one linked to another account; staff names hidden; the staff count.
 - **Layout:** 390, 1280, 1600, 1920 and 2560 wide, at full width and dark. The player page and profile tab need their own phone layout for the buttons.
@@ -362,5 +378,6 @@ Each item is written test-first.
 - **Nobody is told in game** about an action from the forum, apart from what LibertyBans and Deportation tell the player.
 - **Changing a punishment can reach others.** With LibertyBans' stricter address settings, it is enforced again on every account that matches.
 - **A deported player whose mute was lifted with `/unmute`** shows as lifted on the forum, so the deportation can't be lifted or appealed there. Use `/undeport`.
-- **No attachments in appeals.** Players can paste a link to a screenshot.
+- **Files only with the form's answers.** In a reply, players can paste a link to a screenshot.
+- **One form for all punishment types.** Follow-up questions can tell them apart.
 - **Servers in offline mode** never show codes.

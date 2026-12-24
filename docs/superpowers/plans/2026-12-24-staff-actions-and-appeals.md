@@ -229,6 +229,20 @@ Appeal::canView(): bool; canReply(): bool; canHandle(): bool; isEnded(): bool; a
 - [ ] Implement, look at every width, and dark.
 - [ ] Commit: `Add-on: players can appeal a punishment`
 
+## Task 5b: The appeal form
+
+**Files:** `Option/AppealForm.php`, `Service/AppealForm.php`, `Attachment/AppealMessage.php`, `Setup.php`, `Entity/AppealMessage.php`, `Service/Appeals.php`, `Pub/Controller/Appeals.php`, the create and view templates, `_data` options and content type fields. Tests: `AppealFormTest`, `appeals.spec.js`.
+
+**Interfaces:** `AppealForm::current(): ?Form` (null means the text field), `AppealForm::answers(Form $form, array $input, string $hash, array &$errors): array` (a list of `question` and `answer`), `Appeals::open(User $user, Punishment $punishment, string $message, array $answers = [], string $hash = '')`. `appeal_message` gets `answers` (JSON) and `attach_count`.
+
+- [ ] Write the failing PHPUnit tests listed in the spec under "PHPUnit, the form"
+- [ ] Run them and see them fail for the missing service
+- [ ] Add the columns, option, service and attachment handler; no class may name an Advanced Forms class unless the add-on is on
+- [ ] Show the form with Advanced Forms' `question` macro, and the answers above the conversation
+- [ ] Browser test: a form with choices, a follow-up question, a required answer and a file; then the same with no form picked
+- [ ] Look at it at every width in CLAUDE.md, and in dark mode
+- [ ] Run everything, then commit
+
 ## Task 6: Appeals, for staff
 
 **Files:** `Pub/Controller/Appeals.php` (`actionManage`, `actionAccept`, `actionDeny`, `actionReopen`), `Service/Appeals.php`, `ActionRepository`, `XF/Entity/User.php` (`getCraftLinkAppealCount()`), templates `mcn_craftlink_appeal_{manage,accept,deny}.html`, email templates `mcn_craftlink_appeal_{reply,decided}`, `_data/template_modifications.xml` (staff bar), tests as in Task 5
