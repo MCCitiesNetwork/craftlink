@@ -255,7 +255,7 @@ Appeals::reopen(Appeal $appeal, User $by): void;
 Appeals::actionFinished(Action $action): void;
 ```
 
-- **Accept** opens a box with **Lift it** and **Change it** as two choices. Change it holds the same fields as Task 4, filled in with the values now. Each choice and field needs its own permission, and Accept is hidden without any. A change that changes nothing is refused.
+- **Accept** opens a box with **Lift it** and **Reduce or change it** as two choices. The second holds the same fields as Task 4, filled in with the values now. Each choice and field needs its own permission, and Accept is hidden without any. A change that changes nothing is refused.
 - `accept()` only queues the action, with the appeal's ID. The optional message is posted at once.
 - `actionFinished()`: `done` or `already` makes the appeal `accepted`, with outcome `lifted` or `changed`, decided by the staff member who asked. `refused` and `unconfirmed` leave it open.
 - The player is told only then: "lifted", or the new end or reason. Alert always; email if their account is confirmed and not banned, and `email` is 1. The stop link sets it to 0.

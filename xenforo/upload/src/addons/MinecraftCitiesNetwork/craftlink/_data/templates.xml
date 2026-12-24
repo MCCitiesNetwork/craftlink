@@ -957,8 +957,7 @@
 	<div class="block-container">
 		<div class="block-body">
 			<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{{ [$punishment] }}"
-				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-appeal="{$appeal}"
-				arg-canAct="{{ $appeal.canHandle() && $xf.visitor.canViewCraftLinkPunishments() }}" arg-redirect="{{ link('appeals', $appeal) }}" />
+				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-appeal="{$appeal}" />
 		</div>
 	</div>
 </div>

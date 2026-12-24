@@ -185,12 +185,12 @@ The **Appeals** page (`appeals/`) is the address on the ban screen. It lists the
 
 - **Appeals tab** beside the punishment types, with **Open**, **Accepted** and **Denied**, each with the player's head, name, punishment, date and whether an answer is due. Those waiting for staff come first.
 - **A count in the staff bar**, like Reports, of open appeals whose last message is the player's.
-- **On the appeal page:** a reply box, with **Accept** and **Deny** on the punishment's row, each with an optional last message. Staff who may **Lift** or **Change** see those there too.
+- **On the appeal page:** a reply box, with **Accept** and **Deny** on the punishment's row, each with an optional last message. There is no separate **Lift** or **Change** there, because using one would leave the appeal unanswered.
 
 **Accept** asks what to do with the punishment:
 
 - **Lift it**, for those who may lift.
-- **Change it:** a new reason, a new end or both, with the same fields, permissions and rules as **Change** on a row. At least one must differ from now.
+- **Reduce or change it:** a new reason, a new end or both, with the same fields, permissions and rules as **Change** on a row. At least one must differ from now.
 
 Someone who may do neither doesn't see Accept. The choice goes to a game server as a staff action. The appeal stays open, marked **Pending**, until a server confirms. Then it is accepted, and the player is told the outcome: lifted, or the new end or reason. If the action is refused or not confirmed, the appeal stays open.
 

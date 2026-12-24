@@ -178,13 +178,15 @@ test('Staff decide appeals', async () => {
 
       // Accept by shortening
       await mod.goto(ban);
-      check('all the buttons', await actions(mod, 'ban'), 'Accept Deny Lift Change');
+      check('those who may lift and change get only Accept and Deny too', await actions(mod, 'ban'), 'Accept Deny');
       await open(mod, 'Accept');
       const fields = overlay(mod).locator('.js-craftlinkAcceptChange');
       check('lifting needs no fields', await fields.isVisible(), false);
       await overlay(mod).locator('label', { has: mod.locator('input[name=accept_by][value=change]') }).click();
       await fields.locator('input[name=reason]').waitFor({ state: 'visible' });
       await fields.locator('input[name=reason]').fill('Griefing, first time');
+      const sooner = now + 86400 * 7;
+      await fields.locator('input[name=end_date]').fill(new Date(sooner * 1000).toISOString().slice(0, 16));
       await overlay(mod).locator('textarea[name=message]').fill('We made it shorter.');
       for (const width of [1280, 390]) {
         await mod.setViewportSize({ width, height: 900 });
@@ -196,8 +198,9 @@ test('Staff decide appeals', async () => {
       check('it waits for the server', await actions(mod, 'ban'), 'Pending');
       await player.goto(ban);
       check('the player still sees it open', (await player.locator('.p-title .label').textContent()).trim(), 'Open');
-      const given = await answer({ code: 'done', punishment: { reason: 'Griefing, first time', ends_at: now + 86400 * 30, lifted: false } });
-      check('only the reason was sent', given.changes, { reason: 'Griefing, first time' });
+      const given = await answer({ code: 'done', punishment: { reason: 'Griefing, first time', ends_at: sooner, lifted: false } });
+      check('the new reason and the earlier end were sent', [given.changes.reason, Math.abs(given.changes.ends_at - sooner) <= 14 * 3600], ['Griefing, first time', true]);
+      check('the ban now ends sooner', Number(sql('SELECT end_date FROM xf_mcn_craftlink_punishment WHERE source_id=1')), sooner);
       await player.goto(ban);
       check('the player sees what changed', /Accepted\. The punishment was changed\.[\s\S]*Reason: Griefing, first time/.test(await text(player)), true);
       check('and that it is still active', (await row(player, 'ban').textContent()).includes('Active'), true);
@@ -223,7 +226,7 @@ test('Staff decide appeals', async () => {
       await open(mod, 'Deny');
       await overlay(mod).locator('textarea[name=message]').fill('No.');
       await send(mod);
-      check('it is denied', [(await mod.locator('.p-title .label').textContent()).trim(), await actions(mod, 'ban')], ['Denied', 'Reopen Lift Change']);
+      check('it is denied', [(await mod.locator('.p-title .label').textContent()).trim(), await actions(mod, 'ban')], ['Denied', 'Reopen']);
       check('the player does not see earlier ones there', (await player.goto(second)) && (await text(player)).includes('Earlier appeals'), false);
       await open(mod, 'Reopen');
       await send(mod);
