@@ -232,6 +232,7 @@
   <phrase title="mcn_craftlink_staff" version_id="50070" version_string="0.5.0"><![CDATA[Staff]]></phrase>
   <phrase title="mcn_craftlink_stop_all_appeal_emails" version_id="50070" version_string="0.5.0"><![CDATA[Stop emails about all my appeals so far]]></phrase>
   <phrase title="mcn_craftlink_stop_appeal_emails" version_id="50070" version_string="0.5.0"><![CDATA[Stop emails about this appeal]]></phrase>
+  <phrase title="mcn_craftlink_two_step_api" version_id="50070" version_string="0.5.0"><![CDATA[Turn on two-step verification on the forum first. Your account needs it.]]></phrase>
   <phrase title="mcn_craftlink_unknown_player" version_id="50070" version_string="0.5.0"><![CDATA[Unknown player]]></phrase>
   <phrase title="mcn_craftlink_unlink_punished_staff" version_id="50070" version_string="0.5.0"><![CDATA[You can't unlink your Minecraft account while it has an active punishment, because you can act on punishments or appeals. Ask an administrator.]]></phrase>
   <phrase title="mcn_craftlink_unlink_question" version_id="50070" version_string="0.5.0"><![CDATA[Unlink Minecraft account <b>{name}</b> from your forum account?]]></phrase>

@@ -23,7 +23,7 @@ class AppealDecisionsTest extends TestCase
 		['reply', ['message' => 'Hello']],
 		['deny', ['message' => 'No']],
 		['accept', ['action' => 'lift', 'message' => 'Sorry']],
-		['accept', ['action' => 'change', 'reason' => 'Other', 'expected_reason' => 'Griefing']],
+		['accept', ['action' => 'change', 'message' => '', 'reason' => 'Other', 'expected_reason' => 'Griefing']],
 	];
 
 	private User $player;
@@ -90,6 +90,7 @@ class AppealDecisionsTest extends TestCase
 			$db->fetchAll('SELECT * FROM xf_mcn_craftlink_action ORDER BY action_id'),
 			$db->fetchAll('SELECT * FROM xf_mcn_craftlink_job ORDER BY job_id'),
 			$db->fetchAll('SELECT * FROM xf_mcn_craftlink_punishment ORDER BY punishment_id'),
+			$db->fetchAll("SELECT * FROM xf_flood_check WHERE flood_action = 'mcn_craftlink_appeal'"),
 			$db->fetchOne("SELECT COUNT(*) FROM xf_user_alert WHERE content_type LIKE 'mcn_craftlink%'"),
 		];
 	}
@@ -128,7 +129,7 @@ class AppealDecisionsTest extends TestCase
 		$this->done('reply', ['message' => 'One']);
 		$this->assertRefused(429, 'craftlink_too_soon', 'reply', ['message' => 'Two']);
 		$this->assertApiError($this->call('reply', ['message' => 'Two']), 429, 'craftlink_too_soon', ['seconds' => 30]);
-		$this->assertSame('denied', $this->done('deny')['state'], 'a decision never waits');
+		$this->assertSame('denied', $this->done('deny', ['message' => ''])['state'], 'a decision never waits');
 	}
 
 	public function test_denying(): void
@@ -153,8 +154,8 @@ class AppealDecisionsTest extends TestCase
 		$action = \XF::db()->fetchRow('SELECT * FROM xf_mcn_craftlink_action');
 		$this->assertSame(['lift', $this->judge->user_id, $this->appeal->appeal_id, null],
 			[$action['action'], (int) $action['user_id'], (int) $action['appeal_id'], $action['new_reason']]);
-		$this->assertRefused(409, 'craftlink_action_pending', 'deny');
-		$this->assertRefused(409, 'craftlink_action_pending', 'accept', ['action' => 'lift']);
+		$this->assertRefused(409, 'craftlink_action_pending', 'deny', ['message' => '']);
+		$this->assertRefused(409, 'craftlink_action_pending', 'accept', ['action' => 'lift', 'message' => '']);
 	}
 
 	public function test_accepting_with_a_change(): void
@@ -168,7 +169,7 @@ class AppealDecisionsTest extends TestCase
 	public function test_only_what_differs_is_changed(): void
 	{
 		\XF::db()->update('xf_mcn_craftlink_punishment', ['reason' => ' Griefing  ', 'end_date' => self::LATER + 7], '1=1');
-		$same = ['action' => 'change', 'reason' => ' Griefing  ', 'expected_reason' => ' Griefing  ', 'expected_ends_at' => self::LATER + 7];
+		$same = ['action' => 'change', 'message' => '', 'reason' => ' Griefing  ', 'expected_reason' => ' Griefing  ', 'expected_ends_at' => self::LATER + 7];
 		$this->assertRefused(400, 'craftlink_action_nothing', 'accept', $same + ['ends_at' => self::LATER]);
 		$this->done('accept', $same + ['ends_at' => 0]);
 		$this->assertEquals(['new_reason' => null, 'new_end_date' => 0], \XF::db()->fetchRow('SELECT new_reason, new_end_date FROM xf_mcn_craftlink_action'));
@@ -199,16 +200,21 @@ class AppealDecisionsTest extends TestCase
 			['craftlink_invalid_message', ['action' => 'lift', 'message' => ['Sorry']]],
 		] AS [$code, $body])
 		{
-			$this->assertRefused(400, $code, 'accept', $body);
+			$this->assertRefused(400, $code, 'accept', $body + ['message' => '']);
 		}
-		$this->assertRefused(400, 'craftlink_invalid_message', 'deny', ['message' => ['No']]);
+		$this->assertRefused(400, 'craftlink_invalid_message', 'accept', ['action' => 'lift']);
+		foreach ([[], ['message' => null], ['message' => ['No']], ['message' => "No\xff"], ['message' => str_repeat('a', 2001)]] AS $body)
+		{
+			$this->assertRefused(400, 'craftlink_invalid_message', 'deny', $body);
+			$this->assertRefused(400, 'craftlink_invalid_message', 'reply', $body);
+		}
 	}
 
 	public function test_someone_elses_change_is_not_undone(): void
 	{
 		\XF::db()->update('xf_mcn_craftlink_punishment', ['reason' => 'New', 'end_date' => self::LATER], '1=1');
-		$this->assertRefused(409, 'craftlink_changed_since', 'accept', ['action' => 'change', 'reason' => 'Other', 'expected_reason' => 'Griefing']);
-		$this->assertRefused(409, 'craftlink_changed_since', 'accept', ['action' => 'change', 'ends_at' => 0, 'expected_ends_at' => 0]);
+		$this->assertRefused(409, 'craftlink_changed_since', 'accept', ['action' => 'change', 'message' => '', 'reason' => 'Other', 'expected_reason' => 'Griefing']);
+		$this->assertRefused(409, 'craftlink_changed_since', 'accept', ['action' => 'change', 'message' => '', 'ends_at' => 0, 'expected_ends_at' => 0]);
 	}
 
 	public function test_without_a_game_server_nothing_is_accepted(): void
@@ -271,9 +277,9 @@ class AppealDecisionsTest extends TestCase
 
 	public function test_accepting_needs_the_permission_for_what_it_does(): void
 	{
-		$end = ['action' => 'change', 'ends_at' => self::LATER, 'expected_ends_at' => 0];
-		$reason = ['action' => 'change', 'reason' => 'Other', 'expected_reason' => 'Griefing'];
-		$cases = ['liftPunishments' => ['lift', ['action' => 'lift']], 'changePunishmentReason' => ['change_reason', $reason], 'changePunishmentEnd' => ['change_end', $end]];
+		$end = ['action' => 'change', 'message' => '', 'ends_at' => self::LATER, 'expected_ends_at' => 0];
+		$reason = ['action' => 'change', 'message' => '', 'reason' => 'Other', 'expected_reason' => 'Griefing'];
+		$cases = ['liftPunishments' => ['lift', ['action' => 'lift', 'message' => '']], 'changePunishmentReason' => ['change_reason', $reason], 'changePunishmentEnd' => ['change_end', $end]];
 		foreach ($cases AS $has => [$allowed])
 		{
 			foreach ([false, true] AS $bypass)
@@ -313,6 +319,43 @@ class AppealDecisionsTest extends TestCase
 		$this->assertAllRefused(403, 'craftlink_no_permission');
 	}
 
+	/** A locked account may be in the wrong hands. */
+	public function test_a_locked_account_can_neither_decide_nor_vote(): void
+	{
+		$this->judge->setTrusted('security_lock', 'change');
+		foreach ([false, true] AS $bypass)
+		{
+			$this->actingAsBot($this->judge, self::ALL, self::SCOPES, $bypass);
+			foreach ([...self::CALLS, ['vote', ['vote' => 'for']]] AS [$what, $body])
+			{
+				\XF::setApiBypassPermissions($bypass);
+				$this->assertRefused(403, 'your_account_is_currently_security_locked', $what, $body);
+				\XF::setApiBypassPermissions(false);
+			}
+		}
+		$this->assertSame('0', (string) $this->dbValue('SELECT COUNT(*) FROM xf_mcn_craftlink_appeal_vote'));
+	}
+
+	public function test_required_two_step_verification_must_be_on(): void
+	{
+		$this->setVisitorPermissions($this->judge, ['general' => ['view' => true, 'requireTfa' => true], 'mcnCraftlink' => array_fill_keys(self::ALL, true)]);
+		$this->judge->Option->setTrusted('use_tfa', false);
+		$this->assertAllRefused(403, 'craftlink_two_step_needed');
+		$this->judge->Option->setTrusted('use_tfa', true);
+		$this->done('deny', ['message' => '']);
+	}
+
+	/** The copy in memory is still open when someone else has just decided it. */
+	public function test_a_reply_that_comes_too_late_does_not_start_the_wait(): void
+	{
+		$this->fresh();
+		\XF::em()->find('MinecraftCitiesNetwork\craftlink:Appeal', $this->appeal->appeal_id)->Punishment;
+		\XF::db()->update('xf_mcn_craftlink_appeal', ['state' => 'denied'], '1=1');
+		$before = $this->stored();
+		$this->assertApiError($this->api('POST', "appeals/{$this->appeal->appeal_id}/reply", ['message' => 'Hello']), 409, 'craftlink_appeal_closed');
+		$this->assertSame($before, $this->stored());
+	}
+
 	public function test_an_appeal_that_is_not_there(): void
 	{
 		$this->assertAllRefused(404, 'craftlink_appeal_not_found', 999999999);
@@ -322,7 +365,7 @@ class AppealDecisionsTest extends TestCase
 	{
 		$all = ['reply' => true, 'deny' => true, 'lift' => true, 'change_reason' => true, 'change_end' => true];
 		$this->assertSame([$all, null], [$this->one()['actions'], $this->one()['pending_action']]);
-		$this->done('deny');
+		$this->done('deny', ['message' => '']);
 		$this->assertSame(array_fill_keys(array_keys($all), false), $this->one()['actions']);
 	}
 }

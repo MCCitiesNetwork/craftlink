@@ -1,6 +1,6 @@
 // A staff bot reading appeals and passing on votes over real HTTP. The rules are PHPUnit tests; this covers
 // what only a real request shows: a key that acts for a member, and a member's own OAuth token.
-const { sql, check, apiCall, keyOf, userId, NOTCH, reset, dev, withOptions, linkPlayer, addPunishment } = require('./lib');
+const { sql, check, apiCall, keyOf, userId, pub, NOTCH, reset, dev, withOptions, linkPlayer, addPunishment } = require('./lib');
 const { test } = require('@playwright/test');
 
 test('A staff bot reads appeals and passes on votes', async () => {
@@ -68,7 +68,7 @@ test('A staff bot replies to appeals and decides them', async () => {
     const before = stored();
     check('the reading key can not reply', (await ask('cl_mod', `appeals/${first}/reply`, { message: 'Hi' }, keyOf('CraftLink test bot'))).code, 'missing_scope');
     check('bypassing permissions decides nothing', (await ask('cl_other', `appeals/${first}/deny&api_bypass_permissions=1`, { message: '' })).code, 'craftlink_no_permission');
-    check('staff who may not lift can not accept', (await ask('cl_mod2', `appeals/${first}/accept&api_bypass_permissions=1`, { action: 'lift' })).code, 'craftlink_no_permission');
+    check('staff who may not lift can not accept', (await ask('cl_mod2', `appeals/${first}/accept&api_bypass_permissions=1`, { action: 'lift', message: '' })).code, 'craftlink_no_permission');
     check('nothing was stored', stored(), before);
 
     const reply = await ask('cl_mod', `appeals/${first}/reply`, { message: 'What <b>happened</b>? 🙂' });
@@ -85,7 +85,7 @@ test('A staff bot replies to appeals and decides them', async () => {
     check('a change based on an old reason is refused', (await ask('cl_mod', `appeals/${first}/accept`, { ...change, expected_reason: 'Old' })).code, 'craftlink_changed_since');
     const accepted = await ask('cl_mod', `appeals/${first}/accept`, change);
     check('accepting waits for a game server', [accepted.status, accepted.json.appeal.state, accepted.json.appeal.pending_action], [200, 'open', 'change']);
-    check('nobody else can decide meanwhile', (await ask('cl_mod', `appeals/${first}/deny`, { message: '' })).code, 'craftlink_action_pending');
+    check('nobody else can decide meanwhile', (await ask('cl_mod2', `appeals/${first}/deny`, { message: '' })).code, 'craftlink_action_pending');
 
     const { json } = await apiCall('POST', 'jobs/claim', server, { types: ['punishment_action'] });
     check('the server is asked for that change', json.jobs.map(j => [j.payload.action, j.payload.expected, j.payload.changes]), [['change', { reason, ends_at: null }, { reason: 'Griefing', ends_at: ends }]]);
@@ -93,8 +93,16 @@ test('A staff bot replies to appeals and decides them', async () => {
     const after = (await apiCall('GET', `appeals/${first}`, bot, undefined, as('cl_mod'))).json.appeal;
     check('then the appeal is accepted', [after.state, after.outcome, after.pending_action, after.punishment.reason, after.punishment.ends_at], ['accepted', 'changed', null, 'Griefing', ends]);
 
-    const denied = await ask('cl_mod2', `appeals/${second}/deny`, { message: '' });
+    // XenForo reads no JSON body with a character set in its header, which must not deny without the message.
+    const headers = { 'XF-Api-Key': bot, ...as('cl_mod2') };
+    const unread = await fetch(`${pub}api/craftlink/appeals/${second}/deny`, { method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ message: 'Because' }) });
+    check('a deny whose message did not arrive is refused', (await unread.json()).errors?.[0].code, 'craftlink_invalid_message');
+    const form = await fetch(`${pub}api/craftlink/appeals/${second}/deny`, { method: 'POST', headers, body: new URLSearchParams({ message: 'Größe & 🙂' }) });
+    const denied = { status: form.status, json: await form.json() };
+    check('a form body works too', sql('SELECT message FROM xf_mcn_craftlink_appeal_message ORDER BY message_id DESC LIMIT 1'), 'Größe & 🙂');
     check('denying is immediate', [denied.status, denied.json.appeal.state, denied.json.appeal.actions.deny], [200, 'denied', false]);
     check('and only once', (await ask('cl_mod2', `appeals/${second}/deny`, { message: '' })).code, 'craftlink_appeal_closed');
   });
+  sql("DELETE FROM xf_user_alert WHERE content_type='mcn_craftlink_appeal'; DELETE FROM xf_flood_check WHERE flood_action='mcn_craftlink_appeal'");
 });

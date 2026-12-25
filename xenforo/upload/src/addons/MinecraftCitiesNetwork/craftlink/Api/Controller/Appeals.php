@@ -110,9 +110,7 @@ class Appeals extends AbstractController
 
 	public function actionPostVote(ParameterBag $params)
 	{
-		// A vote is the member's own, whatever the key may do. XenForo skips this check for a key that bypasses permissions.
-		\XF::setApiBypassPermissions(false);
-		$this->assertUserState('vote');
+		$this->actAsMember('vote');
 
 		$appeal = $this->assertAppeal($params);
 		$vote = $this->request->get('vote');
@@ -141,13 +139,18 @@ class Appeals extends AbstractController
 		return $this->decide($params, function (Appeal $appeal)
 		{
 			$message = $this->getAppeals()->cleanMessage($this->messageInput());
-			$wait = $this->secondsToWait();
-			if ($wait)
+			// Together, so that a reply that is refused after all doesn't start the wait.
+			return $this->app()->db()->executeTransaction(function () use ($appeal, $message)
 			{
-				return $this->apiError(\XF::phrase('must_wait_x_seconds_before_performing_this_action', ['count' => $wait]),
-					'craftlink_too_soon', ['seconds' => $wait], 429);
-			}
-			$this->getAppeals()->reply($appeal, \XF::visitor(), $message);
+				$wait = $this->secondsToWait();
+				if ($wait)
+				{
+					return $this->apiError(\XF::phrase('must_wait_x_seconds_before_performing_this_action', ['count' => $wait]),
+						'craftlink_too_soon', ['seconds' => $wait], 429);
+				}
+				$this->getAppeals()->reply($appeal, \XF::visitor(), $message);
+				return null;
+			});
 		});
 	}
 
@@ -180,9 +183,13 @@ class Appeals extends AbstractController
 	protected function decide(ParameterBag $params, \Closure $do): AbstractReply
 	{
 		$this->assertApiScope(self::DECIDE_SCOPE);
-		// XenForo skips both this check and the permissions for a key that bypasses them.
-		\XF::setApiBypassPermissions(false);
-		$this->assertUserState('decide');
+		$this->actAsMember('decide');
+		// The forum's pages ask for this too, but XenForo's API never does.
+		$visitor = \XF::visitor();
+		if ($visitor->user_id && empty($visitor->Option->use_tfa) && \XF::config('enableTfa') && $visitor->hasPermission('general', 'requireTfa'))
+		{
+			return $this->apiError(\XF::phrase('mcn_craftlink_two_step_api'), 'craftlink_two_step_needed', null, 403);
+		}
 		$appeal = $this->assertAppeal($params);
 
 		try
@@ -207,10 +214,28 @@ class Appeals extends AbstractController
 		return $reply instanceof AbstractReply ? $reply : $this->apiResult(['appeal' => $this->summaries([$appeal])[0]]);
 	}
 
-	/** @throws PrintableException when it isn't text, which must not count as leaving it out */
+	/**
+	 * What the call does is the member's own doing, whatever the key may do. XenForo skips these checks for a key
+	 * that bypasses permissions.
+	 */
+	protected function actAsMember(string $action): void
+	{
+		\XF::setApiBypassPermissions(false);
+		$this->assertUserState($action);
+		$this->assertViewingPermissions($action);
+		$this->assertNotSecurityLocked($action);
+	}
+
+	/**
+	 * The message, which may be empty but must be there: XenForo drops a body it can't read, and staff must not
+	 * decide without the words they meant to add.
+	 *
+	 * @throws PrintableException
+	 */
 	protected function messageInput(): string
 	{
-		if (!is_string($this->request->get('message', '')))
+		$message = $this->request->get('message', null);
+		if (!is_string($message) || !mb_check_encoding($message, 'UTF-8'))
 		{
 			throw new PrintableException(\XF::phrase('please_enter_valid_message'));
 		}
@@ -276,7 +301,7 @@ class Appeals extends AbstractController
 		}
 	}
 
-	/** The forum's wait between a member's messages. Asking starts it, so nothing else may refuse the message afterwards. */
+	/** The forum's wait between a member's messages. Asking starts it. */
 	protected function secondsToWait(): int
 	{
 		if (\XF::visitor()->hasPermission('general', 'bypassFloodCheck'))
