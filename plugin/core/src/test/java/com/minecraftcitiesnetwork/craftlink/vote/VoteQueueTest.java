@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -40,10 +41,14 @@ class VoteQueueTest {
     private final MutableClock clock = new MutableClock(NOW);
     private final RecordingLog log = new RecordingLog();
     private final ScheduledExecutorService writer = VoteQueue.writer();
+    private final List<VoteQueue> opened = new ArrayList<>();
 
+    // Anything still writing would put a file in the folder while JUnit deletes it.
     @AfterEach
-    void stopWriter() {
+    void waitForTheWriters() throws InterruptedException {
+        this.opened.forEach(VoteQueue::close);
         this.writer.shutdownNow();
+        Assertions.assertTrue(this.writer.awaitTermination(10, TimeUnit.SECONDS));
     }
 
     @Test
@@ -332,7 +337,9 @@ class VoteQueueTest {
     }
 
     private @NotNull VoteQueue open() {
-        return VoteQueue.open(file(), this.clock, this.log.logger);
+        VoteQueue queue = VoteQueue.open(file(), this.clock, this.log.logger);
+        this.opened.add(queue);
+        return queue;
     }
 
     private @NotNull Path file() {
