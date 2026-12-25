@@ -7,7 +7,7 @@ How the game server plugin and the XenForo add-on talk to each other. Both halve
 - **Address.** Every request goes to `<forum-url>/index.php?api/craftlink/<path>`. This works on every forum. The shorter `/api/craftlink/...` form only works where the web server rewrites URLs.
 - **Key.** Send the header `XF-Api-Key` with a XenForo **guest** API key that has the `craftlink:server` scope. Each game server must have its own key, and the key's title is the server's name. Servers sharing a key get each other's jobs, so the forum warns about it (see `POST servers/status`).
 - **Bodies.** Request bodies are JSON, sent with `Content-Type: application/json` exactly. XenForo ignores the body if anything follows that, such as a charset.
-- **Upgrades.** While a new version's files are on the forum but not installed yet, every game server call gets 503 with code `craftlink_upgrading`. Try again later, as after any 5xx.
+- **Upgrades.** While a new version's files are on the forum but not installed yet, every game server call gets 503 with code `craftlink_upgrading`. During the install itself, XenForo answers 404 with code `endpoint_not_found` instead. Try again later after either, as after any 5xx.
 - **Errors.** Errors use XenForo's standard body: an `errors` list in which each item has `code`, `message` and `params`. `params` is an object, or an empty list when there are none.
 - **Version.** This is `api_version` 1. A new version is needed only for a change that breaks version 1. Adding a field to a response does not break it.
 

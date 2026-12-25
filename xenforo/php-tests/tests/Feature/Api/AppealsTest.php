@@ -157,7 +157,8 @@ class AppealsTest extends TestCase
 				{
 					$this->assertSame(404, $get($file)->getResponseCode(), $what);
 				}
-				$this->assertNotSame(404, $get($own)->getResponseCode(), 'its own');
+				// Its own is found, and only fails because this test stores no real file. XenForo sends it as a 400.
+				$this->assertApiError($get($own), 200, 'attachment_cannot_be_shown_at_this_time');
 			}
 			finally
 			{
