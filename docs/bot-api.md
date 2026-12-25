@@ -21,7 +21,7 @@ With `api_bypass_permissions=1`, a super user key reads every appeal, whichever 
 
 ## Calls
 
-All are under `/api/craftlink/`. Times are Unix seconds. Send bodies as JSON or as a form.
+All are under `/api/craftlink/`. Times are Unix seconds. Send bodies as a form, or as JSON with the header `Content-Type: application/json` and nothing after it: XenForo ignores a JSON body when a character set is added.
 
 ### `GET appeals`
 
@@ -83,7 +83,7 @@ Answers with `appeal`: the fields above, and `messages`, oldest first:
 
 These need CraftLink 0.5.0, the scope `craftlink:appeals_decide`, and a member who may do the same on the forum. They answer with `appeal`, without messages. After any 4xx, nothing was stored.
 
-`message` is text of at most 2,000 characters, which the player can read. It is optional except in a reply.
+Every call needs `message`: text of at most 2,000 characters, which the player can read. Send an empty string to deny or accept without one. A reply can't be empty.
 
 | Call | Body | What it does |
 |---|---|---|
@@ -106,14 +106,15 @@ If the punishment no longer has the expected values, the answer is `craftlink_ch
 |---|---|---|
 | 400 | `craftlink_invalid_vote` | The vote isn't `for`, `against` or `none` |
 | 400 | `attachment_cannot_be_shown_at_this_time` | The file is missing from the forum's disk |
-| 400 | `craftlink_invalid_message` | The message is missing, too long or not text |
+| 400 | `craftlink_invalid_message` | The message is missing, too long or not text, or a reply is empty |
 | 400 | `craftlink_invalid_action` | The action isn't `lift` or `change` |
 | 400 | `craftlink_invalid_change` | An expected value is missing, or a value has the wrong type |
 | 400 | `craftlink_action_nothing` | The change changes nothing |
-| 400 | `craftlink_action_end_past` | The new end isn't in the future |
+| 400 | `craftlink_action_end_past` | The new end isn't in the future, or is after the year 9999 |
 | 400 | `craftlink_action_reason_empty`, `craftlink_action_reason_long`, `craftlink_action_reason_text` | The new reason is empty, too long, or has text that isn't allowed. The error's message says which. |
 | 403 | `craftlink_no_permission` | The member may not handle this appeal, or any, or may not lift or change punishments that way |
-| 403 | `craftlink_action_own` | The punishment is the member's own |
+| 403 | `craftlink_two_step_needed` | The forum requires the member to turn on two-step verification first |
+| 403 | Others | XenForo's own refusals, for example for a banned or locked account. Show the error's message. |
 | 403 | `missing_scope` | The key or token lacks the scope |
 | 404 | `craftlink_appeal_not_found` | There is no such appeal |
 | 404 | `requested_page_not_found` | The appeal has no file with this `file_id` |
