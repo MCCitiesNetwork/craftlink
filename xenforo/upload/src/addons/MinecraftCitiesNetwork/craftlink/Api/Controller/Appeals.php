@@ -3,8 +3,10 @@
 namespace MinecraftCitiesNetwork\craftlink\Api\Controller;
 
 use MinecraftCitiesNetwork\craftlink\Attachment\AppealMessage as AttachmentHandler;
+use MinecraftCitiesNetwork\craftlink\ControllerPlugin\PunishmentChangePlugin;
 use MinecraftCitiesNetwork\craftlink\Entity\Appeal;
 use MinecraftCitiesNetwork\craftlink\Entity\AppealMessage;
+use MinecraftCitiesNetwork\craftlink\Entity\Punishment;
 use MinecraftCitiesNetwork\craftlink\Repository\AppealRepository;
 use MinecraftCitiesNetwork\craftlink\Service\Appeals as AppealsService;
 use XF\Api\Controller\AbstractController;
@@ -12,17 +14,41 @@ use XF\ControllerPlugin\AttachmentPlugin;
 use XF\Entity\Attachment;
 use XF\Mvc\ParameterBag;
 use XF\Mvc\Reply\AbstractReply;
+use XF\Phrase;
 use XF\PrintableException;
+use XF\Service\FloodCheckService;
 
 /**
- * api/craftlink/appeals: lets a staff bot show appeals and pass on votes. See docs/bot-api.md.
+ * api/craftlink/appeals: lets a staff bot show appeals, pass on votes and, with a scope of its own, reply to
+ * and decide them. See docs/bot-api.md.
  *
  * Every call is made as a forum member, whose permissions decide. A key that bypasses permissions reads
- * everything, but still votes only as a member who may.
+ * everything, but still votes and decides only as a member who may.
  */
 class Appeals extends AbstractController
 {
 	private const PER_PAGE = 50;
+	private const DECIDE_SCOPE = 'craftlink:appeals_decide';
+
+	/** What can stop a reply or a decision: each phrase's code and HTTP status. Nothing is stored after any of them. */
+	private const PROBLEMS = [
+		'mcn_craftlink_action_no_permission' => ['craftlink_no_permission', 403],
+		'mcn_craftlink_action_own' => ['craftlink_action_own', 403],
+		'mcn_craftlink_appeal_closed' => ['craftlink_appeal_closed', 409],
+		'mcn_craftlink_action_pending' => ['craftlink_action_pending', 409],
+		'mcn_craftlink_action_not_active' => ['craftlink_action_not_active', 409],
+		'mcn_craftlink_action_no_server' => ['craftlink_action_no_server', 409],
+		'mcn_craftlink_refusal_changed_since' => ['craftlink_changed_since', 409],
+		'mcn_craftlink_action_nothing' => ['craftlink_action_nothing', 400],
+		'mcn_craftlink_action_end_past' => ['craftlink_action_end_past', 400],
+		'mcn_craftlink_action_reason_empty' => ['craftlink_action_reason_empty', 400],
+		'mcn_craftlink_action_reason_long' => ['craftlink_action_reason_long', 400],
+		'mcn_craftlink_action_reason_text' => ['craftlink_action_reason_text', 400],
+		'mcn_craftlink_invalid_action_api' => ['craftlink_invalid_action', 400],
+		'mcn_craftlink_invalid_change_api' => ['craftlink_invalid_change', 400],
+		'please_enter_valid_message' => ['craftlink_invalid_message', 400],
+		'please_enter_message_with_no_more_than_x_characters' => ['craftlink_invalid_message', 400],
+	];
 
 	protected function preDispatchController($action, ParameterBag $params)
 	{
@@ -100,9 +126,7 @@ class Appeals extends AbstractController
 		}
 		try
 		{
-			/** @var AppealsService $service */
-			$service = $this->service('MinecraftCitiesNetwork\craftlink:Appeals');
-			$service->vote($appeal, \XF::visitor(), $vote === 'none' ? null : $vote === 'for');
+			$this->getAppeals()->vote($appeal, \XF::visitor(), $vote === 'none' ? null : $vote === 'for');
 		}
 		catch (PrintableException $decidedMeanwhile)
 		{
@@ -110,6 +134,180 @@ class Appeals extends AbstractController
 		}
 
 		return $this->apiResult(['appeal' => $this->summaries([$appeal])[0]]);
+	}
+
+	public function actionPostReply(ParameterBag $params)
+	{
+		return $this->decide($params, function (Appeal $appeal)
+		{
+			$message = $this->getAppeals()->cleanMessage($this->messageInput());
+			$wait = $this->secondsToWait();
+			if ($wait)
+			{
+				return $this->apiError(\XF::phrase('must_wait_x_seconds_before_performing_this_action', ['count' => $wait]),
+					'craftlink_too_soon', ['seconds' => $wait], 429);
+			}
+			$this->getAppeals()->reply($appeal, \XF::visitor(), $message);
+		});
+	}
+
+	public function actionPostDeny(ParameterBag $params)
+	{
+		return $this->decide($params, fn(Appeal $appeal) => $this->getAppeals()->deny($appeal, \XF::visitor(), $this->messageInput()));
+	}
+
+	/** Asks a game server to lift or change the punishment. The appeal stays open until one has. */
+	public function actionPostAccept(ParameterBag $params)
+	{
+		return $this->decide($params, function (Appeal $appeal)
+		{
+			$action = $this->request->get('action');
+			if (!in_array($action, ['lift', 'change'], true))
+			{
+				throw new PrintableException(\XF::phrase('mcn_craftlink_invalid_action_api'));
+			}
+			$changes = $action === 'change' ? $this->changesInput($appeal->Punishment) : [];
+			$this->getAppeals()->accept($appeal, \XF::visitor(), $action, $changes, $this->messageInput());
+		});
+	}
+
+	/**
+	 * Does something to an open appeal as the member the call is made for, who must handle it. The forum's own
+	 * rules apply, whatever the key may do.
+	 *
+	 * @param \Closure(Appeal): mixed $do may return an error reply
+	 */
+	protected function decide(ParameterBag $params, \Closure $do): AbstractReply
+	{
+		$this->assertApiScope(self::DECIDE_SCOPE);
+		// XenForo skips both this check and the permissions for a key that bypasses them.
+		\XF::setApiBypassPermissions(false);
+		$this->assertUserState('decide');
+		$appeal = $this->assertAppeal($params);
+
+		try
+		{
+			if (!$appeal->canVote())
+			{
+				throw new PrintableException(\XF::phrase('mcn_craftlink_appeal_closed'));
+			}
+			$reply = $do($appeal);
+		}
+		catch (PrintableException $e)
+		{
+			$phrase = $e->getMessages()[0] ?? null;
+			$problem = $phrase instanceof Phrase ? self::PROBLEMS[$phrase->getName()] ?? null : null;
+			if (!$problem)
+			{
+				throw $e;
+			}
+			return $this->apiError($phrase, $problem[0], null, $problem[1]);
+		}
+
+		return $reply instanceof AbstractReply ? $reply : $this->apiResult(['appeal' => $this->summaries([$appeal])[0]]);
+	}
+
+	/** @throws PrintableException when it isn't text, which must not count as leaving it out */
+	protected function messageInput(): string
+	{
+		if (!is_string($this->request->get('message', '')))
+		{
+			throw new PrintableException(\XF::phrase('please_enter_valid_message'));
+		}
+		return $this->filter('message', 'str');
+	}
+
+	/**
+	 * The new reason and end, as ActionRepository takes them. Each comes with the value it replaces, so that nobody
+	 * undoes a change they haven't seen.
+	 *
+	 * @return array{reason?: string, end_date?: int}
+	 * @throws PrintableException
+	 */
+	protected function changesInput(Punishment $punishment): array
+	{
+		$changes = [];
+		if ($this->request->exists('reason'))
+		{
+			// Not through a filter, which would alter a reason that has spaces around it.
+			$expected = $this->request->get('expected_reason');
+			if (!is_string($expected) || !is_string($this->request->get('reason')))
+			{
+				throw new PrintableException(\XF::phrase('mcn_craftlink_invalid_change_api'));
+			}
+			$this->assertUnchanged($expected === $punishment->reason);
+			$reason = $this->filter('reason', 'str');
+			/** @var PunishmentChangePlugin $form */
+			$form = $this->plugin('MinecraftCitiesNetwork\craftlink:PunishmentChangePlugin');
+			if ($reason !== $form->asShown($punishment->reason))
+			{
+				$changes['reason'] = $reason;
+			}
+		}
+		if ($this->request->exists('ends_at'))
+		{
+			$end = $this->dateInput('ends_at');
+			$this->assertUnchanged($this->dateInput('expected_ends_at') === $punishment->end_date);
+			// Staff choose whole minutes, so the same minute means it was left alone.
+			if (intdiv($end, 60) !== intdiv($punishment->end_date, 60))
+			{
+				$changes['end_date'] = $end;
+			}
+		}
+		return $changes;
+	}
+
+	/** Unix seconds, or 0 for permanent. Null is refused: it could mean either "permanent" or "leave it". */
+	protected function dateInput(string $field): int
+	{
+		$date = filter_var($this->request->get($field), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+		if ($date === false || is_bool($this->request->get($field)))
+		{
+			throw new PrintableException(\XF::phrase('mcn_craftlink_invalid_change_api'));
+		}
+		return $date;
+	}
+
+	protected function assertUnchanged(bool $unchanged): void
+	{
+		if (!$unchanged)
+		{
+			throw new PrintableException(\XF::phrase('mcn_craftlink_refusal_changed_since'));
+		}
+	}
+
+	/** The forum's wait between a member's messages. Asking starts it, so nothing else may refuse the message afterwards. */
+	protected function secondsToWait(): int
+	{
+		if (\XF::visitor()->hasPermission('general', 'bypassFloodCheck'))
+		{
+			return 0;
+		}
+		/** @var FloodCheckService $flood */
+		$flood = $this->service(FloodCheckService::class);
+		return $flood->checkFlooding('mcn_craftlink_appeal', \XF::visitor()->user_id, 30);
+	}
+
+	/**
+	 * What the member could do to it, or null for a key that can't decide at all. One that waits for a game server
+	 * doesn't count here: pending_action tells that.
+	 */
+	protected function actionsFor(Appeal $appeal): ?array
+	{
+		$token = \XF::accessToken();
+		if (!($token && $token->hasScope(self::DECIDE_SCOPE)) && !\XF::apiKey()->hasScope(self::DECIDE_SCOPE))
+		{
+			return null;
+		}
+		$open = $appeal->canVote();
+		$punishment = $appeal->Punishment;
+		return [
+			'reply' => $open,
+			'deny' => $open,
+			'lift' => $open && $punishment->canLift(),
+			'change_reason' => $open && $punishment->canChangeReason(),
+			'change_end' => $open && $punishment->canChangeEnd(),
+		];
 	}
 
 	/**
@@ -132,6 +330,7 @@ class Appeals extends AbstractController
 		{
 			$id = $appeal->appeal_id;
 			$punishment = $appeal->getShownPunishment();
+			$pending = $appeal->getState() === 'open' ? $appeal->Punishment->getPendingAction() : null;
 			$summaries[] = [
 				'id' => $id,
 				'url' => $this->app()->router('public')->buildLink('canonical:appeals', $appeal),
@@ -147,6 +346,8 @@ class Appeals extends AbstractController
 				'votes' => $votes[$id] ?? ['for' => 0, 'against' => 0],
 				'your_vote' => isset($own[$id]) ? ($own[$id] ? 'for' : 'against') : null,
 				'can_vote' => $appeal->canVote(),
+				'actions' => $this->actionsFor($appeal),
+				'pending_action' => $pending ? $pending->action : null,
 			];
 		}
 		return $summaries;
@@ -202,6 +403,11 @@ class Appeals extends AbstractController
 			'craftlink_invalid_vote' => ['mcn_craftlink_invalid_vote_api', 400],
 		][$code];
 		return $this->apiError(\XF::phrase($phrase), $code, null, $status);
+	}
+
+	protected function getAppeals(): AppealsService
+	{
+		return $this->service('MinecraftCitiesNetwork\craftlink:Appeals');
 	}
 
 	protected function getAppealRepo(): AppealRepository

@@ -53,7 +53,8 @@ class PunishmentChangePlugin extends AbstractPlugin
 		return $changes;
 	}
 
-	protected function asShown(string $reason): string
+	/** The reason as a text field sends it back when nobody touches it. */
+	public function asShown(string $reason): string
 	{
 		return trim($this->app()->inputFilterer()->filter(str_replace(["\r", "\n"], '', $reason), 'str'));
 	}

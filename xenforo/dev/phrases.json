@@ -1,5 +1,6 @@
 {
   "api_scope.craftlink_appeals": "Read CraftLink appeals and vote on them",
+  "api_scope.craftlink_appeals_decide": "Reply to and decide CraftLink appeals",
   "api_scope.craftlink_server": "CraftLink game server",
   "option_group.mcnCraftlink": "CraftLink",
   "option_group_description.mcnCraftlink": "Linking Minecraft accounts to forum accounts.",
@@ -261,6 +262,8 @@
   "mcn_craftlink_appeal_email_footer": "<p class=\"minorText\">Please do not reply to this message. {board} sent it because you appealed a punishment. You can <a href=\"{stop_link}\">stop emails about this appeal</a>.</p>",
   "mcn_craftlink_appeal_closed_api": "This appeal is closed, so votes no longer change.",
   "mcn_craftlink_appeal_not_found_api": "There is no appeal with this number.",
+  "mcn_craftlink_invalid_action_api": "The action must be lift or change.",
+  "mcn_craftlink_invalid_change_api": "A new reason or end must come with the one it replaces, and an end must be a number.",
   "mcn_craftlink_invalid_vote_api": "The vote must be for, against or none.",
   "mcn_craftlink_appeals_off_api": "Appeals are turned off on this forum.",
   "mcn_craftlink_appeal_code_wrong": "That code is wrong or has expired. Join the Minecraft server again to see a new one.",
