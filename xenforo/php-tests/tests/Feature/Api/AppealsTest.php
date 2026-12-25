@@ -91,9 +91,87 @@ class AppealsTest extends TestCase
 		$appeal = $this->one();
 		$this->assertSame(['player', 2], [$appeal['waiting_for'], $appeal['message_count']]);
 		$this->assertSame([
-			['author' => 'cl_punished', 'is_staff' => false, 'sent_at' => \XF::$time, 'text' => "It wasn't me", 'answers' => [], 'files' => []],
-			['author' => 'cl_judge', 'is_staff' => true, 'sent_at' => \XF::$time, 'text' => 'Tell me more', 'answers' => [], 'files' => []],
+			['author' => 'cl_punished', 'is_staff' => false, 'sent_at' => \XF::$time, 'text' => "It wasn't me", 'answers' => [], 'files' => [], 'attachments' => []],
+			['author' => 'cl_judge', 'is_staff' => true, 'sent_at' => \XF::$time, 'text' => 'Tell me more', 'answers' => [], 'files' => [], 'attachments' => []],
 		], $appeal['messages']);
+	}
+
+	/** Stores a file's rows, not the file itself: a real download is a browser test. */
+	private function file(string $type, int $contentId): int
+	{
+		$db = \XF::db();
+		$row = function (string $table, array $values) use ($db): int
+		{
+			foreach ($db->fetchAll("SHOW COLUMNS FROM $table") AS $column)
+			{
+				if ($column['Null'] === 'NO' && $column['Default'] === null && $column['Extra'] === '')
+				{
+					$values += [$column['Field'] => preg_match('/int|decimal|float|double/', $column['Type']) ? 0 : ''];
+				}
+			}
+			$db->insert($table, $values);
+			return (int) $db->lastInsertId();
+		};
+		$data = $row('xf_attachment_data', ['filename' => 'proof.png', 'file_size' => 48213, 'file_hash' => md5("$type $contentId")]);
+		return $row('xf_attachment', ['data_id' => $data, 'content_type' => $type, 'content_id' => $contentId, 'attach_date' => \XF::$time,
+			'temp_hash' => $contentId ? '' : 'cl_unsent', 'unassociated' => $contentId ? 0 : 1]);
+	}
+
+	private function messageOf(Appeal $appeal): int
+	{
+		return (int) $this->dbValue('SELECT MIN(message_id) FROM xf_mcn_craftlink_appeal_message WHERE appeal_id = ?', $appeal->appeal_id);
+	}
+
+	public function test_files_are_listed_with_what_a_download_needs(): void
+	{
+		$id = $this->file('mcn_craftlink_message', $this->messageOf($this->appeal));
+		\XF::db()->update('xf_mcn_craftlink_appeal_message', ['attach_count' => 1], '1=1');
+		\XF::em()->clearEntityCache('MinecraftCitiesNetwork\craftlink:AppealMessage');
+		$message = $this->one()['messages'][0];
+		$this->assertSame(['proof.png'], $message['files']);
+		$this->assertSame([['id' => $id, 'name' => 'proof.png', 'size' => 48213]], $message['attachments']);
+	}
+
+	public function test_only_files_of_that_appeal_can_be_downloaded(): void
+	{
+		$other = $this->createUserAccount('cl_other_player', ['email' => 'other_player@example.com']);
+		$this->linkUser($other, self::JEB, 'jeb_');
+		$others = $this->appeals()->open($other, $this->storedPunishment(2, ['uuid' => self::JEB, 'name' => 'jeb_']), 'Me too');
+		$own = $this->file('mcn_craftlink_message', $this->messageOf($this->appeal));
+		$not = [
+			'another appeal' => $this->file('mcn_craftlink_message', $this->messageOf($others)),
+			'a post with the same number' => $this->file('post', $this->messageOf($this->appeal)),
+			'not sent yet' => $this->file('mcn_craftlink_message', 0),
+			'unknown' => 999999999,
+			'none' => 0,
+		];
+		$path = "appeals/{$this->appeal->appeal_id}/file";
+		$get = fn(int $file) => $this->api('GET', $path, ['file_id' => $file]);
+		foreach ([false, true] as $bypass)
+		{
+			$this->actingAsBot($this->judge, self::HANDLES, ['is_super_user' => $bypass]);
+			\XF::setApiBypassPermissions($bypass);
+			try
+			{
+				foreach ($not as $what => $file)
+				{
+					$this->assertSame(404, $get($file)->getResponseCode(), $what);
+				}
+				$this->assertNotSame(404, $get($own)->getResponseCode(), 'its own');
+			}
+			finally
+			{
+				\XF::setApiBypassPermissions(false);
+			}
+		}
+
+		$nobody = $this->createUserAccount('cl_nobody', ['email' => 'nobody@example.com']);
+		$this->actingAsBot($nobody, ['mcnCraftlink' => []]);
+		$this->assertApiError($get($own), 403, 'craftlink_no_permission');
+		$this->actingAsBot($this->player);
+		$this->assertApiError($get($own), 403, 'craftlink_no_permission');
+		$this->actingAsBot($this->judge, self::HANDLES, ['scopes' => ['craftlink:server']]);
+		$this->assertApiError($get($own), 403, 'missing_scope');
 	}
 
 	public function test_the_answers_to_a_form_are_listed(): void

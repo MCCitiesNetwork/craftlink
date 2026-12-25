@@ -57,12 +57,17 @@ Answers with `appeal`: the fields above, and `messages`, oldest first:
 
 ```json
 {"author": "notch_forum", "is_staff": false, "sent_at": 1798762000, "text": "",
- "answers": [{"question": "What happened?", "answer": "It wasn't me"}], "files": ["proof.png"]}
+ "answers": [{"question": "What happened?", "answer": "It wasn't me"}], "files": ["proof.png"],
+ "attachments": [{"id": 5, "name": "proof.png", "size": 48213}]}
 ```
 
 - `text` and `answers` are plain text that the player typed. Escape them before showing them.
 - `author` is "Staff" for staff messages, unless the member has **View punishment staff**.
-- `files` has names only.
+- `files` has names only. `attachments` has the same files, with their size in bytes. It needs CraftLink 0.4.1.
+
+### `GET appeals/{id}/file`
+
+`file_id` is the `id` of one of the appeal's `attachments`. Answers with the file itself, not JSON. Whoever may read the appeal may read its files. A file of anything else answers 404. Needs CraftLink 0.4.1.
 
 ### `POST appeals/{id}/vote`
 
