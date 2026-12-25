@@ -109,6 +109,24 @@ class User extends XFCP_User
 		return true;
 	}
 
+	/** Whether to link this member to their appeals: they have one, or an active punishment they could appeal. */
+	public function hasCraftLinkAppeals(): bool
+	{
+		if (!$this->user_id)
+		{
+			return false;
+		}
+		/** @var \MinecraftCitiesNetwork\craftlink\Repository\PunishmentRepository $punishments */
+		$punishments = $this->repository('MinecraftCitiesNetwork\craftlink:PunishmentRepository');
+		if ($this->app()->options()->mcnCraftlinkAppeals && $this->CraftLink && $punishments->findActive($this->CraftLink->minecraft_uuid)->total())
+		{
+			return true;
+		}
+		/** @var \MinecraftCitiesNetwork\craftlink\Repository\AppealRepository $appeals */
+		$appeals = $this->repository('MinecraftCitiesNetwork\craftlink:AppealRepository');
+		return (bool) $appeals->findForUser($this)->total();
+	}
+
 	/** How many appeals wait for staff, for the staff bar. 0 for anyone who doesn't handle them. */
 	public function getCraftLinkAppealCount(): int
 	{

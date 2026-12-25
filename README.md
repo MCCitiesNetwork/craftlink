@@ -116,6 +116,8 @@ Set it up in this order:
 
 **Banned players** see the forum's address and a code when they try to join. On the forum they enter the code, log in or sign up, and appeal. A code works once, for 30 minutes. Players who are already linked just log in.
 
+**Linked players** find an **Appeals** link in their account menu when they have a punishment to appeal. Their own punishments on the Punishments page have an **Appeal** button too.
+
 **Votes** only guide staff. Whoever accepts or denies decides, and the player never sees the votes.
 
 **A Discord bot** can list appeals and pass on staff votes. See [docs/bot-api.md](docs/bot-api.md).

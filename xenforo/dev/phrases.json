@@ -198,6 +198,8 @@
   "mcn_craftlink_alert_warning": "Your action on {player}'s {punishment} was done, but not completely.",
   "mcn_craftlink_appeal": "Appeal",
   "mcn_craftlink_appeals": "Appeals",
+  "mcn_craftlink_punished_on": "Punished: {date}",
+  "mcn_craftlink_appealed_on": "Appealed: {date}",
   "mcn_craftlink_view_appeal": "View appeal",
   "mcn_craftlink_appeal_of": "Appeal: {name}",
   "mcn_craftlink_your_punishments": "Your punishments",

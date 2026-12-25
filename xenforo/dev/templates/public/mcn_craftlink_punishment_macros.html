@@ -24,7 +24,7 @@
 				<xf:if is="$punishment.reason">{$punishment.reason}</xf:if>
 			</div>
 			<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
-				<li><xf:date time="{$punishment.start_date}" /></li>
+				<li><xf:if is="$appeal">{{ phrase('mcn_craftlink_punished_on', {'date': date_dynamic($punishment.start_date)}) }}<xf:else /><xf:date time="{$punishment.start_date}" /></xf:if></li>
 				<xf:if is="$punishment.getLength()"><li>{{ $punishment.getLength() }}</li></xf:if>
 				<xf:if is="$showStaff && $punishment.staff_name"><li>{{ phrase('mcn_craftlink_punishment_by', {'name': $punishment.staff_name}) }}</li></xf:if>
 				<xf:if is="$showStaff && $state == 'lifted' && $punishment.lifted_by_username"><li>{{ phrase('mcn_craftlink_punishment_lifted_by', {'name': username_link($punishment.LiftedBy, false, {'defaultname': $punishment.lifted_by_username})}) }}</li>
@@ -32,7 +32,7 @@
 			</ul>
 			<xf:if is="($canAct OR $handles) && $punishment.getPendingAction()">
 				<div class="mcnCraftlinkPunishment-actions"><span class="label label--orange">{{ phrase('mcn_craftlink_action_state_pending') }}</span></div>
-			<xf:elseif is="$canAct OR $handles" />
+			<xf:elseif is="$handles OR ($canAct && !$punishment.isOwn())" />
 				<div class="mcnCraftlinkPunishment-actions">
 					<xf:if is="$handles && $appeal.canAccept()">
 						<xf:button href="{{ link('appeals/accept', $appeal) }}" class="button--primary button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_accept') }}</xf:button>
