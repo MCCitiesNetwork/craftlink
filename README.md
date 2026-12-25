@@ -120,7 +120,7 @@ Set it up in this order:
 
 **Votes** only guide staff. Whoever accepts or denies decides, and the player never sees the votes.
 
-**A Discord bot** can list appeals and pass on staff votes. See [docs/bot-api.md](docs/bot-api.md).
+**A Discord bot** can list appeals and pass on staff votes. If you allow it, staff can also reply, accept and deny through it. See [docs/bot-api.md](docs/bot-api.md).
 
 Some players can't appeal this way: those banned from the forum itself, those banned only by address, and everyone on servers in offline mode. Give them another way to reach you.
 

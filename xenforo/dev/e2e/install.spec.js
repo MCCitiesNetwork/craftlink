@@ -33,6 +33,7 @@ test('Checks what installing the add-on creates', () => {
   check('code lifetime defaults to 10 minutes', sql("SELECT option_value FROM xf_option WHERE option_id='mcnCraftlinkCodeLifetime'"), '10');
   check('members may unlink by default', sql("SELECT option_value FROM xf_option WHERE option_id='mcnCraftlinkAllowUnlink'"), '1');
   check('registered users may link', sql("SELECT permission_value FROM xf_permission_entry WHERE user_group_id=2 AND permission_group_id='mcnCraftlink' AND permission_id='link'"), 'allow');
-  check('the server scope exists', sql("SELECT COUNT(*) FROM xf_api_scope WHERE api_scope_id='craftlink:server'"), '1');
-  check('the scope has a phrase', sql("SELECT COUNT(*) FROM xf_phrase WHERE title='api_scope.craftlink_server' AND language_id=0"), '1');
+  const scopes = ['craftlink:appeals', 'craftlink:appeals_decide', 'craftlink:server'];
+  check('the scopes exist', sql("SELECT api_scope_id FROM xf_api_scope WHERE api_scope_id LIKE 'craftlink:%' ORDER BY api_scope_id").split('\n'), scopes);
+  check('each has a phrase', sql(`SELECT COUNT(*) FROM xf_phrase WHERE language_id=0 AND title IN (${scopes.map(s => `'api_scope.${s.replace(':', '_')}'`).join()})`), '3');
 });

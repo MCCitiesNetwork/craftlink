@@ -82,6 +82,8 @@ class AppealsTest extends TestCase
 			'votes' => ['for' => 0, 'against' => 0],
 			'your_vote' => null,
 			'can_vote' => true,
+			'actions' => null,
+			'pending_action' => null,
 		], $appeal);
 	}
 

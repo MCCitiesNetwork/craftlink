@@ -1,12 +1,14 @@
 # API for a staff bot
 
-A bot can show appeals to staff and pass on their votes. It can't accept, deny, reply or lift anything: staff do that on the forum.
+A bot can show appeals to staff and pass on their votes. With a second scope, it can also pass on their replies and decisions.
 
 This is separate from the game servers' API in `contract/v1`, and needs CraftLink 0.3.0 on the forum.
 
 ## Access
 
-Every call needs the scope **Read CraftLink appeals and vote on them** (`craftlink:appeals`), and is made as a forum member. There are two ways:
+Every call needs the scope **Read CraftLink appeals and vote on them** (`craftlink:appeals`), and is made as a forum member. The calls that reply or decide also need the scope **Reply to and decide CraftLink appeals** (`craftlink:appeals_decide`). Leave it off if the bot should only show appeals. Whoever gets hold of a key that has both can lift punishments.
+
+There are two ways to call:
 
 | | Headers | Notes |
 |---|---|---|
@@ -15,7 +17,7 @@ Every call needs the scope **Read CraftLink appeals and vote on them** (`craftli
 
 The member needs the permission **Handle appeals**. These calls never show anyone an appeal of their own, or one about their own Minecraft account, and nobody can vote on one.
 
-With `api_bypass_permissions=1`, a super user key reads every appeal, whichever member it names. It doesn't help with a vote: that always needs a member who may handle the appeal.
+With `api_bypass_permissions=1`, a super user key reads every appeal, whichever member it names. It doesn't help with a vote, a reply or a decision: those always need a member who may do it on the forum too.
 
 ## Calls
 
@@ -39,7 +41,9 @@ The appeals that are still undecided, oldest first, 50 to a page (`page`). Answe
   "message_count": 1,
   "votes": {"for": 2, "against": 1},
   "your_vote": "for",
-  "can_vote": true
+  "can_vote": true,
+  "actions": {"reply": true, "deny": true, "lift": true, "change_reason": false, "change_end": true},
+  "pending_action": null
 }
 ```
 
@@ -50,6 +54,8 @@ The appeals that are still undecided, oldest first, 50 to a page (`page`). Answe
 | `punishment` | As it is now. `type` is `ban`, `mute`, `warn` or `deportation`. A null `ends_at` means permanent. |
 | `waiting_for` | `staff` or `player`, null when the appeal isn't open |
 | `your_vote` | `for`, `against` or null, for the member the call is made as |
+| `actions` | What the member the call is made as may do now, or null when the key lacks `craftlink:appeals_decide`. All are false once the appeal isn't open. Missing before CraftLink 0.5.0. |
+| `pending_action` | `lift` or `change` while a game server is being asked, else null. Nobody can accept or deny until it has answered. `actions` doesn't take this into account. Missing before CraftLink 0.5.0. |
 
 ### `GET appeals/{id}`
 
@@ -73,18 +79,51 @@ Answers with `appeal`: the fields above, and `messages`, oldest first:
 
 `vote` is `for`, `against` or `none`, which takes the vote back. A new vote replaces the member's last one. Answers with `appeal`, without messages. Votes decide nothing, and the player never learns of them, so show them only to staff.
 
+### Replying and deciding
+
+These need CraftLink 0.5.0, the scope `craftlink:appeals_decide`, and a member who may do the same on the forum. They answer with `appeal`, without messages. After any 4xx, nothing was stored.
+
+`message` is text of at most 2,000 characters, which the player can read. It is optional except in a reply.
+
+| Call | Body | What it does |
+|---|---|---|
+| `POST appeals/{id}/reply` | `message` | Adds a staff reply. A member can send one every 30 seconds. |
+| `POST appeals/{id}/deny` | `message` | Denies the appeal |
+| `POST appeals/{id}/accept` | `action`, `message`, and for a change the fields below | Asks a game server to lift or change the punishment |
+
+`action` is `lift` or `change`. The appeal stays open, with `pending_action` set, until a game server has done it. That usually takes less than a minute. After 15 minutes without an answer, or when the server refuses, `pending_action` is null again and staff can try again.
+
+A change takes a new `reason`, a new `ends_at`, or both. Leave out what should stay as it is.
+
+- With `reason`, send `expected_reason`: the reason the member saw, exactly as `punishment` gave it.
+- With `ends_at`, send `expected_ends_at`. Both are Unix seconds, and 0 means permanent. Null is refused. An end in the same minute as the old one counts as no change.
+
+If the punishment no longer has the expected values, the answer is `craftlink_changed_since`. Show the member the new ones before they try again.
+
 ## Errors
 
 | Status | Code | Meaning |
 |---|---|---|
 | 400 | `craftlink_invalid_vote` | The vote isn't `for`, `against` or `none` |
 | 400 | `attachment_cannot_be_shown_at_this_time` | The file is missing from the forum's disk |
-| 403 | `craftlink_no_permission` | The member may not handle this appeal, or any |
+| 400 | `craftlink_invalid_message` | The message is missing, too long or not text |
+| 400 | `craftlink_invalid_action` | The action isn't `lift` or `change` |
+| 400 | `craftlink_invalid_change` | An expected value is missing, or a value has the wrong type |
+| 400 | `craftlink_action_nothing` | The change changes nothing |
+| 400 | `craftlink_action_end_past` | The new end isn't in the future |
+| 400 | `craftlink_action_reason_empty`, `craftlink_action_reason_long`, `craftlink_action_reason_text` | The new reason is empty, too long, or has text that isn't allowed. The error's message says which. |
+| 403 | `craftlink_no_permission` | The member may not handle this appeal, or any, or may not lift or change punishments that way |
+| 403 | `craftlink_action_own` | The punishment is the member's own |
 | 403 | `missing_scope` | The key or token lacks the scope |
 | 404 | `craftlink_appeal_not_found` | There is no such appeal |
 | 404 | `requested_page_not_found` | The appeal has no file with this `file_id` |
-| 404 | `endpoint_not_found` | CraftLink on the forum is older than 0.3.0 |
+| 404 | `endpoint_not_found` | CraftLink on the forum is older than the call needs |
 | 409 | `craftlink_appeal_closed` | It was decided, or the punishment is over |
+| 409 | `craftlink_action_pending` | A game server is still being asked |
+| 409 | `craftlink_action_not_active` | The punishment is over |
+| 409 | `craftlink_action_no_server` | No game server can do this right now |
+| 409 | `craftlink_changed_since` | The punishment no longer has the expected reason or end |
+| 429 | `craftlink_too_soon` | The member replied less than 30 seconds ago. `params.seconds` says how long to wait. |
 
 ## Keeping up to date
 

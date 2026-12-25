@@ -44,3 +44,57 @@ test('A staff bot reads appeals and passes on votes', async () => {
     }
   });
 });
+
+test('A staff bot replies to appeals and decides them', async () => {
+  reset();
+  dev('makeModerator', 'cl_mod', 'handleAppeals,liftPunishments,changePunishmentReason,changePunishmentEnd');
+  dev('makeModerator', 'cl_mod2', 'handleAppeals');
+  linkPlayer(userId('cl_player'), NOTCH, 'Notch');
+  const reason = 'Griefing "spawn" & más 🙂';
+  const opened = [1, 2].map(sourceId => {
+    addPunishment(sourceId, { reason });
+    sql(`INSERT INTO xf_mcn_craftlink_appeal (source, source_id, punishment_type, minecraft_uuid, minecraft_name, reason, start_date, end_date, user_id, username, state, outcome, create_date, last_message_date, awaiting_staff)
+      VALUES ('libertybans', ${sourceId}, 'ban', '${NOTCH}', 'Notch', 'Griefing', 1, 0, ${userId('cl_player')}, 'cl_player', 'open', '', 1, 1, 1)`);
+    return Number(sql('SELECT MAX(appeal_id) FROM xf_mcn_craftlink_appeal'));
+  });
+  const [first, second] = opened;
+  const bot = keyOf('CraftLink test deciding bot'), server = keyOf('CraftLink test A');
+  const as = user => ({ 'XF-Api-User': String(userId(user)) });
+  const ask = (user, what, body, key = bot) => apiCall('POST', what, key, body, as(user));
+  const stored = () => sql('SELECT (SELECT COUNT(*) FROM xf_mcn_craftlink_appeal_message), (SELECT COUNT(*) FROM xf_mcn_craftlink_action), (SELECT GROUP_CONCAT(state) FROM xf_mcn_craftlink_appeal)');
+
+  await withOptions({ mcnCraftlinkAppeals: 1 }, async () => {
+    sql("DELETE FROM xf_flood_check WHERE flood_action='mcn_craftlink_appeal'");
+    const before = stored();
+    check('the reading key can not reply', (await ask('cl_mod', `appeals/${first}/reply`, { message: 'Hi' }, keyOf('CraftLink test bot'))).code, 'missing_scope');
+    check('bypassing permissions decides nothing', (await ask('cl_other', `appeals/${first}/deny&api_bypass_permissions=1`, { message: '' })).code, 'craftlink_no_permission');
+    check('staff who may not lift can not accept', (await ask('cl_mod2', `appeals/${first}/accept&api_bypass_permissions=1`, { action: 'lift' })).code, 'craftlink_no_permission');
+    check('nothing was stored', stored(), before);
+
+    const reply = await ask('cl_mod', `appeals/${first}/reply`, { message: 'What <b>happened</b>? 🙂' });
+    check('a reply is stored', [reply.status, reply.json.appeal.waiting_for, reply.json.appeal.message_count], [200, 'player', 1]);
+    check('as that member, as typed', sql('SELECT CONCAT(user_id, "/", is_staff, "/", message) FROM xf_mcn_craftlink_appeal_message'), `${userId('cl_mod')}/1/What <b>happened</b>? 🙂`);
+    const soon = await ask('cl_mod', `appeals/${first}/reply`, { message: 'And?' });
+    check('a second one right after has to wait', [soon.status, soon.code, soon.json.errors[0].params.seconds > 0], [429, 'craftlink_too_soon', true]);
+
+    await apiCall('POST', 'servers/status', server, { players_online: 1, players_max: 10, actions: ['punishment'] });
+    const seen = (await apiCall('GET', `appeals/${first}`, bot, undefined, as('cl_mod'))).json.appeal;
+    check('the bot is told what the member may do', seen.actions, { reply: true, deny: true, lift: true, change_reason: true, change_end: true });
+    const ends = Math.floor(Date.now() / 1000) + 86400;
+    const change = { action: 'change', message: 'Shortened', reason: 'Griefing', expected_reason: seen.punishment.reason, ends_at: ends, expected_ends_at: seen.punishment.ends_at ?? 0 };
+    check('a change based on an old reason is refused', (await ask('cl_mod', `appeals/${first}/accept`, { ...change, expected_reason: 'Old' })).code, 'craftlink_changed_since');
+    const accepted = await ask('cl_mod', `appeals/${first}/accept`, change);
+    check('accepting waits for a game server', [accepted.status, accepted.json.appeal.state, accepted.json.appeal.pending_action], [200, 'open', 'change']);
+    check('nobody else can decide meanwhile', (await ask('cl_mod', `appeals/${first}/deny`, { message: '' })).code, 'craftlink_action_pending');
+
+    const { json } = await apiCall('POST', 'jobs/claim', server, { types: ['punishment_action'] });
+    check('the server is asked for that change', json.jobs.map(j => [j.payload.action, j.payload.expected, j.payload.changes]), [['change', { reason, ends_at: null }, { reason: 'Griefing', ends_at: ends }]]);
+    check('its answer is taken', (await apiCall('POST', `jobs/${json.jobs[0].id}/result`, server, { code: 'done', reason: null, warnings: [], punishment: null })).status, 200);
+    const after = (await apiCall('GET', `appeals/${first}`, bot, undefined, as('cl_mod'))).json.appeal;
+    check('then the appeal is accepted', [after.state, after.outcome, after.pending_action, after.punishment.reason, after.punishment.ends_at], ['accepted', 'changed', null, 'Griefing', ends]);
+
+    const denied = await ask('cl_mod2', `appeals/${second}/deny`, { message: '' });
+    check('denying is immediate', [denied.status, denied.json.appeal.state, denied.json.appeal.actions.deny], [200, 'denied', false]);
+    check('and only once', (await ask('cl_mod2', `appeals/${second}/deny`, { message: '' })).code, 'craftlink_appeal_closed');
+  });
+});
