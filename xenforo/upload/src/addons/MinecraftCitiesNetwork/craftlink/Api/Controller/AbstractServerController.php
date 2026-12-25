@@ -19,12 +19,12 @@ abstract class AbstractServerController extends AbstractController
 		}
 	}
 
-	/** Whether these files are of another version than the installed one, so tables they need may not be there yet. */
+	/** Whether these files are newer than the installed version, so tables they need may not be there yet. Older files, put back by hand, may go on. */
 	private function isUpgrading(): bool
 	{
-		$files = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/addon.json'), true);
+		$files = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/addon.json'), true)['version_id'] ?? null;
 		$installed = $this->app()->container('addon.cache')['MinecraftCitiesNetwork/craftlink'] ?? null;
-		return $installed !== ($files['version_id'] ?? null);
+		return $files === null || $installed < $files;
 	}
 
 	// A game server uses a guest key, which acts as the guest user, so XenForo's guest checks would cut

@@ -78,9 +78,11 @@ Answers with `appeal`: the fields above, and `messages`, oldest first:
 | Status | Code | Meaning |
 |---|---|---|
 | 400 | `craftlink_invalid_vote` | The vote isn't `for`, `against` or `none` |
+| 400 | `attachment_cannot_be_shown_at_this_time` | The file is missing from the forum's disk |
 | 403 | `craftlink_no_permission` | The member may not handle this appeal, or any |
 | 403 | `missing_scope` | The key or token lacks the scope |
 | 404 | `craftlink_appeal_not_found` | There is no such appeal |
+| 404 | `requested_page_not_found` | The appeal has no file with this `file_id` |
 | 404 | `endpoint_not_found` | CraftLink on the forum is older than 0.3.0 |
 | 409 | `craftlink_appeal_closed` | It was decided, or the punishment is over |
 
