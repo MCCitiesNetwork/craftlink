@@ -1,5 +1,5 @@
 // Appealing with a form from Advanced Forms: its questions, a follow-up question and a file.
-const { D, sql, check, launch, pub, userId, errorLogCount, openPage, login, shots, NOTCH, reset, dev, withOptions, linkPlayer, addPunishment, text } = require('./lib');
+const { D, sql, check, apiCall, keyOf, launch, pub, userId, errorLogCount, openPage, login, shots, NOTCH, reset, dev, withOptions, linkPlayer, addPunishment, text } = require('./lib');
 const { test } = require('@playwright/test');
 
 const mine = `${pub}appeals/`;
@@ -68,6 +68,18 @@ test('A player appeals with a form', async () => {
       const url = new URL(file, pub).href;
       check('the player can open the file', (await player.request.get(url)).status(), 200);
       check('someone else cannot', (await other.request.get(url)).status(), 403);
+
+      // The bot's copy: the same bytes, straight from the API.
+      const bot = { 'XF-Api-Key': keyOf('CraftLink test bot'), 'XF-Api-User': String(userId('cl_other')) };
+      const route = `appeals/${appeal.match(/(\d+)\/$/)[1]}`;
+      const listed = (await apiCall('GET', `${route}&api_bypass_permissions=1`, null, undefined, bot)).json.appeal.messages[0];
+      check('the bot is told about the file', listed.attachments.map(a => [a.name, a.size]), [['cake.png', Number(sql('SELECT file_size FROM xf_attachment_data ORDER BY data_id DESC LIMIT 1'))]]);
+      const fileAt = `${pub}api/craftlink/${route}/file&file_id=${listed.attachments[0].id}`;
+      const download = await fetch(`${fileAt}&api_bypass_permissions=1`, { headers: bot, redirect: 'manual' });
+      const onForum = await (await player.request.get(url)).body();
+      check('and gets it as it is', [download.status, download.headers.get('content-type'), Buffer.from(await download.arrayBuffer()).equals(onForum)], [200, 'image/png', true]);
+      check('a member who is not staff does not', (await fetch(fileAt, { headers: bot })).status, 403);
+
       check('nothing was posted', sql('SELECT COUNT(*) FROM xf_thread'), threads);
 
       // Uploading for a punishment that isn't theirs, at both addresses.

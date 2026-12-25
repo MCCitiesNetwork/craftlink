@@ -2,11 +2,13 @@
 
 namespace MinecraftCitiesNetwork\craftlink\Api\Controller;
 
+use MinecraftCitiesNetwork\craftlink\Attachment\AppealMessage as AttachmentHandler;
 use MinecraftCitiesNetwork\craftlink\Entity\Appeal;
 use MinecraftCitiesNetwork\craftlink\Entity\AppealMessage;
 use MinecraftCitiesNetwork\craftlink\Repository\AppealRepository;
 use MinecraftCitiesNetwork\craftlink\Service\Appeals as AppealsService;
 use XF\Api\Controller\AbstractController;
+use XF\ControllerPlugin\AttachmentPlugin;
 use XF\Entity\Attachment;
 use XF\Mvc\ParameterBag;
 use XF\Mvc\Reply\AbstractReply;
@@ -61,6 +63,23 @@ class Appeals extends AbstractController
 		}
 
 		return $this->apiResult(['appeal' => $this->summaries([$appeal])[0] + ['messages' => $messages]]);
+	}
+
+	/** One of the appeal's files, as it is and not as JSON. */
+	public function actionGetFile(ParameterBag $params)
+	{
+		$appeal = $this->assertAppeal($params);
+		/** @var Attachment|null $file */
+		$file = $this->em()->find('XF:Attachment', $this->filter('file_id', 'uint'));
+		$message = $file && $file->content_type === AttachmentHandler::CONTENT_TYPE ? $file->Container : null;
+		if (!$message || $message->appeal_id !== $appeal->appeal_id)
+		{
+			return $this->notFound();
+		}
+
+		/** @var AttachmentPlugin $plugin */
+		$plugin = $this->plugin(AttachmentPlugin::class);
+		return $plugin->displayAttachment($file);
 	}
 
 	public function actionPostVote(ParameterBag $params)
@@ -135,15 +154,17 @@ class Appeals extends AbstractController
 
 	protected function messageBody(Appeal $appeal, AppealMessage $message): array
 	{
+		$files = $message->attach_count ? array_values($message->Attachments->toArray()) : [];
+
 		return [
 			'author' => (string) $appeal->getAuthorName($message),
 			'is_staff' => $message->is_staff,
 			'sent_at' => $message->message_date,
 			'text' => $message->message,
 			'answers' => array_map(fn(array $answer) => ['question' => $answer['question'], 'answer' => $answer['answer']], $message->answers ?: []),
-			// Names only: the files themselves are read on the forum.
-			'files' => $message->attach_count
-				? array_values(array_map(fn(Attachment $file) => $file->filename, $message->Attachments->toArray())) : [],
+			// Names only, for bots from before "attachments".
+			'files' => array_map(fn(Attachment $file) => $file->filename, $files),
+			'attachments' => array_map(fn(Attachment $file) => ['id' => $file->attachment_id, 'name' => $file->filename, 'size' => $file->file_size], $files),
 		];
 	}
 
