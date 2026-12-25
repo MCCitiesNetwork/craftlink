@@ -12,6 +12,19 @@ abstract class AbstractServerController extends AbstractController
 	protected function preDispatchController($action, ParameterBag $params)
 	{
 		$this->assertApiScope('craftlink:server');
+		if ($this->isUpgrading())
+		{
+			// Game servers try again after any 5xx. Not a phrase, because new phrases aren't installed yet either.
+			throw $this->exception($this->apiError('CraftLink is being upgraded. Try again in a moment.', 'craftlink_upgrading', null, 503));
+		}
+	}
+
+	/** Whether these files are of another version than the installed one, so tables they need may not be there yet. */
+	private function isUpgrading(): bool
+	{
+		$files = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/addon.json'), true);
+		$installed = $this->app()->container('addon.cache')['MinecraftCitiesNetwork/craftlink'] ?? null;
+		return $installed !== ($files['version_id'] ?? null);
 	}
 
 	// A game server uses a guest key, which acts as the guest user, so XenForo's guest checks would cut

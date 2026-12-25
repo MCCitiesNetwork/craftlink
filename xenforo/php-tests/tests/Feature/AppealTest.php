@@ -652,4 +652,22 @@ class AppealTest extends TestCase
 		$this->appeals()->reply($appeal, $staff, 'And?');
 		$this->assertMailSentTimes(1);
 	}
+
+	public function test_the_account_menu_links_to_appeals_only_for_members_who_need_it(): void
+	{
+		$player = $this->player();
+		$this->assertFalse($player->hasCraftLinkAppeals(), 'nothing to appeal');
+		$this->storedPunishment(1, ['type' => 'kick']);
+		$this->assertFalse($player->hasCraftLinkAppeals(), 'a kick is over at once');
+		$this->storedPunishment(2);
+		$this->assertTrue($player->hasCraftLinkAppeals(), 'an active punishment');
+		$this->setOptions(['mcnCraftlinkAppeals' => false]);
+		$this->assertFalse($player->hasCraftLinkAppeals(), 'appeals are off');
+
+		$this->setOptions(['mcnCraftlinkAppeals' => true]);
+		$this->appeals()->open($player, $this->freshPunishment(2), 'Please');
+		$this->storedPunishment(2, ['lifted' => true]);
+		$this->assertTrue($player->hasCraftLinkAppeals(), 'an earlier appeal');
+		$this->assertFalse($this->player('cl_nobody', self::JEB)->hasCraftLinkAppeals(), 'somebody else');
+	}
 }

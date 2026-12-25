@@ -127,6 +127,64 @@ test('A player appeals', async () => {
   }
 });
 
+test('The ways to an appeal', async () => {
+  seed();
+  // Staff who are punished themselves: they see the portal, and their own row in it.
+  // It is the newest, so it is the first warning on the page.
+  dev('makeModerator', 'cl_mod', 'handleAppeals,viewPunishments,viewPunishmentStaff,liftPunishments,changePunishmentReason,changePunishmentEnd');
+  linkPlayer(userId('cl_mod'), '33333333-3333-4333-8333-333333333333', 'Punished_Mod');
+  addPunishment(5, { punishment_type: 'warn', minecraft_uuid: '33333333-3333-4333-8333-333333333333', minecraft_name: 'Punished_Mod', reason: 'Swearing', start_date: now });
+  const errorsBefore = errorLogCount();
+  const browser = await launch();
+  const portal = `${pub}punishments/`;
+  const menu = async page => { await page.goto(`${pub}account/visitor-menu`); return page.locator('a.menu-linkRow[href$="appeals/"]').count(); };
+  const side = async page => { await page.goto(`${pub}account/minecraft/`); return page.locator('.p-body a.blockLink[href$="appeals/"]').count(); };
+  const dates = async page => (await page.locator('.mcnCraftlinkPunishment-meta li:first-child').allTextContents()).map(d => d.trim().split(' ')[0]);
+  try {
+    const mod = await openPage(browser), player = await openPage(browser), other = await openPage(browser);
+    await login(mod, 'cl_mod');
+    await login(player, 'cl_player');
+    await login(other, 'cl_mod2');
+
+    await mod.goto(portal);
+    check('with appeals off your own row has no button', await actions(mod, 'warn'), '');
+    check('nor is there a link in the menu', await menu(mod), 0);
+
+    await withOptions({ mcnCraftlinkAppeals: 1 }, async () => {
+      await mod.goto(portal);
+      check('your own punishment can be appealed from the portal', await actions(mod, 'warn'), 'Appeal');
+      check("others' can't", (await actions(mod, 'ban')).includes('Appeal'), false);
+      await shots(mod, 'appeals_portal', portal, 'cl_mod');
+      await mod.goto(`${portal}player/33333333-3333-4333-8333-333333333333/`);
+      check('and from your player page', await actions(mod, 'warn'), 'Appeal');
+      await mod.goto(portal);
+      await appeal(mod, 'warn', 'From the portal');
+      check('it opens', mod.url(), `${mine}${appealOf(5)}/`);
+      await mod.goto(portal);
+      check('then the portal leads to it', await actions(mod, 'warn'), 'View appeal');
+
+      check('a punished member has the link in both menus', [await menu(player), await side(player)], [1, 1]);
+      check('a member without punishments has neither', [await menu(other), await side(other)], [0, 0]);
+
+      await player.goto(mine);
+      await appeal(player, 'ban', 'Please');
+      await mod.goto(`${mine}${appealOf(1)}/`);
+      check('staff see when it was given', await dates(mod), ['Punished:']);
+      await mod.goto(`${pub}appeals/manage`);
+      check('and the list says when it was appealed', await dates(mod), ['Appealed:', 'Appealed:']);
+      await shots(mod, 'appeals_dates_list', `${pub}appeals/manage`, 'cl_mod');
+      await shots(mod, 'appeals_dates_view', `${mine}${appealOf(1)}/`, 'cl_mod');
+    });
+    check('with appeals off again the link stays for an earlier appeal', await menu(player), 1);
+
+    check('no JavaScript errors', [mod, player, other].flatMap(p => p.errors), []);
+    check('no new server errors', errorLogCount(), errorsBefore);
+  } finally {
+    await browser.close();
+    sql("DELETE FROM xf_mcn_craftlink_link; DELETE FROM xf_mcn_craftlink_punishment; DELETE FROM xf_mcn_craftlink_appeal; DELETE FROM xf_mcn_craftlink_appeal_message; DELETE FROM xf_user_alert WHERE content_type='mcn_craftlink_appeal'");
+  }
+});
+
 test('Staff decide appeals', async () => {
   seed();
   dev('makeModerator', 'cl_mod', 'handleAppeals,viewPunishments,viewPunishmentStaff,liftPunishments,changePunishmentReason,changePunishmentEnd');

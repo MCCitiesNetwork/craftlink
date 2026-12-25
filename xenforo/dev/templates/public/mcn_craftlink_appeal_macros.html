@@ -20,7 +20,7 @@
 				<xf:if is="$punishment.reason">{$punishment.reason}</xf:if>
 			</div>
 			<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
-				<li><xf:date time="{$appeal.create_date}" /></li>
+				<li>{{ phrase('mcn_craftlink_appealed_on', {'date': date_dynamic($appeal.create_date)}) }}</li>
 				<xf:if is="$forStaff"><li>{$appeal.username}</li></xf:if>
 				<xf:if is="$forStaff && $voteCount"><li>{{ phrase('mcn_craftlink_vote_counts', {'for': $voteCount.for, 'against': $voteCount.against}) }}</li></xf:if>
 				<xf:if is="$forStaff && $appeal.decide_username && $xf.visitor.canViewCraftLinkPunishmentStaff()"><li>{{ phrase('mcn_craftlink_appeal_decided_by', {'name': $appeal.decide_username}) }}</li></xf:if>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <templates>
-  <template type="admin" title="mcn_craftlink_group_delete" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('confirm_action') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_group_delete" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('confirm_action') }}</xf:title>
 
 <xf:form action="{{ link('craftlink-groups/delete', null, {'type': $type, 'name': $name}) }}" class="block">
 	<div class="block-container">
@@ -12,7 +12,7 @@
 		<xf:submitrow rowtype="simple" icon="delete" />
 	</div>
 </xf:form>]]></template>
-  <template type="admin" title="mcn_craftlink_group_edit" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ $name ? phrase('mcn_craftlink_edit_mapping') : phrase('mcn_craftlink_add_mapping') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_group_edit" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ $name ? phrase('mcn_craftlink_edit_mapping') : phrase('mcn_craftlink_add_mapping') }}</xf:title>
 
 <xf:form action="{{ link('craftlink-groups/save') }}" ajax="true" class="block">
 	<div class="block-container">
@@ -37,7 +37,7 @@
 		<xf:submitrow icon="save" sticky="true" />
 	</div>
 </xf:form>]]></template>
-  <template type="admin" title="mcn_craftlink_groups" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_group_sync') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_groups" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_group_sync') }}</xf:title>
 
 <xf:pageaction>
 	<xf:button href="{{ link('craftlink-groups/add') }}" icon="add">{{ phrase('mcn_craftlink_add_mapping') }}</xf:button>
@@ -70,7 +70,7 @@
 <xf:else />
 	<div class="blockMessage">{{ phrase('mcn_craftlink_no_mappings') }}</div>
 </xf:if>]]></template>
-  <template type="admin" title="mcn_craftlink_import" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_import_title') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_import" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_import_title') }}</xf:title>
 
 <xf:if is="!$hasOldData">
 	<div class="blockMessage">{{ phrase('mcn_craftlink_import_nothing') }}</div>
@@ -101,7 +101,7 @@
 		</div>
 	</xf:form>
 </xf:if>]]></template>
-  <template type="admin" title="mcn_craftlink_punishments" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('admin_navigation.mcnCraftlinkPunishments') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_punishments" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('admin_navigation.mcnCraftlinkPunishments') }}</xf:title>
 
 <xf:if is="!$sync">
 	<div class="blockMessage">{{ phrase('mcn_craftlink_punishments_no_sync') }}</div>
@@ -123,7 +123,7 @@
 		</div>
 	</xf:form>
 </xf:if>]]></template>
-  <template type="admin" title="mcn_craftlink_resync" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_resync_all') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_resync" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_resync_all') }}</xf:title>
 
 <xf:form action="{{ link('craftlink-groups/resync') }}" class="block">
 	<div class="block-container">
@@ -135,7 +135,7 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_resync_all') }}" icon="refresh" />
 	</div>
 </xf:form>]]></template>
-  <template type="admin" title="mcn_craftlink_votes" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('admin_navigation.mcnCraftlinkVotes') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_votes" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('admin_navigation.mcnCraftlinkVotes') }}</xf:title>
 
 <xf:if is="$hasVotes">
 	<xf:pageaction>
@@ -168,7 +168,7 @@
 <xf:else />
 	<div class="blockMessage">{{ phrase('mcn_craftlink_votes_none_received') }}</div>
 </xf:if>]]></template>
-  <template type="admin" title="mcn_craftlink_votes_reset" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_votes_delete') }}</xf:title>
+  <template type="admin" title="mcn_craftlink_votes_reset" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_votes_delete') }}</xf:title>
 
 <xf:form action="{{ link('craftlink-votes/reset') }}" class="block">
 	<div class="block-container">
@@ -178,11 +178,11 @@
 		<xf:submitrow icon="delete" submit="{{ phrase('mcn_craftlink_votes_delete') }}" />
 	</div>
 </xf:form>]]></template>
-  <template type="admin" title="widget_def_options_mcn_craftlink_top_voters" version_id="40070" version_string="0.4.0"><![CDATA[<hr class="formRowSep" />
+  <template type="admin" title="widget_def_options_mcn_craftlink_top_voters" version_id="40170" version_string="0.4.1"><![CDATA[<hr class="formRowSep" />
 
 <xf:numberboxrow name="options[limit]" value="{$options.limit}" min="1" max="50"
 	label="{{ phrase('maximum_entries') }}" />]]></template>
-  <template type="email" title="mcn_craftlink_appeal_decided" version_id="40070" version_string="0.4.0"><![CDATA[<mail:subject>{{ $appeal.state == 'accepted' ? phrase('mcn_craftlink_appeal_accepted_email_subject') : phrase('mcn_craftlink_appeal_denied_email_subject') }}</mail:subject>
+  <template type="email" title="mcn_craftlink_appeal_decided" version_id="40170" version_string="0.4.1"><![CDATA[<mail:subject>{{ $appeal.state == 'accepted' ? phrase('mcn_craftlink_appeal_accepted_email_subject') : phrase('mcn_craftlink_appeal_denied_email_subject') }}</mail:subject>
 
 <p>{{ phrase_dynamic('mcn_craftlink_alert_appeal_' . ($appeal.outcome ?: 'denied'), {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $appeal.punishment_type)}) }}</p>
 <xf:macro id="public:mcn_craftlink_appeal_macros::changes" arg-appeal="{$appeal}" />
@@ -199,7 +199,7 @@
 	'board': $xf.options.boardTitle,
 	'stop_link': link('canonical:email-stop/content', $xf.toUser, {'t': 'mcn_craftlink_appeal', 'id': $appeal.appeal_id})
 }) }}]]></template>
-  <template type="email" title="mcn_craftlink_appeal_reply" version_id="40070" version_string="0.4.0"><![CDATA[<mail:subject>{{ phrase('mcn_craftlink_appeal_reply_email_subject') }}</mail:subject>
+  <template type="email" title="mcn_craftlink_appeal_reply" version_id="40170" version_string="0.4.1"><![CDATA[<mail:subject>{{ phrase('mcn_craftlink_appeal_reply_email_subject') }}</mail:subject>
 
 <p>{{ phrase('mcn_craftlink_alert_appeal_reply', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $appeal.punishment_type)}) }}</p>
 
@@ -215,36 +215,36 @@
 	'board': $xf.options.boardTitle,
 	'stop_link': link('canonical:email-stop/content', $xf.toUser, {'t': 'mcn_craftlink_appeal', 'id': $appeal.appeal_id})
 }) }}]]></template>
-  <template type="public" title="alert_mcn_craftlink_action_refused" version_id="40070" version_string="0.4.0"><![CDATA[{{ phrase('mcn_craftlink_alert_refused', {
+  <template type="public" title="alert_mcn_craftlink_action_refused" version_id="40170" version_string="0.4.1"><![CDATA[{{ phrase('mcn_craftlink_alert_refused', {
 	'player': $content.getShownPunishment().getPlayerName(),
 	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
 }) }} {{ phrase_dynamic('mcn_craftlink_refusal_' . $content.refusal) }}
 <a href="{{ $content.appeal_id ? link('appeals', {'appeal_id': $content.appeal_id}) : link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
-  <template type="public" title="alert_mcn_craftlink_action_unconfirmed" version_id="40070" version_string="0.4.0"><![CDATA[{{ phrase('mcn_craftlink_alert_unconfirmed', {
+  <template type="public" title="alert_mcn_craftlink_action_unconfirmed" version_id="40170" version_string="0.4.1"><![CDATA[{{ phrase('mcn_craftlink_alert_unconfirmed', {
 	'player': $content.getShownPunishment().getPlayerName(),
 	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
 }) }}
 <a href="{{ $content.appeal_id ? link('appeals', {'appeal_id': $content.appeal_id}) : link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
-  <template type="public" title="alert_mcn_craftlink_action_warning" version_id="40070" version_string="0.4.0"><![CDATA[{{ phrase('mcn_craftlink_alert_warning', {
+  <template type="public" title="alert_mcn_craftlink_action_warning" version_id="40170" version_string="0.4.1"><![CDATA[{{ phrase('mcn_craftlink_alert_warning', {
 	'player': $content.getShownPunishment().getPlayerName(),
 	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
 }) }}
 <xf:foreach loop="$content.getWarnings()" value="$warning"> {{ phrase_dynamic('mcn_craftlink_warning_' . $warning) }}</xf:foreach>
 <a href="{{ $content.appeal_id ? link('appeals', {'appeal_id': $content.appeal_id}) : link('punishments/player', $content.getShownPunishment()) }}" class="fauxBlockLink-blockLink"></a>]]></template>
-  <template type="public" title="alert_mcn_craftlink_appeal_accepted" version_id="40070" version_string="0.4.0"><![CDATA[{{ phrase_dynamic('mcn_craftlink_alert_appeal_' . ($content.outcome ?: 'lifted'), {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
+  <template type="public" title="alert_mcn_craftlink_appeal_accepted" version_id="40170" version_string="0.4.1"><![CDATA[{{ phrase_dynamic('mcn_craftlink_alert_appeal_' . ($content.outcome ?: 'lifted'), {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
 <a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>]]></template>
-  <template type="public" title="alert_mcn_craftlink_appeal_answer" version_id="40070" version_string="0.4.0"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_answer', {
+  <template type="public" title="alert_mcn_craftlink_appeal_answer" version_id="40170" version_string="0.4.1"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_answer', {
 	'user': username_link($user, false, {'defaultname': $alert.username}),
 	'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)
 }) }}
 <a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>]]></template>
-  <template type="public" title="alert_mcn_craftlink_appeal_denied" version_id="40070" version_string="0.4.0"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_denied', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
+  <template type="public" title="alert_mcn_craftlink_appeal_denied" version_id="40170" version_string="0.4.1"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_denied', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
 <a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>]]></template>
-  <template type="public" title="alert_mcn_craftlink_appeal_reopened" version_id="40070" version_string="0.4.0"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_reopened', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
+  <template type="public" title="alert_mcn_craftlink_appeal_reopened" version_id="40170" version_string="0.4.1"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_reopened', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
 <a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>]]></template>
-  <template type="public" title="alert_mcn_craftlink_appeal_reply" version_id="40070" version_string="0.4.0"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_reply', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
+  <template type="public" title="alert_mcn_craftlink_appeal_reply" version_id="40170" version_string="0.4.1"><![CDATA[{{ phrase('mcn_craftlink_alert_appeal_reply', {'punishment': phrase_dynamic('mcn_craftlink_punishment_' . $content.punishment_type)}) }}
 <a href="{{ link('appeals', $content) }}" class="fauxBlockLink-blockLink"></a>]]></template>
-  <template type="public" title="mcn_craftlink.less" version_id="40070" version_string="0.4.0"><![CDATA[// A small badge, like the user banners: the head, then the Minecraft name.
+  <template type="public" title="mcn_craftlink.less" version_id="40170" version_string="0.4.1"><![CDATA[// A small badge, like the user banners: the head, then the Minecraft name.
 .mcnCraftlinkPlayer
 {
 	display: flex;
@@ -879,7 +879,7 @@
 	border-bottom: 1px solid @xf-borderColorLight;
 	color: @xf-textColorMuted;
 }]]></template>
-  <template type="public" title="mcn_craftlink_account" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
+  <template type="public" title="mcn_craftlink_account" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_minecraft_account') }}</xf:title>
 
 <xf:wrap template="account_wrapper" />
 
@@ -907,7 +907,7 @@
 		</div>
 	</div>
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_appeal_accept" version_id="40070" version_string="0.4.0"><![CDATA[<xf:set var="$punishment" value="{$appeal.Punishment}" />
+  <template type="public" title="mcn_craftlink_appeal_accept" version_id="40170" version_string="0.4.1"><![CDATA[<xf:set var="$punishment" value="{$appeal.Punishment}" />
 <xf:set var="$canChange" value="{{ $punishment.canChangeReason() OR $punishment.canChangeEnd() }}" />
 <xf:title>{{ phrase('mcn_craftlink_accept_appeal') }}</xf:title>
 
@@ -937,7 +937,7 @@
 		<xf:submitrow submit="{{ phrase('mcn_craftlink_accept') }}" />
 	</div>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_appeal_create" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_appeal') }}</xf:title>
+  <template type="public" title="mcn_craftlink_appeal_create" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_appeal') }}</xf:title>
 
 <xf:breadcrumb href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
 
@@ -952,7 +952,7 @@
 	<xf:if is="$code"><xf:hiddenval name="code">{$code.code}</xf:hiddenval></xf:if>
 	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_appeal_deny" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_deny_appeal') }}</xf:title>
+  <template type="public" title="mcn_craftlink_appeal_deny" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_deny_appeal') }}</xf:title>
 
 <xf:breadcrumb href="{{ link('appeals', $appeal) }}">{{ phrase('mcn_craftlink_appeal_of', {'name': $appeal.getShownPunishment().getPlayerName()}) }}</xf:breadcrumb>
 
@@ -965,7 +965,7 @@
 		<xf:submitrow submit="{{ phrase('mcn_craftlink_deny') }}" />
 	</div>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_appeal_form" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_appeal') }}</xf:title>
+  <template type="public" title="mcn_craftlink_appeal_form" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_appeal') }}</xf:title>
 <xf:css src="mcn_craftlink.less" />
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
@@ -986,7 +986,7 @@
 	<xf:if is="$code"><xf:hiddenval name="code">{$code.code}</xf:hiddenval></xf:if>
 	<xf:hiddenval name="punishment_id">{$punishment.punishment_id}</xf:hiddenval>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_appeal_macros" version_id="40070" version_string="0.4.0"><![CDATA[<xf:comment>Appeals as rows, each opening its page.</xf:comment>
+  <template type="public" title="mcn_craftlink_appeal_macros" version_id="40170" version_string="0.4.1"><![CDATA[<xf:comment>Appeals as rows, each opening its page.</xf:comment>
 <xf:macro id="list" arg-appeals="!" arg-showPlayer="{{ false }}" arg-forStaff="{{ false }}" arg-votes="{{ [] }}">
 	<xf:css src="mcn_craftlink.less" />
 	<xf:foreach loop="$appeals" value="$appeal">
@@ -1008,7 +1008,7 @@
 				<xf:if is="$punishment.reason">{$punishment.reason}</xf:if>
 			</div>
 			<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
-				<li><xf:date time="{$appeal.create_date}" /></li>
+				<li>{{ phrase('mcn_craftlink_appealed_on', {'date': date_dynamic($appeal.create_date)}) }}</li>
 				<xf:if is="$forStaff"><li>{$appeal.username}</li></xf:if>
 				<xf:if is="$forStaff && $voteCount"><li>{{ phrase('mcn_craftlink_vote_counts', {'for': $voteCount.for, 'against': $voteCount.against}) }}</li></xf:if>
 				<xf:if is="$forStaff && $appeal.decide_username && $xf.visitor.canViewCraftLinkPunishmentStaff()"><li>{{ phrase('mcn_craftlink_appeal_decided_by', {'name': $appeal.decide_username}) }}</li></xf:if>
@@ -1044,7 +1044,7 @@
 	<xf:set var="$state" value="{{ $appeal.getState() }}" />
 	<span class="label {{ $state == 'open' ? 'label--orange' : ($state == 'accepted' ? 'label--green' : 'label--subtle') }}">{{ phrase_dynamic('mcn_craftlink_appeal_' . $state) }}</span>
 </xf:macro>]]></template>
-  <template type="public" title="mcn_craftlink_appeal_manage" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_appeals') }}</xf:title>
+  <template type="public" title="mcn_craftlink_appeal_manage" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_appeals') }}</xf:title>
 <xf:h1>{{ phrase('nav.mcnCraftlinkPunishments') }}</xf:h1>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
@@ -1071,7 +1071,7 @@
 	</div>
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="appeals/manage" params="{$params}" wrapperclass="block-outer block-outer--after" />
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_appeal_other" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_punishments_of', {'name': $code.minecraft_name}) }}</xf:title>
+  <template type="public" title="mcn_craftlink_appeal_other" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_punishments_of', {'name': $code.minecraft_name}) }}</xf:title>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
 <xf:breadcrumb href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</xf:breadcrumb>
@@ -1088,7 +1088,7 @@
 		</div>
 	</div>
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_appeal_reopen" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_reopen_appeal') }}</xf:title>
+  <template type="public" title="mcn_craftlink_appeal_reopen" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_reopen_appeal') }}</xf:title>
 
 <xf:breadcrumb href="{{ link('appeals', $appeal) }}">{{ phrase('mcn_craftlink_appeal_of', {'name': $appeal.getShownPunishment().getPlayerName()}) }}</xf:breadcrumb>
 
@@ -1100,7 +1100,7 @@
 		<xf:submitrow submit="{{ phrase('mcn_craftlink_reopen') }}" />
 	</div>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_appeal_view" version_id="40070" version_string="0.4.0"><![CDATA[<xf:set var="$punishment" value="{{ $appeal.getShownPunishment() }}" />
+  <template type="public" title="mcn_craftlink_appeal_view" version_id="40170" version_string="0.4.1"><![CDATA[<xf:set var="$punishment" value="{{ $appeal.getShownPunishment() }}" />
 <xf:set var="$state" value="{{ $appeal.getState() }}" />
 <xf:title>{{ phrase('mcn_craftlink_appeal_of', {'name': $punishment.getPlayerName()}) }}</xf:title>
 <xf:css src="mcn_craftlink.less" />
@@ -1230,7 +1230,7 @@
 		<xf:if is="$nextDate">{{ phrase('mcn_craftlink_appeal_again_from', {'date': date_time($nextDate)}) }}</xf:if>
 	</xf:if>
 </xf:macro>]]></template>
-  <template type="public" title="mcn_craftlink_appeals" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_appeals') }}</xf:title>
+  <template type="public" title="mcn_craftlink_appeals" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_appeals') }}</xf:title>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
 <xf:css src="mcn_craftlink.less" />
@@ -1286,7 +1286,7 @@
 		</div>
 	</div>
 </xf:if>]]></template>
-  <template type="public" title="mcn_craftlink_join" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_join_title') }}</xf:title>
+  <template type="public" title="mcn_craftlink_join" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_join_title') }}</xf:title>
 
 <xf:css src="mcn_craftlink.less" />
 
@@ -1322,7 +1322,7 @@
 		</div>
 	</div>
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_link_confirm" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_link_title') }}</xf:title>
+  <template type="public" title="mcn_craftlink_link_confirm" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_link_title') }}</xf:title>
 
 <xf:form action="{{ link('craftlink/link/confirm', $code) }}" class="block">
 	<div class="block-container">
@@ -1334,7 +1334,7 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_link_account') }}" icon="confirm" />
 	</div>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_link_guest" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_link_title') }}</xf:title>
+  <template type="public" title="mcn_craftlink_link_guest" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_link_title') }}</xf:title>
 
 <div class="block">
 	<div class="block-container">
@@ -1351,7 +1351,7 @@
 		</xf:submitrow>
 	</div>
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_player_macros" version_id="40070" version_string="0.4.0"><![CDATA[<xf:macro id="player" arg-user="!" arg-size="16" arg-class="">
+  <template type="public" title="mcn_craftlink_player_macros" version_id="40170" version_string="0.4.1"><![CDATA[<xf:macro id="player" arg-user="!" arg-size="16" arg-class="">
 	<xf:if is="$user.CraftLink">
 		<xf:css src="mcn_craftlink.less" />
 		<div class="mcnCraftlinkPlayer {$class}">
@@ -1375,7 +1375,7 @@
 <xf:macro id="deported_text" arg-until="!">
 	<xf:if is="$until">{{ phrase('mcn_craftlink_deported_until', {'date': date($until)}) }}<xf:else />{{ phrase('mcn_craftlink_deported') }}</xf:if>
 </xf:macro>]]></template>
-  <template type="public" title="mcn_craftlink_punishment_change" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_change_punishment') }}</xf:title>
+  <template type="public" title="mcn_craftlink_punishment_change" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_change_punishment') }}</xf:title>
 
 <xf:breadcrumb href="{{ link('punishments/player', $punishment) }}">{{ $punishment.getPlayerName() }}</xf:breadcrumb>
 
@@ -1389,7 +1389,7 @@
 	</div>
 	<xf:hiddenval name="_xfRedirect">{$redirect}</xf:hiddenval>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_punishment_lift" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_lift_punishment') }}</xf:title>
+  <template type="public" title="mcn_craftlink_punishment_lift" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_lift_punishment') }}</xf:title>
 
 <xf:breadcrumb href="{{ link('punishments/player', $punishment) }}">{{ $punishment.getPlayerName() }}</xf:breadcrumb>
 
@@ -1402,7 +1402,7 @@
 	</div>
 	<xf:hiddenval name="_xfRedirect">{$redirect}</xf:hiddenval>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_punishment_log" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_log') }}</xf:title>
+  <template type="public" title="mcn_craftlink_punishment_log" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_log') }}</xf:title>
 <xf:h1>{{ phrase('nav.mcnCraftlinkPunishments') }}</xf:h1>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
@@ -1452,7 +1452,7 @@
 </div>
 
 <xf:macro id="end" arg-date="!"><xf:if is="$date">{{ date_time($date) }}<xf:else />{{ phrase('mcn_craftlink_permanent') }}</xf:if></xf:macro>]]></template>
-  <template type="public" title="mcn_craftlink_punishment_macros" version_id="40070" version_string="0.4.0"><![CDATA[<xf:macro id="list" arg-punishments="!" arg-showStaff="!" arg-showPlayer="{{ true }}" arg-canOpenPlayer="{{ true }}"
+  <template type="public" title="mcn_craftlink_punishment_macros" version_id="40170" version_string="0.4.1"><![CDATA[<xf:macro id="list" arg-punishments="!" arg-showStaff="!" arg-showPlayer="{{ true }}" arg-canOpenPlayer="{{ true }}"
 	arg-canAct="{{ false }}" arg-canAppeal="{{ false }}" arg-appeal="{{ null }}" arg-code="{{ null }}" arg-redirect="">
 	<xf:css src="mcn_craftlink.less" />
 	<xf:set var="$handles" value="{{ $appeal && $appeal.canHandle() }}" />
@@ -1478,7 +1478,7 @@
 				<xf:if is="$punishment.reason">{$punishment.reason}</xf:if>
 			</div>
 			<ul class="listInline listInline--bullet mcnCraftlinkPunishment-meta">
-				<li><xf:date time="{$punishment.start_date}" /></li>
+				<li><xf:if is="$appeal">{{ phrase('mcn_craftlink_punished_on', {'date': date_dynamic($punishment.start_date)}) }}<xf:else /><xf:date time="{$punishment.start_date}" /></xf:if></li>
 				<xf:if is="$punishment.getLength()"><li>{{ $punishment.getLength() }}</li></xf:if>
 				<xf:if is="$showStaff && $punishment.staff_name"><li>{{ phrase('mcn_craftlink_punishment_by', {'name': $punishment.staff_name}) }}</li></xf:if>
 				<xf:if is="$showStaff && $state == 'lifted' && $punishment.lifted_by_username"><li>{{ phrase('mcn_craftlink_punishment_lifted_by', {'name': username_link($punishment.LiftedBy, false, {'defaultname': $punishment.lifted_by_username})}) }}</li>
@@ -1486,7 +1486,7 @@
 			</ul>
 			<xf:if is="($canAct OR $handles) && $punishment.getPendingAction()">
 				<div class="mcnCraftlinkPunishment-actions"><span class="label label--orange">{{ phrase('mcn_craftlink_action_state_pending') }}</span></div>
-			<xf:elseif is="$canAct OR $handles" />
+			<xf:elseif is="$handles OR ($canAct && !$punishment.isOwn())" />
 				<div class="mcnCraftlinkPunishment-actions">
 					<xf:if is="$handles && $appeal.canAccept()">
 						<xf:button href="{{ link('appeals/accept', $appeal) }}" class="button--primary button--small" overlay="true" data-cache="false">{{ phrase('mcn_craftlink_accept') }}</xf:button>
@@ -1583,7 +1583,7 @@
 	<xf:elseif is="$type == 'deportation'" /><xf:fa icon="fas fa-plane-departure" />
 	</xf:if>
 </xf:macro>]]></template>
-  <template type="public" title="mcn_craftlink_punishment_member" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_punishments_of', {'name': $user.username}) }}</xf:title>
+  <template type="public" title="mcn_craftlink_punishment_member" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_punishments_of', {'name': $user.username}) }}</xf:title>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
 <xf:breadcrumb href="{{ link('members', $user) }}">{$user.username}</xf:breadcrumb>
@@ -1599,7 +1599,7 @@
 	</div>
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="members/punishments" data="{$user}" wrapperclass="block-outer block-outer--after" />
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_punishment_player" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_punishments_of', {'name': $name}) }}</xf:title>
+  <template type="public" title="mcn_craftlink_punishment_player" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title page="{$page}">{{ phrase('mcn_craftlink_punishments_of', {'name': $name}) }}</xf:title>
 <xf:css src="mcn_craftlink.less" />
 <xf:h1><span class="mcnCraftlinkPunishmentTitle"><img class="mcnCraftlinkPlayer-head" src="{{ $latest.getHeadUrl(40) }}" width="40" height="40" alt="" />{{ phrase('mcn_craftlink_punishments_of', {'name': $name}) }}</span></xf:h1>
 
@@ -1615,12 +1615,12 @@
 	<div class="block-container">
 		<div class="block-body">
 			<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
-				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-canAct="{{ true }}" />
+				arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-showPlayer="{{ false }}" arg-canAct="{{ true }}" arg-canAppeal="{{ true }}" />
 		</div>
 	</div>
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="punishments/player" data="{$latest}" wrapperclass="block-outer block-outer--after" />
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_punishments" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title page="{$page}">{{ phrase('nav.mcnCraftlinkPunishments') }}</xf:title>
+  <template type="public" title="mcn_craftlink_punishments" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title page="{$page}">{{ phrase('nav.mcnCraftlinkPunishments') }}</xf:title>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
 <xf:css src="mcn_craftlink.less" />
@@ -1651,7 +1651,7 @@
 		<div class="block-body">
 			<xf:if is="$punishments is not empty">
 				<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
-					arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-canAct="{{ true }}" />
+					arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-canAct="{{ true }}" arg-canAppeal="{{ true }}" />
 			<xf:else />
 				<div class="block-row">{{ phrase('mcn_craftlink_no_punishments') }}</div>
 			</xf:if>
@@ -1659,7 +1659,7 @@
 	</div>
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="punishments" params="{$filters}" wrapperclass="block-outer block-outer--after" />
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_resync_member" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_resync_groups') }}</xf:title>
+  <template type="public" title="mcn_craftlink_resync_member" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('mcn_craftlink_resync_groups') }}</xf:title>
 
 <xf:js src="xf/form.js" min="1" />
 
@@ -1673,7 +1673,7 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('mcn_craftlink_resync_groups') }}" icon="refresh" />
 	</div>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_unlink" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title>{{ phrase('unlink') }}</xf:title>
+  <template type="public" title="mcn_craftlink_unlink" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title>{{ phrase('unlink') }}</xf:title>
 
 <xf:wrap template="account_wrapper" />
 
@@ -1687,7 +1687,7 @@
 		<xf:submitrow rowtype="simple" submit="{{ phrase('unlink') }}" icon="delete" />
 	</div>
 </xf:form>]]></template>
-  <template type="public" title="mcn_craftlink_vote_macros" version_id="40070" version_string="0.4.0"><![CDATA[<xf:macro id="voter" arg-voter="!" arg-size="!" arg-own="{{ false }}">
+  <template type="public" title="mcn_craftlink_vote_macros" version_id="40170" version_string="0.4.1"><![CDATA[<xf:macro id="voter" arg-voter="!" arg-size="!" arg-own="{{ false }}">
 	<li class="mcnCraftlinkVoter {{ $own ? 'is-own' : '' }}">
 		<span class="mcnCraftlinkVoter-rank mcnCraftlinkVoter-rank--{$voter.rank}">{$voter.rank|number}</span>
 		<img class="mcnCraftlinkPlayer-head" src="{$voter.head}" width="{$size}" height="{$size}" alt="" loading="lazy" />
@@ -1701,7 +1701,7 @@
 		<span class="mcnCraftlinkVoter-votes">{$voter.votes|number}</span>
 	</li>
 </xf:macro>]]></template>
-  <template type="public" title="mcn_craftlink_votes" version_id="40070" version_string="0.4.0"><![CDATA[<xf:title page="{$page}">{{ phrase('nav.mcnCraftlinkVotes') }}</xf:title>
+  <template type="public" title="mcn_craftlink_votes" version_id="40170" version_string="0.4.1"><![CDATA[<xf:title page="{$page}">{{ phrase('nav.mcnCraftlinkVotes') }}</xf:title>
 
 <xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
 <xf:css src="mcn_craftlink.less" />
@@ -1740,7 +1740,7 @@
 	<xf:pagenav page="{$page}" perpage="{$perPage}" total="{$total}" link="votes"
 		params="{{ {'period': $period == 'month' ? '' : $period} }}" wrapperclass="block-outer block-outer--after" />
 </div>]]></template>
-  <template type="public" title="mcn_craftlink_widget_server_status" version_id="40070" version_string="0.4.0"><![CDATA[<xf:if is="$servers is not empty">
+  <template type="public" title="mcn_craftlink_widget_server_status" version_id="40170" version_string="0.4.1"><![CDATA[<xf:if is="$servers is not empty">
 	<xf:css src="mcn_craftlink.less" />
 	<div class="block mcnCraftlinkServers"{{ widget_data($widget) }}>
 		<div class="block-container">
@@ -1764,7 +1764,7 @@
 		</div>
 	</div>
 </xf:if>]]></template>
-  <template type="public" title="mcn_craftlink_widget_top_voters" version_id="40070" version_string="0.4.0"><![CDATA[<xf:css src="mcn_craftlink.less" />
+  <template type="public" title="mcn_craftlink_widget_top_voters" version_id="40170" version_string="0.4.1"><![CDATA[<xf:css src="mcn_craftlink.less" />
 <div class="block"{{ widget_data($widget) }}>
 	<div class="block-container">
 		<h3 class="block-minorHeader"><a href="{{ link('votes') }}">{$title}</a></h3>

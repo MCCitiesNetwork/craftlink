@@ -74,6 +74,14 @@ class Punishment extends Entity
 		return $this->punishment_id && $visitor->hasPermission('mcnCraftlink', $permission) && $this->getState() === 'active' && !$actions->isOwn($visitor, $this);
 	}
 
+	/** Whether it is on the visitor's own Minecraft account. */
+	public function isOwn(): bool
+	{
+		/** @var ActionRepository $actions */
+		$actions = $this->repository('MinecraftCitiesNetwork\craftlink:ActionRepository');
+		return $actions->isOwn(\XF::visitor(), $this);
+	}
+
 	/** Whether the visitor, whose punishment this is or who has a ban screen's code for it, can appeal it now. */
 	public function canAppeal(?LinkCode $code = null): bool
 	{

@@ -5,11 +5,17 @@
     <replace><![CDATA[<a class="blockLink {{ $pageSelected == 'mcn_craftlink_minecraft' ? 'is-selected' : '' }}" href="{{ link('account/minecraft') }}">
 					{{ phrase('mcn_craftlink_minecraft_account') }}
 				</a>
+				<xf:if is="$xf.visitor.hasCraftLinkAppeals()">
+					<a class="blockLink" href="{{ link('appeals') }}">{{ phrase('mcn_craftlink_appeals') }}</a>
+				</xf:if>
 				$0]]></replace>
   </modification>
   <modification type="public" template="account_visitor_menu" modification_key="mcn_craftlink_visitor_menu_link" description="Adds the Minecraft account link to the visitor menu" execution_order="10" enabled="1" action="str_replace">
     <find><![CDATA[<li><a href="{{ link('account/following') }}" class="menu-linkRow">]]></find>
     <replace><![CDATA[<li><a href="{{ link('account/minecraft') }}" class="menu-linkRow">{{ phrase('mcn_craftlink_minecraft_account') }}</a></li>
+		<xf:if is="$xf.visitor.hasCraftLinkAppeals()">
+			<li><a href="{{ link('appeals') }}" class="menu-linkRow">{{ phrase('mcn_craftlink_appeals') }}</a></li>
+		</xf:if>
 		$0]]></replace>
   </modification>
   <modification type="admin" template="user_edit" modification_key="mcn_craftlink_user_edit" description="Adds the Minecraft account fields above the user editor's Save button" execution_order="10" enabled="1" action="str_replace">

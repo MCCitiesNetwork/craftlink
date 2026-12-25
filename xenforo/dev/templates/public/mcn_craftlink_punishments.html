@@ -29,7 +29,7 @@
 		<div class="block-body">
 			<xf:if is="$punishments is not empty">
 				<xf:macro id="mcn_craftlink_punishment_macros::list" arg-punishments="{$punishments}"
-					arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-canAct="{{ true }}" />
+					arg-showStaff="{$xf.visitor.canViewCraftLinkPunishmentStaff()}" arg-canAct="{{ true }}" arg-canAppeal="{{ true }}" />
 			<xf:else />
 				<div class="block-row">{{ phrase('mcn_craftlink_no_punishments') }}</div>
 			</xf:if>
